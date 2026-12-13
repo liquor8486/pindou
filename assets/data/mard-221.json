@@ -1,0 +1,2451 @@
+{
+ "brand": "MARD",
+ "set": "221",
+ "count": 221,
+ "series": {
+  "A": "黄橙",
+  "B": "绿",
+  "C": "蓝",
+  "D": "紫",
+  "E": "粉",
+  "F": "红",
+  "G": "棕咖/肤色",
+  "H": "黑白灰",
+  "M": "莫兰迪/大地色"
+ },
+ "source": "makebead/craft-color-codes (CC BY 4.0 compilation), values cross-checked against pindou.online MARD chart; upstream charts peiseka.com & pixel-beads.com agree on all 221 codes. Screen reference values only - physical beads differ slightly.",
+ "source_url": "https://cdn.jsdelivr.net/gh/makebead/craft-color-codes@main/data/json/mard-221.json",
+ "colors": [
+  {
+   "code": "A1",
+   "series": "A",
+   "hex": "#FAF4C8",
+   "rgb": [
+    250,
+    244,
+    200
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "A2",
+   "series": "A",
+   "hex": "#FFFFD5",
+   "rgb": [
+    255,
+    255,
+    213
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "A3",
+   "series": "A",
+   "hex": "#FEFF8B",
+   "rgb": [
+    254,
+    255,
+    139
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "A4",
+   "series": "A",
+   "hex": "#FBED56",
+   "rgb": [
+    251,
+    237,
+    86
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "A5",
+   "series": "A",
+   "hex": "#F4D738",
+   "rgb": [
+    244,
+    215,
+    56
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "A6",
+   "series": "A",
+   "hex": "#FEAC4C",
+   "rgb": [
+    254,
+    172,
+    76
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "A7",
+   "series": "A",
+   "hex": "#FE8B4C",
+   "rgb": [
+    254,
+    139,
+    76
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "A8",
+   "series": "A",
+   "hex": "#FFDA45",
+   "rgb": [
+    255,
+    218,
+    69
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "A9",
+   "series": "A",
+   "hex": "#FF995B",
+   "rgb": [
+    255,
+    153,
+    91
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "A10",
+   "series": "A",
+   "hex": "#F77C31",
+   "rgb": [
+    247,
+    124,
+    49
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "A11",
+   "series": "A",
+   "hex": "#FFDD99",
+   "rgb": [
+    255,
+    221,
+    153
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "A12",
+   "series": "A",
+   "hex": "#FE9F72",
+   "rgb": [
+    254,
+    159,
+    114
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "A13",
+   "series": "A",
+   "hex": "#FFC365",
+   "rgb": [
+    255,
+    195,
+    101
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "A14",
+   "series": "A",
+   "hex": "#FD543D",
+   "rgb": [
+    253,
+    84,
+    61
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "A15",
+   "series": "A",
+   "hex": "#FFF365",
+   "rgb": [
+    255,
+    243,
+    101
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "A16",
+   "series": "A",
+   "hex": "#FFFF9F",
+   "rgb": [
+    255,
+    255,
+    159
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "A17",
+   "series": "A",
+   "hex": "#FFE36E",
+   "rgb": [
+    255,
+    227,
+    110
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "A18",
+   "series": "A",
+   "hex": "#FEBE7D",
+   "rgb": [
+    254,
+    190,
+    125
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "A19",
+   "series": "A",
+   "hex": "#FD7C72",
+   "rgb": [
+    253,
+    124,
+    114
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "A20",
+   "series": "A",
+   "hex": "#FFD568",
+   "rgb": [
+    255,
+    213,
+    104
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "A21",
+   "series": "A",
+   "hex": "#FFE395",
+   "rgb": [
+    255,
+    227,
+    149
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "A22",
+   "series": "A",
+   "hex": "#F4F57D",
+   "rgb": [
+    244,
+    245,
+    125
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "A23",
+   "series": "A",
+   "hex": "#E6C9B7",
+   "rgb": [
+    230,
+    201,
+    183
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "A24",
+   "series": "A",
+   "hex": "#F7F8A2",
+   "rgb": [
+    247,
+    248,
+    162
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "A25",
+   "series": "A",
+   "hex": "#FFD67D",
+   "rgb": [
+    255,
+    214,
+    125
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "A26",
+   "series": "A",
+   "hex": "#FFC830",
+   "rgb": [
+    255,
+    200,
+    48
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "B1",
+   "series": "B",
+   "hex": "#E6EE31",
+   "rgb": [
+    230,
+    238,
+    49
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "B2",
+   "series": "B",
+   "hex": "#63F347",
+   "rgb": [
+    99,
+    243,
+    71
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "B3",
+   "series": "B",
+   "hex": "#9EF780",
+   "rgb": [
+    158,
+    247,
+    128
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "B4",
+   "series": "B",
+   "hex": "#5DE035",
+   "rgb": [
+    93,
+    224,
+    53
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "B5",
+   "series": "B",
+   "hex": "#35E352",
+   "rgb": [
+    53,
+    227,
+    82
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "B6",
+   "series": "B",
+   "hex": "#65E2A6",
+   "rgb": [
+    101,
+    226,
+    166
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "B7",
+   "series": "B",
+   "hex": "#3DAF80",
+   "rgb": [
+    61,
+    175,
+    128
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "B8",
+   "series": "B",
+   "hex": "#1C9C4F",
+   "rgb": [
+    28,
+    156,
+    79
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "B9",
+   "series": "B",
+   "hex": "#27523A",
+   "rgb": [
+    39,
+    82,
+    58
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "B10",
+   "series": "B",
+   "hex": "#95D3C2",
+   "rgb": [
+    149,
+    211,
+    194
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "B11",
+   "series": "B",
+   "hex": "#5D722A",
+   "rgb": [
+    93,
+    114,
+    42
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "B12",
+   "series": "B",
+   "hex": "#166F41",
+   "rgb": [
+    22,
+    111,
+    65
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "B13",
+   "series": "B",
+   "hex": "#CAEB7B",
+   "rgb": [
+    202,
+    235,
+    123
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "B14",
+   "series": "B",
+   "hex": "#ADE946",
+   "rgb": [
+    173,
+    233,
+    70
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "B15",
+   "series": "B",
+   "hex": "#2E5132",
+   "rgb": [
+    46,
+    81,
+    50
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "B16",
+   "series": "B",
+   "hex": "#C5ED9C",
+   "rgb": [
+    197,
+    237,
+    156
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "B17",
+   "series": "B",
+   "hex": "#9BB13A",
+   "rgb": [
+    155,
+    177,
+    58
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "B18",
+   "series": "B",
+   "hex": "#E6EE49",
+   "rgb": [
+    230,
+    238,
+    73
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "B19",
+   "series": "B",
+   "hex": "#24B88C",
+   "rgb": [
+    36,
+    184,
+    140
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "B20",
+   "series": "B",
+   "hex": "#C2F0CC",
+   "rgb": [
+    194,
+    240,
+    204
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "B21",
+   "series": "B",
+   "hex": "#156A6B",
+   "rgb": [
+    21,
+    106,
+    107
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "B22",
+   "series": "B",
+   "hex": "#0B3C43",
+   "rgb": [
+    11,
+    60,
+    67
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "B23",
+   "series": "B",
+   "hex": "#303A21",
+   "rgb": [
+    48,
+    58,
+    33
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "B24",
+   "series": "B",
+   "hex": "#EEFCA5",
+   "rgb": [
+    238,
+    252,
+    165
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "B25",
+   "series": "B",
+   "hex": "#4E846D",
+   "rgb": [
+    78,
+    132,
+    109
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "B26",
+   "series": "B",
+   "hex": "#8D7A35",
+   "rgb": [
+    141,
+    122,
+    53
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "B27",
+   "series": "B",
+   "hex": "#CCE1AF",
+   "rgb": [
+    204,
+    225,
+    175
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "B28",
+   "series": "B",
+   "hex": "#9EE5B9",
+   "rgb": [
+    158,
+    229,
+    185
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "B29",
+   "series": "B",
+   "hex": "#C5E254",
+   "rgb": [
+    197,
+    226,
+    84
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "B30",
+   "series": "B",
+   "hex": "#E2FCB1",
+   "rgb": [
+    226,
+    252,
+    177
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "B31",
+   "series": "B",
+   "hex": "#B0E792",
+   "rgb": [
+    176,
+    231,
+    146
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "B32",
+   "series": "B",
+   "hex": "#9CAB5A",
+   "rgb": [
+    156,
+    171,
+    90
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "C1",
+   "series": "C",
+   "hex": "#E8FFE7",
+   "rgb": [
+    232,
+    255,
+    231
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "C2",
+   "series": "C",
+   "hex": "#A9F9FC",
+   "rgb": [
+    169,
+    249,
+    252
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "C3",
+   "series": "C",
+   "hex": "#A0E2FB",
+   "rgb": [
+    160,
+    226,
+    251
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "C4",
+   "series": "C",
+   "hex": "#41CCFF",
+   "rgb": [
+    65,
+    204,
+    255
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "C5",
+   "series": "C",
+   "hex": "#01ACEB",
+   "rgb": [
+    1,
+    172,
+    235
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "C6",
+   "series": "C",
+   "hex": "#50AAF0",
+   "rgb": [
+    80,
+    170,
+    240
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "C7",
+   "series": "C",
+   "hex": "#3677D2",
+   "rgb": [
+    54,
+    119,
+    210
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "C8",
+   "series": "C",
+   "hex": "#0F54C0",
+   "rgb": [
+    15,
+    84,
+    192
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "C9",
+   "series": "C",
+   "hex": "#324BCA",
+   "rgb": [
+    50,
+    75,
+    202
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "C10",
+   "series": "C",
+   "hex": "#3EBCE2",
+   "rgb": [
+    62,
+    188,
+    226
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "C11",
+   "series": "C",
+   "hex": "#28DDDE",
+   "rgb": [
+    40,
+    221,
+    222
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "C12",
+   "series": "C",
+   "hex": "#1C334D",
+   "rgb": [
+    28,
+    51,
+    77
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "C13",
+   "series": "C",
+   "hex": "#CDE8FF",
+   "rgb": [
+    205,
+    232,
+    255
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "C14",
+   "series": "C",
+   "hex": "#D5FDFF",
+   "rgb": [
+    213,
+    253,
+    255
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "C15",
+   "series": "C",
+   "hex": "#22C4C6",
+   "rgb": [
+    34,
+    196,
+    198
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "C16",
+   "series": "C",
+   "hex": "#1557A8",
+   "rgb": [
+    21,
+    87,
+    168
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "C17",
+   "series": "C",
+   "hex": "#04D1F6",
+   "rgb": [
+    4,
+    209,
+    246
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "C18",
+   "series": "C",
+   "hex": "#1D3344",
+   "rgb": [
+    29,
+    51,
+    68
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "C19",
+   "series": "C",
+   "hex": "#1887A2",
+   "rgb": [
+    24,
+    135,
+    162
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "C20",
+   "series": "C",
+   "hex": "#176DAF",
+   "rgb": [
+    23,
+    109,
+    175
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "C21",
+   "series": "C",
+   "hex": "#BEDDFF",
+   "rgb": [
+    190,
+    221,
+    255
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "C22",
+   "series": "C",
+   "hex": "#67B4BE",
+   "rgb": [
+    103,
+    180,
+    190
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "C23",
+   "series": "C",
+   "hex": "#C8E2FF",
+   "rgb": [
+    200,
+    226,
+    255
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "C24",
+   "series": "C",
+   "hex": "#7CC4FF",
+   "rgb": [
+    124,
+    196,
+    255
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "C25",
+   "series": "C",
+   "hex": "#A9E5E5",
+   "rgb": [
+    169,
+    229,
+    229
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "C26",
+   "series": "C",
+   "hex": "#3CAED8",
+   "rgb": [
+    60,
+    174,
+    216
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "C27",
+   "series": "C",
+   "hex": "#D3DFFA",
+   "rgb": [
+    211,
+    223,
+    250
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "C28",
+   "series": "C",
+   "hex": "#BBCFED",
+   "rgb": [
+    187,
+    207,
+    237
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "C29",
+   "series": "C",
+   "hex": "#34488E",
+   "rgb": [
+    52,
+    72,
+    142
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "D1",
+   "series": "D",
+   "hex": "#AEB4F2",
+   "rgb": [
+    174,
+    180,
+    242
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "D2",
+   "series": "D",
+   "hex": "#858EDD",
+   "rgb": [
+    133,
+    142,
+    221
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "D3",
+   "series": "D",
+   "hex": "#2F54AF",
+   "rgb": [
+    47,
+    84,
+    175
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "D4",
+   "series": "D",
+   "hex": "#182A84",
+   "rgb": [
+    24,
+    42,
+    132
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "D5",
+   "series": "D",
+   "hex": "#B843C5",
+   "rgb": [
+    184,
+    67,
+    197
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "D6",
+   "series": "D",
+   "hex": "#AC7BDE",
+   "rgb": [
+    172,
+    123,
+    222
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "D7",
+   "series": "D",
+   "hex": "#8854B3",
+   "rgb": [
+    136,
+    84,
+    179
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "D8",
+   "series": "D",
+   "hex": "#E2D3FF",
+   "rgb": [
+    226,
+    211,
+    255
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "D9",
+   "series": "D",
+   "hex": "#D5B9F8",
+   "rgb": [
+    213,
+    185,
+    248
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "D10",
+   "series": "D",
+   "hex": "#361851",
+   "rgb": [
+    54,
+    24,
+    81
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "D11",
+   "series": "D",
+   "hex": "#B9BAE1",
+   "rgb": [
+    185,
+    186,
+    225
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "D12",
+   "series": "D",
+   "hex": "#DE9AD4",
+   "rgb": [
+    222,
+    154,
+    212
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "D13",
+   "series": "D",
+   "hex": "#B90095",
+   "rgb": [
+    185,
+    0,
+    149
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "D14",
+   "series": "D",
+   "hex": "#8B279B",
+   "rgb": [
+    139,
+    39,
+    155
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "D15",
+   "series": "D",
+   "hex": "#2F1F90",
+   "rgb": [
+    47,
+    31,
+    144
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "D16",
+   "series": "D",
+   "hex": "#E3E1EE",
+   "rgb": [
+    227,
+    225,
+    238
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "D17",
+   "series": "D",
+   "hex": "#C4D4F6",
+   "rgb": [
+    196,
+    212,
+    246
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "D18",
+   "series": "D",
+   "hex": "#A45EC7",
+   "rgb": [
+    164,
+    94,
+    199
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "D19",
+   "series": "D",
+   "hex": "#D8C3D7",
+   "rgb": [
+    216,
+    195,
+    215
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "D20",
+   "series": "D",
+   "hex": "#9C32B2",
+   "rgb": [
+    156,
+    50,
+    178
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "D21",
+   "series": "D",
+   "hex": "#9A009B",
+   "rgb": [
+    154,
+    0,
+    155
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "D22",
+   "series": "D",
+   "hex": "#333A95",
+   "rgb": [
+    51,
+    58,
+    149
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "D23",
+   "series": "D",
+   "hex": "#EBDAFC",
+   "rgb": [
+    235,
+    218,
+    252
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "D24",
+   "series": "D",
+   "hex": "#7786E5",
+   "rgb": [
+    119,
+    134,
+    229
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "D25",
+   "series": "D",
+   "hex": "#494FC7",
+   "rgb": [
+    73,
+    79,
+    199
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "D26",
+   "series": "D",
+   "hex": "#DFC2F8",
+   "rgb": [
+    223,
+    194,
+    248
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "E1",
+   "series": "E",
+   "hex": "#FDD3CC",
+   "rgb": [
+    253,
+    211,
+    204
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "E2",
+   "series": "E",
+   "hex": "#FEC0DF",
+   "rgb": [
+    254,
+    192,
+    223
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "E3",
+   "series": "E",
+   "hex": "#FFB7E7",
+   "rgb": [
+    255,
+    183,
+    231
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "E4",
+   "series": "E",
+   "hex": "#E8649E",
+   "rgb": [
+    232,
+    100,
+    158
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "E5",
+   "series": "E",
+   "hex": "#F551A2",
+   "rgb": [
+    245,
+    81,
+    162
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "E6",
+   "series": "E",
+   "hex": "#F13D74",
+   "rgb": [
+    241,
+    61,
+    116
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "E7",
+   "series": "E",
+   "hex": "#C63478",
+   "rgb": [
+    198,
+    52,
+    120
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "E8",
+   "series": "E",
+   "hex": "#FFDBE9",
+   "rgb": [
+    255,
+    219,
+    233
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "E9",
+   "series": "E",
+   "hex": "#E970CC",
+   "rgb": [
+    233,
+    112,
+    204
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "E10",
+   "series": "E",
+   "hex": "#D33793",
+   "rgb": [
+    211,
+    55,
+    147
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "E11",
+   "series": "E",
+   "hex": "#FCDDD2",
+   "rgb": [
+    252,
+    221,
+    210
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "E12",
+   "series": "E",
+   "hex": "#F78FC3",
+   "rgb": [
+    247,
+    143,
+    195
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "E13",
+   "series": "E",
+   "hex": "#B5006D",
+   "rgb": [
+    181,
+    0,
+    109
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "E14",
+   "series": "E",
+   "hex": "#FFD1BA",
+   "rgb": [
+    255,
+    209,
+    186
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "E15",
+   "series": "E",
+   "hex": "#F8C7C9",
+   "rgb": [
+    248,
+    199,
+    201
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "E16",
+   "series": "E",
+   "hex": "#FFF3EB",
+   "rgb": [
+    255,
+    243,
+    235
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "E17",
+   "series": "E",
+   "hex": "#FFE2EA",
+   "rgb": [
+    255,
+    226,
+    234
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "E18",
+   "series": "E",
+   "hex": "#FFC7DB",
+   "rgb": [
+    255,
+    199,
+    219
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "E19",
+   "series": "E",
+   "hex": "#FEBAD5",
+   "rgb": [
+    254,
+    186,
+    213
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "E20",
+   "series": "E",
+   "hex": "#D8C7D1",
+   "rgb": [
+    216,
+    199,
+    209
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "E21",
+   "series": "E",
+   "hex": "#BD9DA1",
+   "rgb": [
+    189,
+    157,
+    161
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "E22",
+   "series": "E",
+   "hex": "#B785A1",
+   "rgb": [
+    183,
+    133,
+    161
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "E23",
+   "series": "E",
+   "hex": "#937A8D",
+   "rgb": [
+    147,
+    122,
+    141
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "E24",
+   "series": "E",
+   "hex": "#E1BCE8",
+   "rgb": [
+    225,
+    188,
+    232
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "F1",
+   "series": "F",
+   "hex": "#FD957B",
+   "rgb": [
+    253,
+    149,
+    123
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "F2",
+   "series": "F",
+   "hex": "#FC3D46",
+   "rgb": [
+    252,
+    61,
+    70
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "F3",
+   "series": "F",
+   "hex": "#F74941",
+   "rgb": [
+    247,
+    73,
+    65
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "F4",
+   "series": "F",
+   "hex": "#FC283C",
+   "rgb": [
+    252,
+    40,
+    60
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "F5",
+   "series": "F",
+   "hex": "#E7002F",
+   "rgb": [
+    231,
+    0,
+    47
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "F6",
+   "series": "F",
+   "hex": "#943630",
+   "rgb": [
+    148,
+    54,
+    48
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "F7",
+   "series": "F",
+   "hex": "#971937",
+   "rgb": [
+    151,
+    25,
+    55
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "F8",
+   "series": "F",
+   "hex": "#BC0028",
+   "rgb": [
+    188,
+    0,
+    40
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "F9",
+   "series": "F",
+   "hex": "#E2677A",
+   "rgb": [
+    226,
+    103,
+    122
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "F10",
+   "series": "F",
+   "hex": "#8A4526",
+   "rgb": [
+    138,
+    69,
+    38
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "F11",
+   "series": "F",
+   "hex": "#5A2121",
+   "rgb": [
+    90,
+    33,
+    33
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "F12",
+   "series": "F",
+   "hex": "#FD4E6A",
+   "rgb": [
+    253,
+    78,
+    106
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "F13",
+   "series": "F",
+   "hex": "#F35744",
+   "rgb": [
+    243,
+    87,
+    68
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "F14",
+   "series": "F",
+   "hex": "#FFA9AD",
+   "rgb": [
+    255,
+    169,
+    173
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "F15",
+   "series": "F",
+   "hex": "#D30022",
+   "rgb": [
+    211,
+    0,
+    34
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "F16",
+   "series": "F",
+   "hex": "#FEC2A6",
+   "rgb": [
+    254,
+    194,
+    166
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "F17",
+   "series": "F",
+   "hex": "#E69C79",
+   "rgb": [
+    230,
+    156,
+    121
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "F18",
+   "series": "F",
+   "hex": "#D37C46",
+   "rgb": [
+    211,
+    124,
+    70
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "F19",
+   "series": "F",
+   "hex": "#C1444A",
+   "rgb": [
+    193,
+    68,
+    74
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "F20",
+   "series": "F",
+   "hex": "#CD9391",
+   "rgb": [
+    205,
+    147,
+    145
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "F21",
+   "series": "F",
+   "hex": "#F7B4C6",
+   "rgb": [
+    247,
+    180,
+    198
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "F22",
+   "series": "F",
+   "hex": "#FDC0D0",
+   "rgb": [
+    253,
+    192,
+    208
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "F23",
+   "series": "F",
+   "hex": "#F67E66",
+   "rgb": [
+    246,
+    126,
+    102
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "F24",
+   "series": "F",
+   "hex": "#E698AA",
+   "rgb": [
+    230,
+    152,
+    170
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "F25",
+   "series": "F",
+   "hex": "#E54B4F",
+   "rgb": [
+    229,
+    75,
+    79
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "G1",
+   "series": "G",
+   "hex": "#FFE2CE",
+   "rgb": [
+    255,
+    226,
+    206
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "G2",
+   "series": "G",
+   "hex": "#FFC4AA",
+   "rgb": [
+    255,
+    196,
+    170
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "G3",
+   "series": "G",
+   "hex": "#F4C3A5",
+   "rgb": [
+    244,
+    195,
+    165
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "G4",
+   "series": "G",
+   "hex": "#E1B383",
+   "rgb": [
+    225,
+    179,
+    131
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "G5",
+   "series": "G",
+   "hex": "#EDB045",
+   "rgb": [
+    237,
+    176,
+    69
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "G6",
+   "series": "G",
+   "hex": "#E99C17",
+   "rgb": [
+    233,
+    156,
+    23
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "G7",
+   "series": "G",
+   "hex": "#9D5B3E",
+   "rgb": [
+    157,
+    91,
+    62
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "G8",
+   "series": "G",
+   "hex": "#753832",
+   "rgb": [
+    117,
+    56,
+    50
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "G9",
+   "series": "G",
+   "hex": "#E6B483",
+   "rgb": [
+    230,
+    180,
+    131
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "G10",
+   "series": "G",
+   "hex": "#D98C39",
+   "rgb": [
+    217,
+    140,
+    57
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "G11",
+   "series": "G",
+   "hex": "#E0C593",
+   "rgb": [
+    224,
+    197,
+    147
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "G12",
+   "series": "G",
+   "hex": "#FFC890",
+   "rgb": [
+    255,
+    200,
+    144
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "G13",
+   "series": "G",
+   "hex": "#B7714A",
+   "rgb": [
+    183,
+    113,
+    74
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "G14",
+   "series": "G",
+   "hex": "#8D614C",
+   "rgb": [
+    141,
+    97,
+    76
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "G15",
+   "series": "G",
+   "hex": "#FCF9E0",
+   "rgb": [
+    252,
+    249,
+    224
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "G16",
+   "series": "G",
+   "hex": "#F2D9BA",
+   "rgb": [
+    242,
+    217,
+    186
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "G17",
+   "series": "G",
+   "hex": "#78524B",
+   "rgb": [
+    120,
+    82,
+    75
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "G18",
+   "series": "G",
+   "hex": "#FFE4CC",
+   "rgb": [
+    255,
+    228,
+    204
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "G19",
+   "series": "G",
+   "hex": "#E07935",
+   "rgb": [
+    224,
+    121,
+    53
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "G20",
+   "series": "G",
+   "hex": "#A94023",
+   "rgb": [
+    169,
+    64,
+    35
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "G21",
+   "series": "G",
+   "hex": "#B88558",
+   "rgb": [
+    184,
+    133,
+    88
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "H1",
+   "series": "H",
+   "hex": "#FDFBFF",
+   "rgb": [
+    253,
+    251,
+    255
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "H2",
+   "series": "H",
+   "hex": "#FEFFFF",
+   "rgb": [
+    254,
+    255,
+    255
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "H3",
+   "series": "H",
+   "hex": "#B6B1BA",
+   "rgb": [
+    182,
+    177,
+    186
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "H4",
+   "series": "H",
+   "hex": "#89858C",
+   "rgb": [
+    137,
+    133,
+    140
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "H5",
+   "series": "H",
+   "hex": "#48464E",
+   "rgb": [
+    72,
+    70,
+    78
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "H6",
+   "series": "H",
+   "hex": "#2F2B2F",
+   "rgb": [
+    47,
+    43,
+    47
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "H7",
+   "series": "H",
+   "hex": "#000000",
+   "rgb": [
+    0,
+    0,
+    0
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "H8",
+   "series": "H",
+   "hex": "#E7D6DB",
+   "rgb": [
+    231,
+    214,
+    219
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "H9",
+   "series": "H",
+   "hex": "#EDEDED",
+   "rgb": [
+    237,
+    237,
+    237
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "H10",
+   "series": "H",
+   "hex": "#EEE9EA",
+   "rgb": [
+    238,
+    233,
+    234
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "H11",
+   "series": "H",
+   "hex": "#CECDD5",
+   "rgb": [
+    206,
+    205,
+    213
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "H12",
+   "series": "H",
+   "hex": "#FFF5ED",
+   "rgb": [
+    255,
+    245,
+    237
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "H13",
+   "series": "H",
+   "hex": "#F5ECD2",
+   "rgb": [
+    245,
+    236,
+    210
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "H14",
+   "series": "H",
+   "hex": "#CFD7D3",
+   "rgb": [
+    207,
+    215,
+    211
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "H15",
+   "series": "H",
+   "hex": "#98A6A8",
+   "rgb": [
+    152,
+    166,
+    168
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "H16",
+   "series": "H",
+   "hex": "#1D1414",
+   "rgb": [
+    29,
+    20,
+    20
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "H17",
+   "series": "H",
+   "hex": "#F1EDED",
+   "rgb": [
+    241,
+    237,
+    237
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "H18",
+   "series": "H",
+   "hex": "#FFFDF0",
+   "rgb": [
+    255,
+    253,
+    240
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "H19",
+   "series": "H",
+   "hex": "#F6EFE2",
+   "rgb": [
+    246,
+    239,
+    226
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "H20",
+   "series": "H",
+   "hex": "#949FA3",
+   "rgb": [
+    148,
+    159,
+    163
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "H21",
+   "series": "H",
+   "hex": "#FFFBE1",
+   "rgb": [
+    255,
+    251,
+    225
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "H22",
+   "series": "H",
+   "hex": "#CACAD4",
+   "rgb": [
+    202,
+    202,
+    212
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "H23",
+   "series": "H",
+   "hex": "#9A9D94",
+   "rgb": [
+    154,
+    157,
+    148
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "M1",
+   "series": "M",
+   "hex": "#BCC6B8",
+   "rgb": [
+    188,
+    198,
+    184
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "M2",
+   "series": "M",
+   "hex": "#8AA386",
+   "rgb": [
+    138,
+    163,
+    134
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "M3",
+   "series": "M",
+   "hex": "#697D80",
+   "rgb": [
+    105,
+    125,
+    128
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "M4",
+   "series": "M",
+   "hex": "#E3D2BC",
+   "rgb": [
+    227,
+    210,
+    188
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "M5",
+   "series": "M",
+   "hex": "#D0CCAA",
+   "rgb": [
+    208,
+    204,
+    170
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "M6",
+   "series": "M",
+   "hex": "#B0A782",
+   "rgb": [
+    176,
+    167,
+    130
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "M7",
+   "series": "M",
+   "hex": "#B4A497",
+   "rgb": [
+    180,
+    164,
+    151
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "M8",
+   "series": "M",
+   "hex": "#B38281",
+   "rgb": [
+    179,
+    130,
+    129
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "M9",
+   "series": "M",
+   "hex": "#A58767",
+   "rgb": [
+    165,
+    135,
+    103
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "M10",
+   "series": "M",
+   "hex": "#C5B2BC",
+   "rgb": [
+    197,
+    178,
+    188
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "M11",
+   "series": "M",
+   "hex": "#9F7594",
+   "rgb": [
+    159,
+    117,
+    148
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "M12",
+   "series": "M",
+   "hex": "#644749",
+   "rgb": [
+    100,
+    71,
+    73
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "M13",
+   "series": "M",
+   "hex": "#D19066",
+   "rgb": [
+    209,
+    144,
+    102
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "M14",
+   "series": "M",
+   "hex": "#C77362",
+   "rgb": [
+    199,
+    115,
+    98
+   ],
+   "brand": "MARD"
+  },
+  {
+   "code": "M15",
+   "series": "M",
+   "hex": "#757D78",
+   "rgb": [
+    117,
+    125,
+    120
+   ],
+   "brand": "MARD"
+  }
+ ]
+}

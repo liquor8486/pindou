@@ -1,0 +1,23 @@
+name: 功能建议
+about: 提出与 PinDou 目标一致的改进建议
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: 你想解决什么问题？
+    validations:
+      required: true
+  - type: textarea
+    id: solution
+    attributes:
+      label: 你希望 PinDou 如何改进？
+    validations:
+      required: true
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: 隐私与素材确认
+      options:
+        - label: 此建议不要求将用户图片上传或加入版权图案素材。
+          required: true
