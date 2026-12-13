@@ -6,9 +6,9 @@
 
 # PinDou
 
-**v0.1.0 · Android 优先 / Windows · MIT**
+**v0.2.0 · Android 优先 / Windows · MIT**
 
-把自己的照片变成可数格、可配色的拼豆图纸。所有图片分析均在设备本地完成。
+把自己的照片变成可数格、可配色的拼豆图纸。原图始终在设备本地处理；登录后仅同步图纸数据。
 
 [Android APK 直链（首个 Release 发布后可用）](https://github.com/liquor8486/pindou/releases/latest/download/PinDou-android.apk) · [所有版本](https://github.com/liquor8486/pindou/releases)
 
@@ -35,13 +35,33 @@
 | 缩放图纸、格内色号 | ✅ 已实现 | 双指缩放/平移；点色号高亮同色格 |
 | 分色用量清单 | ✅ 已实现 | 每色颗数与总数对应非透明格数 |
 | 导出并分享 PNG 图纸 | ✅ 已实现 | 图纸内含色号与格线 |
-| 云端处理/账号/作品同步 | ⏳ 未实现 | 当前版本不包含，也不会上传图片 |
+| 本地图纸保存、重命名与删除 | ✅ 已实现 | 图纸数据保存在应用私有目录；删除保留同步墓碑 |
+| 邮箱注册、登录、退出与会话保持 | ✅ 已实现 | Supabase Auth；未配置服务时仍可离线使用生成与本地作品 |
+| 作品跨设备同步 | ✅ 已实现 | Supabase `patterns` 表；启动、网络恢复、登录后和下拉刷新时同步；按 `updated_at` LWW |
+| 同步状态与重试 | ✅ 已实现 | 显示仅本地、待同步、已同步、同步失败；失败时可手动重试 |
 
 ## 隐私与图案来源
 
-- 图片选取后的裁剪、采样与配色均在本地设备执行；Release APK 不请求 `INTERNET` 权限。Flutter Debug/Profile 构建会按开发工具默认配置加入该权限以支持调试连接，但应用代码没有图片上传流程。
+- **原图不上传，登录后仅同步图纸数据**：云端字段包括图纸名称、网格尺寸、色号数组、用量统计及同步时间/软删除时间；不上传源图、裁剪图或导出 PNG。
+- 图纸生成、裁剪、主色采样、Lab 配色和 PNG 导出均在本地完成。联网仅用于账号认证，以及登录后的图纸数据自动同步（包含网络恢复重试）。
+- Supabase 客户端只配置 Project URL 与公开 anon key；不要把任何服务端高权限密钥放入 App。正式启用前，先执行 [`supabase/migrations/202612130001_create_patterns.sql`](supabase/migrations/202612130001_create_patterns.sql)，其中启用了 RLS 并限制用户只能访问自己的行。
 - 项目不捆绑或提供任何受版权保护的角色、插画或图纸。用户只处理自行选择的图片。
 - MARD 色卡 JSON 随仓库本地加载。其上游数据说明与 CC BY 4.0 来源见 [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md)。屏幕 HEX 值仅作参考，实体拼豆可能有色差。
+
+## Supabase 配置
+
+1. 在 Supabase 项目启用 Email Auth，并按项目策略设置邮箱确认。
+2. 在 Supabase SQL Editor 执行 [`supabase/migrations/202612130001_create_patterns.sql`](supabase/migrations/202612130001_create_patterns.sql)。
+3. 将 `supabase.local.json.example` 复制为 `supabase.local.json`，填入 Supabase Project URL 和公开 anon key。真实配置文件已加入 `.gitignore`，不得提交。
+4. 使用本地配置运行或构建：
+
+```powershell
+Copy-Item supabase.local.json.example supabase.local.json
+# 编辑 supabase.local.json 填入 Project URL 与公开 anon key
+flutter run --dart-define-from-file=supabase.local.json
+```
+
+不配置该文件也可使用图纸生成、保存和查看等本地功能；账号与云同步在完成 Supabase 配置后启用。真实项目上的注册、RLS 和多设备验收需使用项目维护者的 Supabase 环境完成。
 
 ## 下载
 
@@ -53,7 +73,7 @@ flutter pub get
 flutter build apk --release
 ```
 
-APK 输出位置：`build\app\outputs\flutter-apk\app-release.apk`。当前 Android Release 使用 Flutter 默认调试签名，仅供自行测试；正式商店分发前需配置自己的签名密钥。Windows 桌面目标可通过 `flutter build windows` 构建。
+如需启用 Supabase，请在构建命令后加 `--dart-define-from-file=supabase.local.json`。APK 输出位置：`build\app\outputs\flutter-apk\app-release.apk`。当前 Android Release 使用 Flutter 默认调试签名，仅供自行测试；正式商店分发前需配置自己的签名密钥。Windows 桌面目标可通过 `flutter build windows` 构建。
 
 ## 本地开发
 
@@ -68,7 +88,7 @@ flutter run -d windows
 flutter run -d <设备 ID>
 ```
 
-图片处理库 [`image`](https://pub.dev/packages/image) 负责本机解码/图像计算；`image_picker` 提供相册与 Android 相机入口；`share_plus` 调用系统分享面板。项目没有联网传图依赖。
+图片库 [`image`](https://pub.dev/packages/image) 负责本机解码/图像计算；`image_picker` 提供相册与 Android 相机入口；`share_plus` 调用系统分享面板；`supabase_flutter` 提供可选认证与图纸记录同步。
 
 ## 色差与配色算法
 
@@ -81,8 +101,8 @@ flutter run -d <设备 ID>
 ## 路线图
 
 - [x] MVP：相册/拍照、裁剪、三档尺寸、主色 + Lab 配色、色数上限、图纸缩放/高亮、用量清单、PNG 分享。
+- [x] 本地图纸库、邮箱账号与 Supabase 图纸同步。
 - [ ] 自定义长宽与网格尺寸。
-- [ ] 最近图纸本地保存、重命名与再次编辑。
 - [ ] 色卡切换与实体色卡校准辅助。
 - [ ] 打印排版、分页与 PDF 导出。
 - [ ] 更多无障碍与桌面快捷操作。
@@ -94,6 +114,7 @@ flutter run -d <设备 ID>
 - [更新记录](CHANGELOG.md)
 - [贡献指南](CONTRIBUTING.md)
 - [开发说明](AGENTS.md)
-- [开发进度](PROGRESS.md)
+- [开发进度与验证记录](PROGRESS.md)
 - [第三方数据致谢](THIRD_PARTY_NOTICES.md)
 - [MIT 许可证](LICENSE)
+- [Supabase schema / RLS migration](supabase/migrations/202612130001_create_patterns.sql)

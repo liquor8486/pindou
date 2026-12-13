@@ -1,42 +1,47 @@
 # 当前进度
 
 更新时间：2026-12-13
-当前版本：`0.1.0+1`（首版源码 MVP；尚未发布 GitHub Release）
+当前版本：`0.2.0+2`（代码已完成，尚未发布 GitHub Release）
 
-## MVP 状态与验证
+## 本轮交付与逐项验证
 
 | 项目 | 状态 | 验证结果 |
 | :--- | :---: | :--- |
-| Android 优先 + Windows Flutter 工程 | ✅ | `flutter build apk --debug`、`flutter build apk --release` 与 `flutter build windows` 均成功 |
-| 包名 `com.liquor8486.pindou` / 应用名 PinDou | ✅ | `aapt dump badging` 确认 APK 包名、版本 `0.1.0`、标签 `PinDou`；Windows 标题栏为 PinDou |
-| Release 无网络上传权限 | ✅ | Release APK 清单含相机权限，不含 `android.permission.INTERNET`；Debug/Profile 为 Flutter 调试工具默认加入 |
-| MARD 221 色卡资源与加载 | ✅ | asset 测试确认 221 个唯一色号 |
-| 相册导入、Android 相机与正方形裁剪 | ✅ | UI 与 Android 权限已配置；由 Android/Windows 构建验证平台工程 |
-| 29/52/104 网格生成 | ✅ | 核心测试生成 52×52，透明格与用量合计精确匹配 |
-| 主色采样、Lab ΔE 与颜色上限 | ✅ | 测试覆盖主色像素非平均色；代码按 CIE Lab ΔE76 匹配，不使用 RGB 距离 |
-| 缩放图纸、格内色号、同色高亮 | ✅ | 支持图纸交互；色号随网格绘制，细网格可放大查看 |
-| 用量清单 / PNG 分享 | ✅ | 用量不变量测试通过；PNG 导出可解码且输出尺寸正确 |
-| 不上传图片 / 不捆绑版权图案 | ✅ | Release 无 INTERNET 权限、源代码无上传实现；不含图案素材 |
-| Issue 模板、README、MIT、贡献文档 | ✅ | 已纳入首版源码 |
-| GitHub 公开仓库与首版代码推送 | ✅ | `liquor8486/pindou` 为 Public，`main` 已推送；README 与 Issue 模板已从 GitHub API 核验 |
+| 邮箱注册/登录/退出 UI 与 Supabase Auth 接线 | ✅ 代码完成 | 账号页、表单校验、邮箱确认提示与登出逻辑已实现；真实新账号注册/登录待 Supabase URL/anon key 配置后实测 |
+| 登录会话持久化 | ✅ 代码完成 | Supabase Flutter Auth session 持久化开启；杀进程重开后的真实设备验证待有效项目配置 |
+| 未登录完整本地使用 | ✅ | 本地 JSON 数据源与无 Supabase 服务模式已实现；账号页离线入口 widget test 通过 |
+| 本地图纸自动保存/列表/改名/删除 | ✅ | 只保存名称、网格、色号数组、用量和时间字段；删除为 `deleted_at` 软删除；单元测试通过 |
+| patterns 表与 RLS | ⚠️ migration 已准备 | SQL 已定义字段、索引、RLS、按 `auth.uid()` 的读写策略及 LWW 保护触发器；尚未连接用户 Supabase 项目执行 |
+| 登录后补传、列表拉取与联网恢复重试 | ✅ 代码完成 | Repository / connectivity 事件已接线；fake remote 覆盖补传、失败保留本地与重试；实际 Supabase 网络验证待配置 |
+| `updated_at` LWW 合并 | ✅ 本地逻辑验证 | 测试覆盖云端较新、本地较新及并发情况下较新云端版本获胜；服务端触发器已纳入 migration，未在真实数据库执行 |
+| 用户数据隔离 | ⚠️ 代码策略完成 | 客户端按当前用户过滤；migration 含 SELECT/INSERT/UPDATE/DELETE RLS；两个真实账号互不可见尚未在 Supabase 验证 |
+| 原图不上传 | ✅ 代码检查 | 云端 DTO 仅编码图纸数据；没有 source image/file/path 上传字段或图片存储调用 |
+| Git 凭据/本地配置隔离 | ✅ | `supabase.local.json` 与本地变体已加入 `.gitignore`；仓库只保留 example 模板；当前未收到项目凭据，未创建真实本地配置 |
+| README / CHANGELOG / AGENTS | ✅ | 功能状态、隐私描述、配置步骤、未完成的外部验收条件已记录 |
 
-## 本轮门禁记录
+## 本轮门禁与构建
 
 - `flutter analyze`：No issues found。
-- `flutter test`：5 项测试全部通过（MARD 数据、52×52 透明格/用量、主色非平均、PNG 导出、首页网格选项）。
-- `flutter build apk --debug`：通过。
-- `flutter build apk --release`：通过，Release APK 约 49.6 MB；默认调试签名，仅用于本地测试。
-- `flutter build windows`：通过，输出 `build/windows/x64/runner/Release/pindou.exe`。
-- Release APK 清单：包名、应用标签匹配；没有 INTERNET 权限。
+- `flutter test`：14 项全部通过，包括 52×52 用量不变量、账号离线页、本地图纸保存、LWW、软删除、失败保留本地和补传。
+- `flutter build apk --release`：最终源码构建通过，APK 56.9 MB；Release APK 当前使用 Flutter 默认调试签名，仅用于本机验证。
+- Android APK `aapt` 核验：包名 `com.liquor8486.pindou`、版本 `0.2.0`、标签 `PinDou` 正确；包含 Supabase 网络所需 INTERNET 与相机 CAMERA 权限。
+- `flutter build windows`：最终源码构建通过，输出 `build/windows/x64/runner/Release/pindou.exe`；为兼容 connectivity_plus UTF-8 源文件，Windows CMake 编译选项已加 `/utf-8`。
+- `git diff --check`：通过，无 whitespace 错误。
 
-## 算法与隐私决策
+## 外部 Supabase 验收待办
 
-- 每格以采样直方图找区域主色：挑选出现最多的量化色桶，再取桶中高频真实像素；不求 RGB 平均。
-- alpha=0 格子留空且不计用量；半透明像素按白色底色合成后参与配色。
-- sRGB 转 D65 CIE Lab，以 ΔE76 匹配 MARD 色号。色数限制依照初配色频率保留候选，之后在限制色板内重新以 Lab 匹配。
-- 用户图片只在设备本地处理，不写入远端服务；Release 不请求 INTERNET 权限。
+用户尚未提供 Project URL / anon key，也尚未在真实项目执行迁移。因此以下不得标记为已验收：
 
-## 后续
+1. 新邮箱注册、邮箱确认策略、退出、重新登录与杀进程后会话恢复。
+2. 手机生成后数据库出现记录；清理本地数据后登录拉回。
+3. 两个账号互相看不到对方图纸（真实 RLS）。
+4. 手机 Android 与 Windows 同账号的创建、重命名、拉取及 LWW 冲突。
+5. 离线建图后重新联网自动补传。
 
-- About 与 `flutter`、`android`、`perler-beads`、`fuse-beads`、`pixel-art` Topics 已在 GitHub 核验。CI workflow 未随首版推送：当前 `gh` 授权不含 `workflow` scope；重新授权后可补加。
-- 未来版本可考虑任意网格尺寸、本地图纸保存、色卡切换与打印/PDF。
+收到项目 URL 与公开 anon key 后，创建被 Git 忽略的 `supabase.local.json`，执行 migration 并逐项完成上述真实端到端检查。不要提供或配置服务端高权限 key。
+
+## 原有 MVP 验证
+
+- MARD 221 色数据测试、52×52 非透明格/用量合计测试、主色非平均采样测试和 PNG 可解码测试继续通过。
+- Android/Windows 平台目标保留；原图的裁剪、采色、Lab ΔE76 匹配与导出继续本地执行。
+- 不捆绑受版权保护的图案。默认正式商店签名仍需项目维护者配置。

@@ -1,15 +1,19 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'src/features/home/home_page.dart';
+import 'src/services/app_services.dart';
 import 'src/theme.dart';
 
-void main() {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  runApp(const PinDouApp());
+  final services = await AppServices.create();
+  runApp(PinDouApp(services: services));
 }
 
 class PinDouApp extends StatelessWidget {
-  const PinDouApp({super.key});
+  const PinDouApp({this.services, super.key});
+
+  final AppServices? services;
 
   @override
   Widget build(BuildContext context) {
@@ -17,7 +21,9 @@ class PinDouApp extends StatelessWidget {
       title: 'PinDou',
       debugShowCheckedModeBanner: false,
       theme: PinDouTheme.light,
-      home: const HomePage(),
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
+      supportedLocales: const [Locale('zh', 'CN'), Locale('en', 'US')],
+      home: HomePage(services: services ?? AppServices.offlineForTests),
     );
   }
 }
