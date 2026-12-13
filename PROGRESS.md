@@ -18,7 +18,7 @@
 | 用量清单 / PNG 分享 | ✅ | 用量不变量测试通过；PNG 导出可解码且输出尺寸正确 |
 | 不上传图片 / 不捆绑版权图案 | ✅ | Release 无 INTERNET 权限、源代码无上传实现；不含图案素材 |
 | Issue 模板、README、MIT、贡献文档 | ✅ | 已纳入首版源码 |
-| GitHub 公开仓库与首版代码推送 | ⏳ | 最终门禁后创建 `liquor8486/pindou` 并推送 `main` |
+| GitHub 公开仓库与首版代码推送 | ✅ | `liquor8486/pindou` 为 Public，`main` 已推送；README 与 Issue 模板已从 GitHub API 核验 |
 
 ## 本轮门禁记录
 
@@ -38,5 +38,5 @@
 
 ## 后续
 
-- 完成 GitHub 首推并设置 About/Topics。Actions CI 工作流需 `gh` 重新授权 `workflow` scope 后再添加。
+- About 与 `flutter`、`android`、`perler-beads`、`fuse-beads`、`pixel-art` Topics 已在 GitHub 核验。CI workflow 未随首版推送：当前 `gh` 授权不含 `workflow` scope；重新授权后可补加。
 - 未来版本可考虑任意网格尺寸、本地图纸保存、色卡切换与打印/PDF。
