@@ -1,47 +1,45 @@
 # 当前进度
 
-更新时间：2026-12-13
-当前版本：`0.2.0+2`（代码已完成，尚未发布 GitHub Release）
+更新时间：2026-12-14（Asia/Shanghai）
 
-## 本轮交付与逐项验证
+版本：`0.2.0+2`；发布资产已构建，GitHub Release / CI 首次运行待推送后核验。
+
+## 本轮逐项验证
 
 | 项目 | 状态 | 验证结果 |
 | :--- | :---: | :--- |
-| 邮箱注册/登录/退出 UI 与 Supabase Auth 接线 | ✅ 代码完成 | 账号页、表单校验、邮箱确认提示与登出逻辑已实现；真实新账号注册/登录待 Supabase URL/anon key 配置后实测 |
-| 登录会话持久化 | ✅ 代码完成 | Supabase Flutter Auth session 持久化开启；杀进程重开后的真实设备验证待有效项目配置 |
-| 未登录完整本地使用 | ✅ | 本地 JSON 数据源与无 Supabase 服务模式已实现；账号页离线入口 widget test 通过 |
-| 本地图纸自动保存/列表/改名/删除 | ✅ | 只保存名称、网格、色号数组、用量和时间字段；删除为 `deleted_at` 软删除；单元测试通过 |
-| patterns 表与 RLS | ⚠️ migration 已准备 | SQL 已定义字段、索引、RLS、按 `auth.uid()` 的读写策略及 LWW 保护触发器；尚未连接用户 Supabase 项目执行 |
-| 登录后补传、列表拉取与联网恢复重试 | ✅ 代码完成 | Repository / connectivity 事件已接线；fake remote 覆盖补传、失败保留本地与重试；实际 Supabase 网络验证待配置 |
-| `updated_at` LWW 合并 | ✅ 本地逻辑验证 | 测试覆盖云端较新、本地较新及并发情况下较新云端版本获胜；服务端触发器已纳入 migration，未在真实数据库执行 |
-| 用户数据隔离 | ⚠️ 代码策略完成 | 客户端按当前用户过滤；migration 含 SELECT/INSERT/UPDATE/DELETE RLS；两个真实账号互不可见尚未在 Supabase 验证 |
-| 原图不上传 | ✅ 代码检查 | 云端 DTO 仅编码图纸数据；没有 source image/file/path 上传字段或图片存储调用 |
-| Git 凭据/本地配置隔离 | ✅ | `supabase.local.json` 与本地变体已加入 `.gitignore`；仓库只保留 example 模板；当前未收到项目凭据，未创建真实本地配置 |
-| README / CHANGELOG / AGENTS | ✅ | 功能状态、隐私描述、配置步骤、未完成的外部验收条件已记录 |
+| Android Release APK | ✅ | 使用 `--dart-define-from-file=supabase.local.json` 构建成功；文件 60,224,683 字节；已核对包含 Project URL 与 publishable key。 |
+| Windows Release | ✅ | 使用同一 Supabase 本地配置构建成功；`pindou.exe` 为 92,672 字节。 |
+| Windows x64 ZIP | ✅ | Release 目录已打包，压缩包 13,677,991 字节。 |
+| Android 默认签名 | ⚠️ | 当前为 Flutter 默认调试签名，仅适合测试安装；Release 说明需明确这一点。 |
+| Supabase Auth / RLS 后端烟测 | ✅ | 新账号注册、退出、重新登录；账号 A 插入并拉取 52×52、2,704 格记录；账号 B 看不到账号 A 的记录；匿名访问被拒或返回空集。烟测记录已清理。 |
+| App 本地会话持久化 / 杀进程重开 | ⏳ | 后端 Auth 已验证；Android 真机或模拟器内的 App 级重启验收待做。 |
+| 手机生成后上传、清除本地数据后 App 内恢复 | ⏳ | 后端插入与重新登录拉取已验证；App 本地存储与设备端恢复流程尚未实测。 |
+| Windows 与 Android 双端同步、离线补传 | ⏳ | 同步逻辑有自动化测试；真实双端和断网恢复验收待做。 |
+| Windows 版三张真实应用截图 | ⏳ | 本轮没有操作鼠标或启动桌面交互；`docs/screenshots/` 没有截图文件，README 未引用不存在的图片。 |
+| `flutter analyze` | ✅ | `No issues found!` |
+| `flutter test` | ✅ | 14 项全部通过。 |
+| GitHub Actions CI | ⏳ | workflow 已准备，需推送后核对首次运行结果。 |
+| GitHub Release / latest 下载直链 | ⏳ | 本地发布资产与校验和已准备；创建公开 Release 后逐一验证。 |
 
-## 本轮门禁与构建
+## 发布资产 SHA-256
 
-- `flutter analyze`：No issues found。
-- `flutter test`：14 项全部通过，包括 52×52 用量不变量、账号离线页、本地图纸保存、LWW、软删除、失败保留本地和补传。
-- `flutter build apk --release`：最终源码构建通过，APK 56.9 MB；Release APK 当前使用 Flutter 默认调试签名，仅用于本机验证。
-- Android APK `aapt` 核验：包名 `com.liquor8486.pindou`、版本 `0.2.0`、标签 `PinDou` 正确；包含 Supabase 网络所需 INTERNET 与相机 CAMERA 权限。
-- `flutter build windows`：最终源码构建通过，输出 `build/windows/x64/runner/Release/pindou.exe`；为兼容 connectivity_plus UTF-8 源文件，Windows CMake 编译选项已加 `/utf-8`。
-- `git diff --check`：通过，无 whitespace 错误。
+`SHA256SUMS.txt` 与本地文件当前一致；Release 发布后还需从公开下载直链重新下载并复核。
 
-## 外部 Supabase 验收待办
+```text
+0256c9332178170f2ec057d0302805899f2b51d089208acf3ea4ffb650e2dd4f  PinDou-android.apk
+4682361a993d324d0fafdbef3f17949fbf6f1cb356a60917e0e1ac5229195cef  PinDou-windows-x64.zip
+```
 
-用户尚未提供 Project URL / anon key，也尚未在真实项目执行迁移。因此以下不得标记为已验收：
+## Supabase 烟测说明
 
-1. 新邮箱注册、邮箱确认策略、退出、重新登录与杀进程后会话恢复。
-2. 手机生成后数据库出现记录；清理本地数据后登录拉回。
-3. 两个账号互相看不到对方图纸（真实 RLS）。
-4. 手机 Android 与 Windows 同账号的创建、重命名、拉取及 LWW 冲突。
-5. 离线建图后重新联网自动补传。
+- 使用被 Git 忽略的 `supabase.local.json` 与公开 publishable key；没有使用或写入 service-role 密钥。
+- Auth、拥有者写入/拉取、账号隔离及匿名拒绝/空集均通过 Supabase HTTP API 实测；云端烟测图纸已删除。
+- 测试账号使用不可收信的 `@example.invalid` 临时地址。首轮 HTTP/2 探测在插入后遇到连接 EOF，可能留下一个名为 `Release smoke test grid` 的测试行及两个临时账号；后续 HTTP/1.1 测试通过并清理了自身图纸。无 service-role 权限，无法从客户端管理接口清理首轮可能残留数据。没有把账号凭据写入仓库或文件。
+- 真实 Android App、两个设备间同步、改名冲突与离线补传仍需端到端验收；无可用设备时应标注“待真机验证”。
 
-收到项目 URL 与公开 anon key 后，创建被 Git 忽略的 `supabase.local.json`，执行 migration 并逐项完成上述真实端到端检查。不要提供或配置服务端高权限 key。
+## 工作区清理备注
 
-## 原有 MVP 验证
-
-- MARD 221 色数据测试、52×52 非透明格/用量合计测试、主色非平均采样测试和 PNG 可解码测试继续通过。
-- Android/Windows 平台目标保留；原图的裁剪、采色、Lab ΔE76 匹配与导出继续本地执行。
-- 不捆绑受版权保护的图案。默认正式商店签名仍需项目维护者配置。
+- Gradle daemon 已停止，已运行 `flutter clean` 并重建 Android Release。
+- 为保留原缓存后清理而产生的 `android/.gradle.before-release-d89f3c21/` 暂存目录仍留在工作区；删除请求被当前执行环境拦截，未绕过拦截。当前新建的 `android/.gradle/` 是 Release 构建生成的缓存。
+- `supabase.local.json` 由 `.gitignore` 忽略；仓库仅包含 example 模板。

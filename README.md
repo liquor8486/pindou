@@ -10,7 +10,7 @@
 
 把自己的照片变成可数格、可配色的拼豆图纸。原图始终在设备本地处理；登录后仅同步图纸数据。
 
-[Android APK 直链（首个 Release 发布后可用）](https://github.com/liquor8486/pindou/releases/latest/download/PinDou-android.apk) · [所有版本](https://github.com/liquor8486/pindou/releases)
+[下载 Android APK](https://github.com/liquor8486/pindou/releases/latest/download/PinDou-android.apk) · [下载 Windows x64](https://github.com/liquor8486/pindou/releases/latest/download/PinDou-windows-x64.zip) · [所有版本](https://github.com/liquor8486/pindou/releases)
 
 [问题反馈](https://github.com/liquor8486/pindou/issues) · [参与贡献](CONTRIBUTING.md) · [更新记录](CHANGELOG.md)
 
@@ -65,15 +65,24 @@ flutter run --dart-define-from-file=supabase.local.json
 
 ## 下载
 
-首个 GitHub Release 尚未发布，APK 直链暂不可用；发布后上方直链将指向最新版 `PinDou-android.apk`。目前可从源码构建：
+可从 [最新 Release](https://github.com/liquor8486/pindou/releases/latest) 下载，也可使用稳定直链：
+
+| 文件 | 下载 |
+| :--- | :--- |
+| Android APK | [PinDou-android.apk](https://github.com/liquor8486/pindou/releases/latest/download/PinDou-android.apk) |
+| Windows x64 | [PinDou-windows-x64.zip](https://github.com/liquor8486/pindou/releases/latest/download/PinDou-windows-x64.zip) |
+| SHA-256 校验 | [SHA256SUMS.txt](https://github.com/liquor8486/pindou/releases/latest/download/SHA256SUMS.txt) |
+
+Android APK 使用 Flutter 默认调试签名，安装时需允许安装未知来源应用；请用 `SHA256SUMS.txt` 校验下载文件。构建本地 Supabase 版本的命令：
 
 ```powershell
 cd D:\T3code\pindou
 flutter pub get
-flutter build apk --release
+flutter build apk --release --dart-define-from-file=supabase.local.json
+flutter build windows --release --dart-define-from-file=supabase.local.json
 ```
 
-如需启用 Supabase，请在构建命令后加 `--dart-define-from-file=supabase.local.json`。APK 输出位置：`build\app\outputs\flutter-apk\app-release.apk`。当前 Android Release 使用 Flutter 默认调试签名，仅供自行测试；正式商店分发前需配置自己的签名密钥。Windows 桌面目标可通过 `flutter build windows` 构建。
+APK 输出位置：`build\app\outputs\flutter-apk\app-release.apk`。正式商店分发前需配置自己的 Android 签名密钥。
 
 ## 本地开发
 

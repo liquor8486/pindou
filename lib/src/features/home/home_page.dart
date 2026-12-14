@@ -230,7 +230,7 @@ class _HomePageState extends State<HomePage> {
                     const SizedBox(height: 18),
                     const Center(
                       child: Text(
-                        '本机生成 · MARD 221 色 · PinDou v0.1.0',
+                        '本机生成 · MARD 221 色 · PinDou v0.2.0',
                         style: TextStyle(fontSize: 12, color: Colors.black45),
                       ),
                     ),

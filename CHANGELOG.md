@@ -1,8 +1,8 @@
 # 更新记录
 
-本项目遵循语义化版本。尚未发布正式 Release；当前源码版本为 `0.2.0+2`。
+本项目遵循语义化版本。当前源码版本为 `0.2.0+2`。
 
-## [0.2.0] — 2026-12-13
+## [0.2.0] — 2026-12-14
 
 ### 新增
 
@@ -13,12 +13,15 @@
 - 按 `updated_at` 合并的 LWW 同步、`deleted_at` 软删除、联网恢复自动重试、同步状态与手动重试入口。
 - `supabase.local.json.example` 本地配置模板与忽略真实配置文件的 Git 规则。
 - 本地图纸持久化、云/本地 LWW、软删除、失败重试与登录后补传的自动化测试。
+- 发布 Android APK 与 Windows x64 ZIP；Android 包使用 Flutter 默认调试签名。
+- 新增 push / pull request CI：运行 `flutter analyze` 与 `flutter test`。
 
 ### 文档与安全
 
-- README 更新账号、作品同步与隐私说明；记录真实 Supabase 验收依赖项目维护者配置。
+- README 更新账号、作品同步、下载直链与隐私说明。
 - Android 网络权限仅用于 Supabase 认证与图纸数据同步；应用不包含图片上传代码。
-- 从客户端配置中不使用服务端高权限密钥。
+- 客户端仅嵌入 Project URL 与 publishable key，不包含服务端高权限密钥。
+- 原图不上传；登录后仅同步图纸数据。
 
 ## [0.1.0] — 2026-12-13
 
