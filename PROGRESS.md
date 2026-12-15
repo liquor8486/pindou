@@ -18,8 +18,13 @@
 | Windows Release 与 ZIP | ✅ | 使用本地 Supabase 配置构建；`PinDou-windows-x64.zip` 13,686,065 字节。 |
 | Windows 桌面截图 | ✅ | README 展示 Windows 桌面端界面，新增的图纸库截图可区分三张图纸的缩略图。 |
 | Android 真机验收 | ⏳ | **待真机验证**：安装、启动、生成 52×52 图纸、登录和图纸库滚动流畅度。此次发布免去真机截图。 |
+| Commit / push | ✅ | `87e419d` 已提交并推送到 `main`。真实 Supabase 本地配置未被跟踪。 |
+| GitHub Actions CI | ✅ | run [49547735724](https://github.com/liquor8486/pindou/actions/runs/49547735724) 对应提交 `87e419d`，Analyze 与 Test 均 success。 |
+| v0.2.1 Release | ✅ | [公开 Release](https://github.com/liquor8486/pindou/releases/tag/v0.2.1) 已发布并设为 Latest；非 pre-release；包含 APK、Windows x64 ZIP 和 SHA256SUMS.txt。 |
+| 发布资产哈希 | ✅ | APK `e29669db1a135ae731ff321859480e421e8537dfd579d95c45282557ce70cc61`；Windows ZIP `8b289ea96415ee886e7f23b2da9a7b0e17ae495a973f8b30ed040a92e8230912`。发布说明、校验文件及 GitHub 资产 digest 与本地文件逐项核对。 |
+| Release latest 下载 | ✅ | latest 页面指向 v0.2.1；APK、ZIP、校验文件的稳定直链均返回 HTTP 200 并完整下载复算 SHA-256。 |
 
-构建产物 SHA-256：
+已发布资产 SHA-256（发布说明、SHA256SUMS.txt、GitHub digest 与实际下载资产相符）：
 
 ```text
 e29669db1a135ae731ff321859480e421e8537dfd579d95c45282557ce70cc61  PinDou-android.apk
