@@ -16,7 +16,7 @@
 | App 本地会话持久化 / 杀进程重开 | ⏳ | 后端 Auth 已验证；Android 真机或模拟器内的 App 级重启验收待做。 |
 | 手机生成后上传、清除本地数据后 App 内恢复 | ⏳ | 后端插入与重新登录拉取已验证；App 本地存储与设备端恢复流程尚未实测。 |
 | Windows 与 Android 双端同步、离线补传 | ⏳ | 同步逻辑有自动化测试；真实双端和断网恢复验收待做。 |
-| Windows 版三张应用截图 | ✅ | Windows Release 版渲染了首页、52×52 色号图纸和用量清单；离线自动截屏未占用鼠标；图纸为本地生成的非版权示例图。截图已放入 `docs/screenshots/` 并加入 README，引用前检查了文件存在。 |
+| Windows 版三张应用截图 | ✅ | Windows Release 模式的自动化入口驱动同一 Flutter UI，渲染首页、52×52 色号图纸和用量清单；离线自动截屏未占用鼠标；图纸为本地生成的非版权示例图。截图已放入 `docs/screenshots/` 并加入 README，引用前检查了文件存在。 |
 | `flutter analyze` | ✅ | `No issues found!` |
 | `flutter test` | ✅ | 14 项全部通过。 |
 | GitHub Actions CI | ✅ | 首次 push run `49326252683` success，Analyze 与 Test 均通过。 |
