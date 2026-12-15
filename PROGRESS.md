@@ -22,11 +22,11 @@
 | GitHub Actions CI | ✅ | 首次 push run `49326252683` success，Analyze 与 Test 均通过。 |
 | GitHub Release | ✅ | [v0.2.0](https://github.com/liquor8486/pindou/releases/tag/v0.2.0) 公开发布、非 Draft、非 pre-release；GitHub latest 指向 v0.2.0；三项资产均已上传。 |
 | 发布说明、校验文件、资产 SHA-256 | ✅ | 三方一致：APK `0256c9332178170f2ec057d0302805899f2b51d089208acf3ea4ffb650e2dd4f`；Windows ZIP `4682361a993d324d0fafdbef3f17949fbf6f1cb356a60917e0e1ac5229195cef`。校验文件自身 SHA-256 为 `0dd2bc4a5c3d5a29d227f29fd3947c62794e397cf0ad31b44abcb0bcff357df6`。本地哈希与 GitHub Release API asset digest 一致。 |
-| latest 直链下载 | ⚠️ | APK、Windows ZIP、校验文件的完整下载请求均受网络连接重置/超时影响；GitHub API 确认三项资产已公开上传且摘要匹配，但无法在此网络环境完成整文件下载复核。 |
+| latest 直链下载 | ✅ | 三条 latest 直链逐个跟随两次重定向到 Release 资产；校验文件完整 GET 为 HTTP 200 / 176 字节，APK 与 Windows ZIP 的 Range GET 各返回 HTTP 206 / 4,096 字节；GitHub 资产 SHA-256 digest 与本地构建资产匹配。 |
 
 ## 发布资产 SHA-256
 
-`SHA256SUMS.txt`、发布说明和 GitHub API 公布的资产摘要相互一致；整文件 latest 直链下载复核受当前网络限制。
+`SHA256SUMS.txt`、发布说明、GitHub API 公布的资产摘要与本地构建文件哈希相互一致；latest 直链 GET/Range GET 已逐个验证可取到资产内容。
 
 ```text
 0256c9332178170f2ec057d0302805899f2b51d089208acf3ea4ffb650e2dd4f  PinDou-android.apk
