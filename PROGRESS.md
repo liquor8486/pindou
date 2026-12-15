@@ -37,7 +37,7 @@
 
 - 使用被 Git 忽略的 `supabase.local.json` 与公开 publishable key；没有使用或写入 service-role 密钥。
 - Auth、拥有者写入/拉取、账号隔离及匿名拒绝/空集均通过 Supabase HTTP API 实测；云端烟测图纸已删除。
-- 测试账号使用不可收信的 `@example.invalid` 临时地址。首轮 HTTP/2 探测在插入后遇到连接 EOF，可能留下一个名为 `Release smoke test grid` 的测试行及两个临时账号；后续 HTTP/1.1 测试通过并清理了自身图纸。无 service-role 权限，无法从客户端管理接口清理首轮可能残留数据。没有把账号凭据写入仓库或文件。
+- 测试账号使用不可收信的 `@example.invalid` 临时地址；两轮后端烟测共创建 4 个 Auth 临时账号（仅 anon/publishable key，无法用管理接口删除）。首轮 HTTP/2 探测在插入后遇到连接 EOF，可能残留一行名为 `Release smoke test grid` 的记录；后续 HTTP/1.1 烟测通过并清理了自己创建的图纸。没有把测试凭据写入仓库或文件。
 - 后端 Auth / RLS smoke test 通过，但真实 Android App 的会话重启/本地数据清理恢复、Android ↔ Windows 双端同步、离线补传仍需端到端验收；Flutter 未检测到 Android 设备或可用模拟器，须标注“待真机验证”。
 
 ## 工作区清理备注
