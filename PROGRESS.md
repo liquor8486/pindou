@@ -1,8 +1,8 @@
 # 当前进度
 
-更新时间：2026-12-14（Asia/Shanghai）
+更新时间：2026-12-15（Asia/Shanghai）
 
-版本：`0.2.0+2`；发布资产已构建，GitHub Release / CI 首次运行待推送后核验。
+版本：`0.2.0+2`；GitHub v0.2.0 Release 已公开发布，首次 CI 已通过。
 
 ## 本轮逐项验证
 
@@ -16,15 +16,17 @@
 | App 本地会话持久化 / 杀进程重开 | ⏳ | 后端 Auth 已验证；Android 真机或模拟器内的 App 级重启验收待做。 |
 | 手机生成后上传、清除本地数据后 App 内恢复 | ⏳ | 后端插入与重新登录拉取已验证；App 本地存储与设备端恢复流程尚未实测。 |
 | Windows 与 Android 双端同步、离线补传 | ⏳ | 同步逻辑有自动化测试；真实双端和断网恢复验收待做。 |
-| Windows 版三张真实应用截图 | ⏳ | 本轮没有操作鼠标或启动桌面交互；`docs/screenshots/` 没有截图文件，README 未引用不存在的图片。 |
+| Windows 版三张应用截图 | ✅ | Windows Release 版渲染了首页、52×52 色号图纸和用量清单；离线自动截屏未占用鼠标；图纸为本地生成的非版权示例图。截图已放入 `docs/screenshots/` 并加入 README，引用前检查了文件存在。 |
 | `flutter analyze` | ✅ | `No issues found!` |
 | `flutter test` | ✅ | 14 项全部通过。 |
-| GitHub Actions CI | ⏳ | workflow 已准备，需推送后核对首次运行结果。 |
-| GitHub Release / latest 下载直链 | ⏳ | 本地发布资产与校验和已准备；创建公开 Release 后逐一验证。 |
+| GitHub Actions CI | ✅ | 首次 push run `49326252683` success，Analyze 与 Test 均通过。 |
+| GitHub Release | ✅ | [v0.2.0](https://github.com/liquor8486/pindou/releases/tag/v0.2.0) 公开发布、非 Draft、非 pre-release；GitHub latest 指向 v0.2.0；三项资产均已上传。 |
+| 发布说明、校验文件、资产 SHA-256 | ✅ | 三方一致：APK `0256c9332178170f2ec057d0302805899f2b51d089208acf3ea4ffb650e2dd4f`；Windows ZIP `4682361a993d324d0fafdbef3f17949fbf6f1cb356a60917e0e1ac5229195cef`。校验文件自身 SHA-256 为 `0dd2bc4a5c3d5a29d227f29fd3947c62794e397cf0ad31b44abcb0bcff357df6`。本地哈希与 GitHub Release API asset digest 一致。 |
+| latest 直链下载 | ⚠️ | APK、Windows ZIP、校验文件的完整下载请求均受网络连接重置/超时影响；GitHub API 确认三项资产已公开上传且摘要匹配，但无法在此网络环境完成整文件下载复核。 |
 
 ## 发布资产 SHA-256
 
-`SHA256SUMS.txt` 与本地文件当前一致；Release 发布后还需从公开下载直链重新下载并复核。
+`SHA256SUMS.txt`、发布说明和 GitHub API 公布的资产摘要相互一致；整文件 latest 直链下载复核受当前网络限制。
 
 ```text
 0256c9332178170f2ec057d0302805899f2b51d089208acf3ea4ffb650e2dd4f  PinDou-android.apk
@@ -36,7 +38,7 @@
 - 使用被 Git 忽略的 `supabase.local.json` 与公开 publishable key；没有使用或写入 service-role 密钥。
 - Auth、拥有者写入/拉取、账号隔离及匿名拒绝/空集均通过 Supabase HTTP API 实测；云端烟测图纸已删除。
 - 测试账号使用不可收信的 `@example.invalid` 临时地址。首轮 HTTP/2 探测在插入后遇到连接 EOF，可能留下一个名为 `Release smoke test grid` 的测试行及两个临时账号；后续 HTTP/1.1 测试通过并清理了自身图纸。无 service-role 权限，无法从客户端管理接口清理首轮可能残留数据。没有把账号凭据写入仓库或文件。
-- 真实 Android App、两个设备间同步、改名冲突与离线补传仍需端到端验收；无可用设备时应标注“待真机验证”。
+- 后端 Auth / RLS smoke test 通过，但真实 Android App 的会话重启/本地数据清理恢复、Android ↔ Windows 双端同步、离线补传仍需端到端验收；Flutter 未检测到 Android 设备或可用模拟器，须标注“待真机验证”。
 
 ## 工作区清理备注
 

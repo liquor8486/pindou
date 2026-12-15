@@ -10,6 +10,14 @@
 
 把自己的照片变成可数格、可配色的拼豆图纸。原图始终在设备本地处理；登录后仅同步图纸数据。
 
+### Windows 版界面预览
+
+以下截图来自 Windows Release 版与本地生成的示例图；未使用或捆绑受版权保护的图案。
+
+| 首页选图 | 52 × 52 图纸（含色号） | 用量清单 |
+| :---: | :---: | :---: |
+| ![PinDou Windows 首页选图](docs/screenshots/01-home.png) | ![PinDou 52 格图纸和色号](docs/screenshots/02-pattern.png) | ![PinDou 拼豆用量清单](docs/screenshots/03-inventory.png) |
+
 [下载 Android APK](https://github.com/liquor8486/pindou/releases/latest/download/PinDou-android.apk) · [下载 Windows x64](https://github.com/liquor8486/pindou/releases/latest/download/PinDou-windows-x64.zip) · [所有版本](https://github.com/liquor8486/pindou/releases)
 
 [问题反馈](https://github.com/liquor8486/pindou/issues) · [参与贡献](CONTRIBUTING.md) · [更新记录](CHANGELOG.md)
