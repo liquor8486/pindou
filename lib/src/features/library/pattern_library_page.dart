@@ -6,6 +6,7 @@ import '../../domain/bead_color.dart';
 import '../../services/app_services.dart';
 import '../../theme.dart';
 import '../pattern/pattern_page.dart';
+import 'pattern_thumbnail.dart';
 
 class PatternLibraryPage extends StatefulWidget {
   const PatternLibraryPage({required this.services, super.key});
@@ -112,20 +113,28 @@ class _PatternLibraryPageState extends State<PatternLibraryPage> {
           animation: _repository,
           builder: (context, _) {
             final records = _repository.visibleRecords;
+            final indexById = {
+              for (var i = 0; i < records.length; i++) records[i].id: i + 1,
+            };
             return RefreshIndicator(
               onRefresh: _refresh,
-              child: ListView(
+              child: ListView.builder(
                 physics: const AlwaysScrollableScrollPhysics(),
                 padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
-                children: [
-                  _SyncBanner(
-                    signedIn: widget.services.auth.currentUser != null,
-                    configured: widget.services.supabaseConfigured,
-                    error: _repository.lastSyncError,
-                    onRetry: _refresh,
-                  ),
-                  if (records.isEmpty)
-                    const Padding(
+                itemCount: records.isEmpty ? 2 : records.length + 1,
+                findChildIndexCallback: (key) =>
+                    key is ValueKey<String> ? indexById[key.value] : null,
+                itemBuilder: (context, index) {
+                  if (index == 0) {
+                    return _SyncBanner(
+                      signedIn: widget.services.auth.currentUser != null,
+                      configured: widget.services.supabaseConfigured,
+                      error: _repository.lastSyncError,
+                      onRetry: _refresh,
+                    );
+                  }
+                  if (records.isEmpty) {
+                    return const Padding(
                       padding: EdgeInsets.only(top: 90),
                       child: Center(
                         child: Text(
@@ -134,24 +143,24 @@ class _PatternLibraryPageState extends State<PatternLibraryPage> {
                           style: TextStyle(color: Colors.black54, height: 1.6),
                         ),
                       ),
-                    )
-                  else
-                    ...records.map(
-                      (record) => Padding(
-                        padding: const EdgeInsets.only(bottom: 10),
-                        child: _PatternCard(
-                          record: record,
-                          onTap: () => Navigator.of(context).push<void>(
-                            MaterialPageRoute(
-                              builder: (_) => SavedPatternPage(record: record),
-                            ),
-                          ),
-                          onRename: () => _rename(record),
-                          onDelete: () => _delete(record),
+                    );
+                  }
+                  final record = records[index - 1];
+                  return Padding(
+                    key: ValueKey(record.id),
+                    padding: const EdgeInsets.only(bottom: 10),
+                    child: _PatternCard(
+                      record: record,
+                      onTap: () => Navigator.of(context).push<void>(
+                        MaterialPageRoute(
+                          builder: (_) => SavedPatternPage(record: record),
                         ),
                       ),
+                      onRename: () => _rename(record),
+                      onDelete: () => _delete(record),
                     ),
-                ],
+                  );
+                },
               ),
             );
           },
@@ -240,18 +249,10 @@ class _PatternCard extends StatelessWidget {
       child: ListTile(
         onTap: onTap,
         contentPadding: const EdgeInsets.fromLTRB(16, 10, 8, 10),
-        leading: Container(
-          width: 50,
-          height: 50,
-          decoration: BoxDecoration(
-            color: const Color(0xFFE5EFE1),
-            borderRadius: BorderRadius.circular(16),
-          ),
-          child: const Icon(Icons.grid_4x4_rounded, color: PinDouTheme.forest),
-        ),
+        leading: PatternThumbnail(record: record),
         title: Text(
           record.name,
-          maxLines: 1,
+          maxLines: 2,
           overflow: TextOverflow.ellipsis,
           style: const TextStyle(fontWeight: FontWeight.w800),
         ),
@@ -342,11 +343,15 @@ class _SavedPatternPageState extends State<SavedPatternPage> {
       body: FutureBuilder<BeadPalette>(
         future: _paletteFuture,
         builder: (context, snapshot) {
+          if (snapshot.hasError) {
+            return Center(child: Text('色卡载入失败：${snapshot.error}'));
+          }
           if (!snapshot.hasData) {
             return const Center(child: CircularProgressIndicator());
           }
-          if (snapshot.hasError) {
-            return Center(child: Text('色卡载入失败：${snapshot.error}'));
+          final size = widget.record.gridSize;
+          if (size < 1 || widget.record.cells.length != size * size) {
+            return const Center(child: Text('这张图纸的格子数据不完整。'));
           }
           final sheet = widget.record.toSheet(snapshot.data!);
           final entries = widget.record.colorCounts.entries.toList()

@@ -6,17 +6,21 @@
 
 # PinDou
 
-**v0.2.0 · Android 优先 / Windows · MIT**
+**v0.2.1 · Android 优先 / Windows · MIT**
 
 把自己的照片变成可数格、可配色的拼豆图纸。原图始终在设备本地处理；登录后仅同步图纸数据。
 
 ### Windows 版界面预览
 
-以下为 Windows Release 模式下自动渲染的桌面界面预览（使用与应用相同的 Flutter UI）；图纸来自本地生成的示例图，未使用或捆绑受版权保护的图案。
+以下为 Windows Release 模式下自动渲染的桌面界面预览（使用与应用相同的 Flutter UI），仅用于展示桌面界面，不代表 Android 真机验收；图纸来自本地生成的非版权示例图。
 
 | 首页选图 | 52 × 52 图纸（含色号） | 用量清单 |
 | :---: | :---: | :---: |
 | ![PinDou Windows 首页选图](docs/screenshots/01-home.png) | ![PinDou 52 格图纸和色号](docs/screenshots/02-pattern.png) | ![PinDou 拼豆用量清单](docs/screenshots/03-inventory.png) |
+
+下图展示 Windows 桌面端图纸库。
+
+![PinDou Windows 桌面图纸库中的不同作品缩略图](docs/screenshots/04-library-thumbnails.png)
 
 [下载 Android APK](https://github.com/liquor8486/pindou/releases/latest/download/PinDou-android.apk) · [下载 Windows x64](https://github.com/liquor8486/pindou/releases/latest/download/PinDou-windows-x64.zip) · [所有版本](https://github.com/liquor8486/pindou/releases)
 
@@ -44,6 +48,7 @@
 | 分色用量清单 | ✅ 已实现 | 每色颗数与总数对应非透明格数 |
 | 导出并分享 PNG 图纸 | ✅ 已实现 | 图纸内含色号与格线 |
 | 本地图纸保存、重命名与删除 | ✅ 已实现 | 图纸数据保存在应用私有目录；删除保留同步墓碑 |
+| 图纸库像素缩略图 | ✅ 已实现 | 按 MARD 色号渲染本地/同步网格，按图纸 ID 和更新时间缓存；旧或异常格子回退图标 |
 | 邮箱注册、登录、退出与会话保持 | ✅ 已实现 | Supabase Auth；未配置服务时仍可离线使用生成与本地作品 |
 | 作品跨设备同步 | ✅ 已实现 | Supabase `patterns` 表；启动、网络恢复、登录后和下拉刷新时同步；按 `updated_at` LWW |
 | 同步状态与重试 | ✅ 已实现 | 显示仅本地、待同步、已同步、同步失败；失败时可手动重试 |

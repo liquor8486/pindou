@@ -59,7 +59,7 @@ class PatternRepository extends ChangeNotifier {
     final record = PatternRecord.fromSheet(
       id: _uuid.v4(),
       userId: userId,
-      name: name ?? 'PinDou ${sheet.size}×${sheet.size} 图纸',
+      name: name ?? '${sheet.size}×${sheet.size} 图纸',
       sheet: sheet,
       now: now,
       syncStatus: userId != null && _remote != null

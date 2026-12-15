@@ -1,7 +1,7 @@
 name: pindou
 description: "PinDou - 本地拼豆图纸生成与可选云端同步"
 publish_to: 'none'
-version: 0.2.0+2
+version: 0.2.1+3
 
 environment:
   sdk: ^3.14.2

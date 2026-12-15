@@ -186,7 +186,8 @@ class PatternRecord {
   }
 
   static List<String?> _cells(Object? value) {
-    if (value is! List) throw const FormatException('图纸记录 cells 不是数组');
+    // Legacy entries without cells still have a usable library card.
+    if (value is! List) return const [];
     return value.map((cell) => cell?.toString()).toList(growable: false);
   }
 

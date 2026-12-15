@@ -54,6 +54,7 @@ void main() {
 
       final saved = await repo.saveGeneratedSheet(sheet);
 
+      expect(saved.name, '2×2 图纸');
       expect(saved.syncStatus, PatternSyncStatus.localOnly);
       expect(saved.cells, ['A01', null, 'A01', 'A01']);
       expect(saved.beadCount, 3);

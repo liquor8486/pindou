@@ -41,6 +41,7 @@ lib/src/data/pattern_repository.dart     # 本地/云同步与 LWW 合并
 lib/src/services/auth_service.dart      # 邮箱认证与当前用户
 lib/src/services/pattern_remote_data_source.dart # Supabase 数据 API
 lib/src/services/app_services.dart      # 离线/云服务装配、认证/网络恢复事件
+lib/src/services/pattern_thumbnail_cache.dart # 图纸像素预览的本地缓存、复用与异步编码
 lib/src/features/account/               # 个人中心、邮箱注册与登录
 lib/src/features/library/               # 图纸列表、状态、重试、改名、软删除
 lib/src/domain/                         # 色卡、配色算法、图纸模型与导出
@@ -73,9 +74,9 @@ flutter build windows
 
 每次可见功能/架构变更更新 `CHANGELOG.md` 和 `PROGRESS.md`；用户流程或平台支持变更时同步 README。本文件只记录长期有效的项目规则，不把未实现路线图写成当前功能。
 
-## 最近一次自检（2026-12-13）
+## 最近一次自检（2026-12-15）
 
-- `flutter analyze`：No issues found；`flutter test`：14 项全部通过。
-- `flutter build apk --release`：通过，包名/应用标签/版本与网络、相机权限已由 APK 工具核验；默认调试签名，仅供本机验证。
-- `flutter build windows`：通过；MSVC `/utf-8` 选项用于兼容 connectivity_plus 的 Windows 插件源文件。
-- `git diff --check`：通过。真实 Supabase 邮箱、RLS、多设备和离线恢复端到端检查尚待用户提供 Project URL / anon key 并在项目中执行 migration；不得将 fake 测试描述为云端验收。
+- 图纸库预览缓存由图纸 ID 与 `updated_at` 确定版本，使用应用私有 cache directory；图像编码在后台隔离执行，不上传格子或原图。
+- 缺少 `cells`、网格数据异常或含未知色号的记录可回退为网格占位图标。磁盘缓存不可用时仍可尝试生成内存预览。
+- 列表采用惰性构建、稳定图纸 ID 键和最近 128 项内存复用；界面缩略图尺寸保持 50×50，`BoxFit.contain` 保持宽高比。
+- 2026-12-15：Flutter 3.50.2 / Dart 3.14.2；当前源码目标为 0.2.1+3。静态分析、单元/Widget 测试、平台构建和仍待设备验收的项目如实记录在 `PROGRESS.md`；不得把 Windows UI 截图或自动化测试描述为 Android 真机验收，也不得宣称未执行的 CI / Release 已完成。
