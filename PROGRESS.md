@@ -43,5 +43,5 @@
 ## 工作区清理备注
 
 - Gradle daemon 已停止，已运行 `flutter clean` 并重建 Android Release。
-- 为保留原缓存后清理而产生的 `android/.gradle.before-release-d89f3c21/` 暂存目录仍留在工作区；删除请求被当前执行环境拦截，未绕过拦截。当前新建的 `android/.gradle/` 是 Release 构建生成的缓存。
+- 为保留原缓存后清理而产生的 `android/.gradle.before-release-d89f3c21/` 暂存目录已在发布后清理；当前 `android/.gradle/` 是 Release 构建生成的缓存。
 - `supabase.local.json` 由 `.gitignore` 忽略；仓库仅包含 example 模板。
