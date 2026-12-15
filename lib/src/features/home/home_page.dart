@@ -6,6 +6,8 @@ import 'package:image_picker/image_picker.dart';
 
 import '../../domain/bead_color.dart';
 import '../../services/app_services.dart';
+import '../../services/app_settings.dart';
+import '../../services/app_updates.dart';
 import '../../theme.dart';
 import '../account/account_page.dart';
 import '../library/pattern_library_page.dart';
@@ -25,7 +27,8 @@ class _HomePageState extends State<HomePage> {
   AppServices get _services => widget.services ?? AppServices.offlineForTests;
   final Future<BeadPalette> _paletteFuture = BeadPalette.load();
   final ImagePicker _picker = ImagePicker();
-  int _size = 52;
+  int? _selectedSize;
+  int get _size => _selectedSize ?? _services.settings.gridSize;
   bool _busy = false;
 
   Future<void> _chooseImage(ImageSource source) async {
@@ -55,6 +58,7 @@ class _HomePageState extends State<HomePage> {
             imageBytes: cropped,
             palette: palette,
             initialSize: _size,
+            initialMaxColors: _services.settings.colorLimit,
             repository: _services.patterns,
           ),
         ),
@@ -91,74 +95,68 @@ class _HomePageState extends State<HomePage> {
                   children: [
                     AnimatedBuilder(
                       animation: _services.auth,
-                      builder: (context, _) => Row(
-                        children: [
-                          Container(
-                            width: 44,
-                            height: 44,
-                            decoration: BoxDecoration(
-                              color: PinDouTheme.forest,
-                              borderRadius: BorderRadius.circular(15),
+                      builder: (context, _) {
+                        final user = _services.auth.currentUser;
+                        final email = user?.email;
+                        return Row(
+                          children: [
+                            Image.asset(
+                              'assets/brand/pindou.png',
+                              width: 44,
+                              height: 44,
+                              semanticLabel: 'PinDou 应用图标',
                             ),
-                            child: const Icon(
-                              Icons.grid_4x4_rounded,
-                              color: Colors.white,
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                          Text(
-                            'PinDou',
-                            style: Theme.of(context).textTheme.titleLarge
-                                ?.copyWith(
-                                  fontWeight: FontWeight.w800,
-                                  letterSpacing: -.5,
-                                  color: PinDouTheme.ink,
-                                ),
-                          ),
-                          const Spacer(),
-                          const Icon(
-                            Icons.lock_outline_rounded,
-                            size: 18,
-                            color: PinDouTheme.forest,
-                          ),
-                          const SizedBox(width: 6),
-                          Text(
-                            '原图本地处理',
-                            style: Theme.of(context).textTheme.labelMedium
-                                ?.copyWith(
-                                  color: PinDouTheme.forest,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                          ),
-                          const SizedBox(width: 4),
-                          IconButton(
-                            tooltip: '我的图纸',
-                            onPressed: () => Navigator.of(context).push<void>(
-                              MaterialPageRoute(
-                                builder: (_) =>
-                                    PatternLibraryPage(services: _services),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Text(
+                                'PinDou',
+                                style: Theme.of(context).textTheme.titleLarge
+                                    ?.copyWith(fontWeight: FontWeight.w800),
                               ),
                             ),
-                            icon: const Icon(Icons.folder_copy_outlined),
-                          ),
-                          IconButton(
-                            tooltip: _services.auth.currentUser == null
-                                ? '登录'
-                                : '个人中心',
-                            onPressed: () => Navigator.of(context).push<void>(
-                              MaterialPageRoute(
-                                builder: (_) =>
-                                    AccountPage(services: _services),
+                            _HeaderAction(
+                              label: '图纸',
+                              icon: const Icon(Icons.photo_library_outlined),
+                              onTap: () => Navigator.of(context).push<void>(
+                                MaterialPageRoute(
+                                  builder: (_) =>
+                                      PatternLibraryPage(services: _services),
+                                ),
                               ),
                             ),
-                            icon: Icon(
-                              _services.auth.currentUser == null
-                                  ? Icons.login_rounded
-                                  : Icons.person_outline_rounded,
+                            _HeaderAction(
+                              label: user == null ? '登录' : '个人中心',
+                              icon: user == null
+                                  ? const Icon(Icons.login_rounded)
+                                  : CircleAvatar(
+                                      radius: 12,
+                                      child: email == null || email.isEmpty
+                                          ? const Icon(Icons.person, size: 16)
+                                          : Text(
+                                              String.fromCharCode(
+                                                email.runes.first,
+                                              ).toUpperCase(),
+                                            ),
+                                    ),
+                              onTap: () async {
+                                final previousDefault =
+                                    _services.settings.gridSize;
+                                await Navigator.of(context).push<void>(
+                                  MaterialPageRoute(
+                                    builder: (_) =>
+                                        AccountPage(services: _services),
+                                  ),
+                                );
+                                if (mounted &&
+                                    previousDefault !=
+                                        _services.settings.gridSize) {
+                                  setState(() => _selectedSize = null);
+                                }
+                              },
                             ),
-                          ),
-                        ],
-                      ),
+                          ],
+                        );
+                      },
                     ),
                     const SizedBox(height: 28),
                     _HeroCard(paletteCount: paletteCount),
@@ -179,12 +177,13 @@ class _HomePageState extends State<HomePage> {
                     const SizedBox(height: 16),
                     Row(
                       children: [
-                        for (final dimension in [29, 52, 104]) ...[
+                        for (final dimension in AppSettings.gridSizes) ...[
                           Expanded(
                             child: _SizeChoice(
                               size: dimension,
                               selected: _size == dimension,
-                              onTap: () => setState(() => _size = dimension),
+                              onTap: () =>
+                                  setState(() => _selectedSize = dimension),
                             ),
                           ),
                           if (dimension != 104) const SizedBox(width: 10),
@@ -230,7 +229,7 @@ class _HomePageState extends State<HomePage> {
                     const SizedBox(height: 18),
                     const Center(
                       child: Text(
-                        '本机生成 · MARD 221 色 · PinDou v0.2.1',
+                        '本机生成 · MARD 221 色 · PinDou v$appVersion',
                         style: TextStyle(fontSize: 12, color: Colors.black45),
                       ),
                     ),
@@ -240,6 +239,38 @@ class _HomePageState extends State<HomePage> {
             );
           },
         ),
+      ),
+    );
+  }
+}
+
+class _HeaderAction extends StatelessWidget {
+  const _HeaderAction({
+    required this.label,
+    required this.icon,
+    required this.onTap,
+  });
+
+  final String label;
+  final Widget icon;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return TextButton(
+      style: TextButton.styleFrom(
+        minimumSize: const Size(56, 56),
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+        tapTargetSize: MaterialTapTargetSize.padded,
+      ),
+      onPressed: onTap,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          icon,
+          const SizedBox(height: 2),
+          Text(label, style: const TextStyle(fontSize: 11)),
+        ],
       ),
     );
   }

@@ -1,8 +1,12 @@
+import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
+import 'package:pub_semver/pub_semver.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../services/auth_service.dart';
 import '../../services/app_services.dart';
-import '../../theme.dart';
+import '../../services/app_settings.dart';
+import '../../services/app_updates.dart';
 
 class AccountPage extends StatefulWidget {
   const AccountPage({required this.services, super.key});
@@ -19,6 +23,7 @@ class _AccountPageState extends State<AccountPage> {
   final _passwordController = TextEditingController();
   bool _registerMode = false;
   bool _busy = false;
+  bool _checkingUpdates = false;
 
   AuthService get _auth => widget.services.auth;
 
@@ -38,9 +43,7 @@ class _AccountPageState extends State<AccountPage> {
       if (!mounted) return;
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text(message)));
-      if (!_registerMode && _auth.currentUser != null) {
-        Navigator.of(context).pop();
-      }
+      _passwordController.clear();
     } catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -71,6 +74,67 @@ class _AccountPageState extends State<AccountPage> {
     }
   }
 
+  Future<void> _savePreference(Future<void> save) async {
+    try {
+      await save;
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('无法保存设置，本次使用仍会生效。')));
+    }
+  }
+
+  Future<void> _openLink(Uri uri) async {
+    try {
+      if (await launchUrl(uri, mode: LaunchMode.externalApplication)) return;
+    } catch (_) {
+      // The platform may not have a browser configured.
+    }
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+        .showSnackBar(const SnackBar(content: Text('无法打开链接，请检查默认浏览器设置。')));
+  }
+
+  Future<void> _checkUpdates() async {
+    if (_checkingUpdates) return;
+    setState(() => _checkingUpdates = true);
+    final client = http.Client();
+    try {
+      final latest = await fetchLatestVersion(client);
+      if (!mounted) return;
+      if (latest > Version.parse(appVersion)) {
+        final open = await showDialog<bool>(
+          context: context,
+          builder: (context) => AlertDialog(
+            title: Text('发现新版本 v$latest'),
+            content: Text('当前版本 v$appVersion'),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context, false),
+                child: const Text('稍后'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(context, true),
+                child: const Text('查看下载'),
+              ),
+            ],
+          ),
+        );
+        if (open == true && mounted) await _openLink(latestReleaseUri);
+      } else {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(const SnackBar(content: Text('当前已是最新版本。')));
+      }
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('检查更新失败，请稍后重试。')));
+    } finally {
+      client.close();
+      if (mounted) setState(() => _checkingUpdates = false);
+    }
+  }
+
   @override
   void dispose() {
     _emailController.dispose();
@@ -83,30 +147,72 @@ class _AccountPageState extends State<AccountPage> {
     return Scaffold(
       appBar: AppBar(title: const Text('个人中心')),
       body: SafeArea(
-        child: AnimatedBuilder(
-          animation: _auth,
-          builder: (context, _) {
-            final user = _auth.currentUser;
-            if (user != null) {
-              return _SignedInView(
-                email: user.email ?? '已登录账号',
-                configured: widget.services.supabaseConfigured,
-                busy: _busy,
-                onSignOut: _signOut,
-              );
-            }
-            return _SignedOutView(
-              formKey: _formKey,
-              emailController: _emailController,
-              passwordController: _passwordController,
-              registerMode: _registerMode,
-              busy: _busy,
-              configured: widget.services.supabaseConfigured,
-              onModeChanged: (register) =>
-                  setState(() => _registerMode = register),
-              onSubmit: _submit,
-            );
-          },
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 680),
+            child: ListenableBuilder(
+              listenable: Listenable.merge([_auth, widget.services.settings]),
+              builder: (context, _) {
+                final user = _auth.currentUser;
+                final settings = widget.services.settings;
+                return ListView(
+                  padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
+                  children: [
+                    const _SectionTitle('账号'),
+                    if (user != null)
+                      _SignedInView(
+                        email: user.email ?? '已登录账号',
+                        configured: widget.services.supabaseConfigured,
+                        busy: _busy,
+                        onSignOut: _signOut,
+                      )
+                    else
+                      _SignedOutView(
+                        formKey: _formKey,
+                        emailController: _emailController,
+                        passwordController: _passwordController,
+                        registerMode: _registerMode,
+                        busy: _busy,
+                        configured: widget.services.supabaseConfigured,
+                        onModeChanged: (register) =>
+                            setState(() => _registerMode = register),
+                        onSubmit: _submit,
+                      ),
+                    const SizedBox(height: 20),
+                    const _SectionTitle('设置'),
+                    _PreferencesCard(
+                      settings: settings,
+                      onSave: _savePreference,
+                    ),
+                    const SizedBox(height: 20),
+                    const _SectionTitle('关于'),
+                    Card(
+                      child: Column(
+                        children: [
+                          const ListTile(
+                            leading: Icon(Icons.info_outline),
+                            title: Text('版本号'),
+                            subtitle: Text('v$appVersion'),
+                          ),
+                          ListTile(
+                            leading: const Icon(Icons.system_update_alt),
+                            title: Text(_checkingUpdates ? '正在检查…' : '检查更新'),
+                            onTap: _checkingUpdates ? null : _checkUpdates,
+                          ),
+                          ListTile(
+                            leading: const Icon(Icons.code),
+                            title: const Text('GitHub 仓库'),
+                            trailing: const Icon(Icons.open_in_new, size: 18),
+                            onTap: () => _openLink(repositoryUri),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                );
+              },
+            ),
+          ),
         ),
       ),
     );
@@ -128,8 +234,8 @@ class _SignedInView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Card(
           child: Padding(
@@ -139,22 +245,17 @@ class _SignedInView extends StatelessWidget {
               children: [
                 const CircleAvatar(
                   radius: 28,
-                  backgroundColor: Color(0xFFE5EFE1),
-                  child: Icon(
-                    Icons.person_rounded,
-                    color: PinDouTheme.forest,
-                    size: 30,
-                  ),
+
+                  child: Icon(Icons.person_rounded, size: 30),
                 ),
                 const SizedBox(height: 16),
-                const Text('当前账号', style: TextStyle(color: Colors.black54)),
+                const Text('当前账号'),
                 const SizedBox(height: 5),
                 Text(
                   email,
                   style: const TextStyle(
                     fontSize: 18,
                     fontWeight: FontWeight.w800,
-                    color: PinDouTheme.ink,
                   ),
                 ),
                 const SizedBox(height: 12),
@@ -162,7 +263,7 @@ class _SignedInView extends StatelessWidget {
                   configured
                       ? '已登录，图纸数据会在网络可用时同步。'
                       : '当前仅本地模式，配置 Supabase 后可同步图纸。',
-                  style: const TextStyle(color: Colors.black54, height: 1.45),
+                  style: const TextStyle(height: 1.45),
                 ),
               ],
             ),
@@ -202,8 +303,8 @@ class _SignedOutView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Card(
           child: Padding(
@@ -211,18 +312,13 @@ class _SignedOutView extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Icon(
-                  Icons.cloud_off_rounded,
-                  color: PinDouTheme.forest,
-                  size: 32,
-                ),
+                const Icon(Icons.cloud_off_rounded, size: 32),
                 const SizedBox(height: 12),
                 Text(
                   registerMode ? '创建 PinDou 账号' : '登录 PinDou',
                   style: const TextStyle(
                     fontSize: 22,
                     fontWeight: FontWeight.w800,
-                    color: PinDouTheme.ink,
                   ),
                 ),
                 const SizedBox(height: 8),
@@ -230,7 +326,7 @@ class _SignedOutView extends StatelessWidget {
                   configured
                       ? '登录后可在手机与 Windows 之间同步图纸；原图不会上传。'
                       : '未登录也可以完整生成和查看图纸。当前尚未配置云端账号服务。',
-                  style: const TextStyle(color: Colors.black54, height: 1.45),
+                  style: const TextStyle(height: 1.45),
                 ),
               ],
             ),
@@ -303,9 +399,115 @@ class _SignedOutView extends StatelessWidget {
         const SizedBox(height: 16),
         const Text(
           '图纸生成始终在本机完成；登录后仅同步图纸数据、色号数组和用量统计。',
-          style: TextStyle(fontSize: 12, height: 1.5, color: Colors.black54),
+          style: TextStyle(fontSize: 12, height: 1.5),
         ),
       ],
+    );
+  }
+}
+
+class _SectionTitle extends StatelessWidget {
+  const _SectionTitle(this.title);
+
+  final String title;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(6, 0, 6, 6),
+      child: Text(
+        title,
+        style: Theme.of(context).textTheme.titleMedium
+            ?.copyWith(fontWeight: FontWeight.w800),
+      ),
+    );
+  }
+}
+
+class _PreferencesCard extends StatefulWidget {
+  const _PreferencesCard({required this.settings, required this.onSave});
+
+  final AppSettings settings;
+  final ValueChanged<Future<void>> onSave;
+
+  @override
+  State<_PreferencesCard> createState() => _PreferencesCardState();
+}
+
+class _PreferencesCardState extends State<_PreferencesCard> {
+  int? _draftLimit;
+
+  @override
+  Widget build(BuildContext context) {
+    final settings = widget.settings;
+    final limit = _draftLimit ?? settings.colorLimit;
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            InputDecorator(
+              decoration: const InputDecoration(labelText: '主题外观'),
+              child: DropdownButtonHideUnderline(
+                child: DropdownButton<ThemeMode>(
+                  isExpanded: true,
+                  value: settings.themeMode,
+                  items: const [
+                    DropdownMenuItem(
+                      value: ThemeMode.system,
+                      child: Text('跟随系统'),
+                    ),
+                    DropdownMenuItem(value: ThemeMode.light, child: Text('浅色')),
+                    DropdownMenuItem(value: ThemeMode.dark, child: Text('深色')),
+                  ],
+                  onChanged: (value) {
+                    if (value != null) {
+                      widget.onSave(settings.setThemeMode(value));
+                    }
+                  },
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
+            InputDecorator(
+              decoration: const InputDecoration(labelText: '默认网格尺寸'),
+              child: DropdownButtonHideUnderline(
+                child: DropdownButton<int>(
+                  isExpanded: true,
+                  value: settings.gridSize,
+                  items: [
+                    for (final size in AppSettings.gridSizes)
+                      DropdownMenuItem(
+                        value: size,
+                        child: Text('$size × $size'),
+                      ),
+                  ],
+                  onChanged: (value) {
+                    if (value != null) {
+                      widget.onSave(settings.setGridSize(value));
+                    }
+                  },
+                ),
+              ),
+            ),
+            const SizedBox(height: 16),
+            Text('默认颜色数上限 · $limit 色'),
+            Slider(
+              value: limit.toDouble(),
+              label: '$limit 色',
+              min: AppSettings.minColors.toDouble(),
+              max: AppSettings.maxColors.toDouble(),
+              divisions: AppSettings.maxColors - AppSettings.minColors,
+              onChanged: (value) => setState(() => _draftLimit = value.round()),
+              onChangeEnd: (value) {
+                widget.onSave(settings.setColorLimit(value.round()));
+                setState(() => _draftLimit = null);
+              },
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

@@ -5,6 +5,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../data/local_pattern_store.dart';
 import '../data/pattern_repository.dart';
+import 'app_settings.dart';
 import 'auth_service.dart';
 import 'pattern_remote_data_source.dart';
 
@@ -12,12 +13,14 @@ class AppServices {
   AppServices._({
     required this.auth,
     required this.patterns,
+    required this.settings,
     required this.supabaseConfigured,
     this.configurationMessage,
   });
 
   final AuthService auth;
   final PatternRepository patterns;
+  final AppSettings settings;
   final bool supabaseConfigured;
   final String? configurationMessage;
   StreamSubscription<dynamic>? _authSubscription;
@@ -26,17 +29,24 @@ class AppServices {
   static AppServices? _offlineForTests;
 
   static AppServices get offlineForTests {
-    return _offlineForTests ??= AppServices._(
-      auth: AuthService(),
+    return _offlineForTests ??= AppServices.offline();
+  }
+
+  factory AppServices.offline({AuthService? auth, AppSettings? settings}) {
+    final account = auth ?? AuthService();
+    return AppServices._(
+      auth: account,
       patterns: PatternRepository(
         local: MemoryPatternLocalDataSource(),
-        currentUserId: () => null,
+        currentUserId: () => account.currentUser?.id,
       ),
-      supabaseConfigured: false,
+      settings: settings ?? AppSettings.memory(),
+      supabaseConfigured: account.isConfigured,
     );
   }
 
   static Future<AppServices> create() async {
+    final settings = await AppSettings.load();
     final local = await JsonPatternLocalDataSource.open();
     SupabaseClient? client;
     String? configurationMessage;
@@ -68,6 +78,7 @@ class AppServices {
     final services = AppServices._(
       auth: auth,
       patterns: repository,
+      settings: settings,
       supabaseConfigured: client != null,
       configurationMessage: configurationMessage,
     );
@@ -90,6 +101,7 @@ class AppServices {
     await _connectivitySubscription?.cancel();
     auth.dispose();
     patterns.dispose();
+    settings.dispose();
   }
 }
 

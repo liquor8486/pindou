@@ -17,13 +17,19 @@ class PinDouApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'PinDou',
-      debugShowCheckedModeBanner: false,
-      theme: PinDouTheme.light,
-      localizationsDelegates: GlobalMaterialLocalizations.delegates,
-      supportedLocales: const [Locale('zh', 'CN'), Locale('en', 'US')],
-      home: HomePage(services: services ?? AppServices.offlineForTests),
+    final appServices = services ?? AppServices.offlineForTests;
+    return ListenableBuilder(
+      listenable: appServices.settings,
+      builder: (context, _) => MaterialApp(
+        title: 'PinDou',
+        debugShowCheckedModeBanner: false,
+        theme: PinDouTheme.light,
+        darkTheme: PinDouTheme.dark,
+        themeMode: appServices.settings.themeMode,
+        localizationsDelegates: GlobalMaterialLocalizations.delegates,
+        supportedLocales: const [Locale('zh', 'CN'), Locale('en', 'US')],
+        home: HomePage(services: appServices),
+      ),
     );
   }
 }

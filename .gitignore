@@ -50,6 +50,9 @@ app.*.map.json
 # Build products in generated platform subprojects
 **/build/
 **/.gradle/
+# Local build caches and temporary compiler files
+.tmp/
+.nuget/
 # PinDou local Supabase configuration. Pass with --dart-define-from-file.
 supabase.local.json
 supabase.*.local.json

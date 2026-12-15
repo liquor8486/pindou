@@ -2,7 +2,26 @@
 
 更新时间：2026-12-15（Asia/Shanghai）
 
-当前源码版本：`0.2.1+3`。
+当前源码版本：`0.2.2+4`。
+
+## v0.2.2 验收（进行中）
+
+| 项目 | 状态 | 验证结果 |
+| :--- | :---: | :--- |
+| 首页图标与快捷入口 | ✅ | 首页改用 PinDou 品牌图标；隐私提示不再占据顶栏；「图纸」「登录/个人中心」入口带标签且目标尺寸 56×56。Widget 测试确认图标、标签和旧提示移除。 |
+| 个人中心分组 | ✅ | 账号、设置、关于显示于同一页；包括主题、默认网格、默认颜色上限、版本、更新检查与仓库链接。Widget 测试覆盖分组。 |
+| 偏好持久化 | ✅ | `shared_preferences` 保存主题、网格尺寸和颜色上限；测试覆盖写入、重载与无效值边界回退。 |
+| `flutter analyze` | ✅ | Flutter 3.50.2 / Dart 3.14.2：`No issues found!`。 |
+| `flutter test` | ✅ | 19 项全部通过；含首页入口、个人中心分组和偏好持久化测试。 |
+| Windows Release | ✅ | 使用 `supabase.local.json` 构建成功；主程序 `pindou.exe` 72,704 字节。 |
+| Windows ZIP | ✅ | `build/release/PinDou-windows-x64.zip`，13,744,777 字节；SHA-256 `FCB93F91DC5979DE0AA4019B704F6B1D43870AAD6B565506220141C7688C4002`。 |
+| Android Release APK | ✅ | 用户允许使用现有 Gradle 缓存后，执行 `flutter build apk --release --dart-define-from-file=supabase.local.json` 成功；APK 60,935,390 字节。包内校验 application ID `com.liquor8486.pindou`、版本 `0.2.2`、Project URL 与 publishable key；未发现 service-role 标记。签名证书为 Android Debug。 |
+| Android 真机验收/截图 | ⏳ | **待真机验证**；当前没有设备，桌面 UI 或 Widget 测试不代替真机结果。 |
+| Commit / push / CI | ⏳ | 待完成。 |
+| 发布资产哈希 | ✅ | APK `3433394791d38844dfc57f6ade8c45286d26555536f75778fd6860a315dedd5e`；Windows ZIP `fcb93f91dc5979de0aa4019b704f6b1d43870aad6b565506220141c7688c4002`。SHA256SUMS.txt 已按两项资产生成，Release 三方核对待发布后完成。 |
+| v0.2.2 Release | ⏳ | 待 commit/push 与 CI 通过后创建；保留既有 v0.2.1 Release。 |
+
+Android APK 与 Windows ZIP 均已按本地 Supabase 配置构建；`build/release/` 中已准备稳定命名的两个包和 SHA256SUMS.txt。README 下载链接使用 latest 稳定直链。尚未上传 Release，因此 latest 资产、三方校验和及公开下载验收仍待完成。
 
 ## v0.2.1 验收
 

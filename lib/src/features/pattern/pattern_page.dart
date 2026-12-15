@@ -10,6 +10,7 @@ import '../../domain/pattern_generator.dart';
 import '../../domain/pattern_sheet.dart';
 import '../../data/pattern_repository.dart';
 import '../../data/pattern_record.dart';
+import '../../services/app_settings.dart';
 import '../../theme.dart';
 
 class PatternPage extends StatefulWidget {
@@ -17,6 +18,7 @@ class PatternPage extends StatefulWidget {
     required this.imageBytes,
     required this.palette,
     required this.initialSize,
+    this.initialMaxColors = 48,
     this.repository,
     super.key,
   });
@@ -24,6 +26,7 @@ class PatternPage extends StatefulWidget {
   final Uint8List imageBytes;
   final BeadPalette palette;
   final int initialSize;
+  final int initialMaxColors;
   final PatternRepository? repository;
 
   @override
@@ -33,7 +36,7 @@ class PatternPage extends StatefulWidget {
 class _PatternPageState extends State<PatternPage>
     with SingleTickerProviderStateMixin {
   late int _size = widget.initialSize;
-  int _maxColors = 48;
+  late int _maxColors = widget.initialMaxColors;
   bool _generating = false;
   String? _error;
   PatternSheet? _sheet;
@@ -341,7 +344,7 @@ class _ConfigurationCard extends StatelessWidget {
             Wrap(
               spacing: 8,
               children: [
-                for (final option in [29, 52, 104])
+                for (final option in AppSettings.gridSizes)
                   ChoiceChip(
                     label: Text('$option × $option'),
                     selected: size == option,
@@ -376,9 +379,9 @@ class _ConfigurationCard extends StatelessWidget {
             ),
             Slider(
               value: maxColors.toDouble(),
-              min: 8,
-              max: 221,
-              divisions: 213,
+              min: AppSettings.minColors.toDouble(),
+              max: AppSettings.maxColors.toDouble(),
+              divisions: AppSettings.maxColors - AppSettings.minColors,
               onChanged: (value) => onMaxColorsChanged(value.round()),
             ),
             SizedBox(
