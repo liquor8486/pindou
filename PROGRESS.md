@@ -4,7 +4,7 @@
 
 当前源码版本：`0.2.2+4`。
 
-## v0.2.2 验收（进行中）
+## v0.2.2 验收
 
 | 项目 | 状态 | 验证结果 |
 | :--- | :---: | :--- |
@@ -17,11 +17,13 @@
 | Windows ZIP | ✅ | `build/release/PinDou-windows-x64.zip`，13,744,777 字节；SHA-256 `FCB93F91DC5979DE0AA4019B704F6B1D43870AAD6B565506220141C7688C4002`。 |
 | Android Release APK | ✅ | 用户允许使用现有 Gradle 缓存后，执行 `flutter build apk --release --dart-define-from-file=supabase.local.json` 成功；APK 60,935,390 字节。包内校验 application ID `com.liquor8486.pindou`、版本 `0.2.2`、Project URL 与 publishable key；未发现 service-role 标记。签名证书为 Android Debug。 |
 | Android 真机验收/截图 | ⏳ | **待真机验证**；当前没有设备，桌面 UI 或 Widget 测试不代替真机结果。 |
-| Commit / push / CI | ⏳ | 待完成。 |
-| 发布资产哈希 | ✅ | APK `3433394791d38844dfc57f6ade8c45286d26555536f75778fd6860a315dedd5e`；Windows ZIP `fcb93f91dc5979de0aa4019b704f6b1d43870aad6b565506220141c7688c4002`。SHA256SUMS.txt 已按两项资产生成，Release 三方核对待发布后完成。 |
-| v0.2.2 Release | ⏳ | 待 commit/push 与 CI 通过后创建；保留既有 v0.2.1 Release。 |
+| Commit / push | ✅ | `51c75c29669cae52726ffe3bd179931b1763d147` 已推送到 `main`；本地 Supabase 配置未跟踪。 |
+| GitHub Actions CI | ✅ | run [49574872441](https://github.com/liquor8486/pindou/actions/runs/49574872441) 对应本轮源码提交，Flutter CI success。 |
+| 发布资产哈希 | ✅ | APK `3433394791d38844dfc57f6ade8c45286d26555536f75778fd6860a315dedd5e`；Windows ZIP `fcb93f91dc5979de0aa4019b704f6b1d43870aad6b565506220141c7688c4002`。SHA256SUMS.txt 内容与两者一致；其 SHA-256 为 `0c2b329bad21b662061716749638d88c89945a01b78b65a4abb49a483b9d9d23`。发布说明、校验文件和 GitHub asset digest 三方核对一致。 |
+| v0.2.2 Release | ✅ | [公开 Release](https://github.com/liquor8486/pindou/releases/tag/v0.2.2)，已发布、Latest、非 pre-release；APK/ZIP/SHA256SUMS.txt 三项资产均上传。既有 v0.2.1 保留。 |
+| latest 下载直链 | ✅ | APK 与 ZIP latest 直链分别返回 HTTP 206（Range 4,096 字节）；校验文件返回 HTTP 200（176 字节），其哈希内容匹配两项 Release 资产 digest。 |
 
-Android APK 与 Windows ZIP 均已按本地 Supabase 配置构建；`build/release/` 中已准备稳定命名的两个包和 SHA256SUMS.txt。README 下载链接使用 latest 稳定直链。尚未上传 Release，因此 latest 资产、三方校验和及公开下载验收仍待完成。
+发布资产位于 Git 忽略的 `build/release/`。构建只使用了用户允许的 C 盘 Gradle 缓存；没有清理或删除 C 盘文件。Android 真机截图与安装验收仍待设备验证。
 
 ## v0.2.1 验收
 

@@ -15,6 +15,7 @@
 
 - Flutter 静态分析与自动化测试结果见 `PROGRESS.md`。
 - Android 真机安装、界面截图与完整设备验收：**待真机验证**。
+- v0.2.2 已发布为 Latest，非 pre-release；含 Android APK、Windows x64 ZIP 和 SHA256SUMS.txt。资产摘要、CI 与 latest 下载验证见 `PROGRESS.md`。
 
 ## [0.2.1] — 2026-12-15
 
