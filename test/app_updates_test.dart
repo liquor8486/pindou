@@ -143,9 +143,11 @@ void main() {
     var lastProgress = const DownloadProgress(0, null);
     final client = MockClient((request) async {
       if (request.url.path.endsWith('/PinDou-android.apk')) {
+        expect(request.url.host, 'github.com');
         return http.Response.bytes(bytes, 200);
       }
       if (request.url.path.endsWith('/SHA256SUMS.txt')) {
+        expect(request.url.host, 'github.com');
         return http.Response('$checksum  PinDou-android.apk\n', 200);
       }
       return http.Response('', 404);
@@ -163,6 +165,133 @@ void main() {
     expect(file.path, endsWith('PinDou-android.apk'));
     expect(await file.readAsBytes(), bytes);
     expect(lastProgress.fraction, 1);
+  });
+
+  test('installer falls back to mirror but checksum remains on GitHub', () async {
+    final directory = Directory('.tmp/update-mirror-fallback');
+    if (await directory.exists()) await directory.delete(recursive: true);
+    addTearDown(() async {
+      if (await directory.exists()) await directory.delete(recursive: true);
+    });
+    final bytes = utf8.encode('mirror apk payload');
+    final checksum = sha256.convert(bytes);
+    final requests = <Uri>[];
+    final client = MockClient((request) async {
+      requests.add(request.url);
+      if (request.url.host == 'github.com' &&
+          request.url.path.endsWith('/PinDou-android.apk')) {
+        return http.Response('temporarily unavailable', 503);
+      }
+      if (request.url.host == 'gh-proxy.com') {
+        expect(request.url.path, contains('github.com/liquor8486/pindou'));
+        expect(request.url.path, endsWith('/PinDou-android.apk'));
+        return http.Response.bytes(bytes, 200);
+      }
+      if (request.url.path.endsWith('/SHA256SUMS.txt')) {
+        expect(request.url.host, 'github.com');
+        return http.Response('$checksum  PinDou-android.apk\n', 200);
+      }
+      return http.Response('', 404);
+    });
+    addTearDown(client.close);
+
+    final file = await downloadAndVerifyReleaseAsset(
+      client: client,
+      directory: directory,
+      assetName: 'PinDou-android.apk',
+      cancellation: UpdateCancellationToken(),
+      onProgress: (_) {},
+    );
+
+    expect(await file.readAsBytes(), bytes);
+    expect(requests.map((uri) => uri.host), [
+      'github.com',
+      'gh-proxy.com',
+      'github.com',
+    ]);
+    expect(requests.last.path, endsWith('/SHA256SUMS.txt'));
+  });
+
+  test('reports errors from both installer sources', () async {
+    final directory = Directory('.tmp/update-mirror-failures');
+    if (await directory.exists()) await directory.delete(recursive: true);
+    addTearDown(() async {
+      if (await directory.exists()) await directory.delete(recursive: true);
+    });
+    final client = MockClient((request) async {
+      if (request.url.path.endsWith('/PinDou-android.apk')) {
+        return http.Response('', request.url.host == 'github.com' ? 502 : 504);
+      }
+      return http.Response('', 404);
+    });
+    addTearDown(client.close);
+
+    await expectLater(
+      downloadAndVerifyReleaseAsset(
+        client: client,
+        directory: directory,
+        assetName: 'PinDou-android.apk',
+        cancellation: UpdateCancellationToken(),
+        onProgress: (_) {},
+      ),
+      throwsA(
+        isA<UpdateDownloadException>()
+            .having((error) => error.reason, 'reason', contains('HTTP 502'))
+            .having((error) => error.reason, 'reason', contains('HTTP 504')),
+      ),
+    );
+    expect(await directory.list().toList(), isEmpty);
+  });
+
+  test('rejects a corrupt mirror payload using only the GitHub checksum', () async {
+    final directory = Directory('.tmp/update-corrupt-mirror');
+    if (await directory.exists()) await directory.delete(recursive: true);
+    addTearDown(() async {
+      if (await directory.exists()) await directory.delete(recursive: true);
+    });
+    final requests = <Uri>[];
+    final client = MockClient((request) async {
+      requests.add(request.url);
+      if (request.url.host == 'github.com' &&
+          request.url.path.endsWith('/PinDou-android.apk')) {
+        return http.Response('', 503);
+      }
+      if (request.url.host == 'gh-proxy.com') {
+        return http.Response.bytes(utf8.encode('corrupt mirror payload'), 200);
+      }
+      if (request.url.path.endsWith('/SHA256SUMS.txt')) {
+        expect(request.url.host, 'github.com');
+        return http.Response(
+          '${sha256.convert(utf8.encode('official artifact'))}  PinDou-android.apk\n',
+          200,
+        );
+      }
+      return http.Response('', 404);
+    });
+    addTearDown(client.close);
+
+    await expectLater(
+      downloadAndVerifyReleaseAsset(
+        client: client,
+        directory: directory,
+        assetName: 'PinDou-android.apk',
+        cancellation: UpdateCancellationToken(),
+        onProgress: (_) {},
+      ),
+      throwsA(
+        isA<UpdateDownloadException>().having(
+          (error) => error.reason,
+          'reason',
+          contains('校验不匹配'),
+        ),
+      ),
+    );
+    expect(requests.map((uri) => uri.host), [
+      'github.com',
+      'gh-proxy.com',
+      'github.com',
+    ]);
+    expect(await directory.list().toList(), isEmpty);
   });
 
   test('deletes a downloaded asset when SHA-256 does not match', () async {

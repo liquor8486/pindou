@@ -6,7 +6,7 @@
 
 # PinDou
 
-**v0.2.5 · Android 优先 / Windows · MIT**
+**v0.2.6 · Android 优先 / Windows · MIT**
 
 把自己的照片变成可数格、可配色的拼豆图纸。原图始终在设备本地处理；登录后仅同步图纸数据。
 
@@ -21,6 +21,12 @@
 下图展示 Windows 桌面端图纸库。
 
 ![PinDou Windows 桌面图纸库中的不同作品缩略图](docs/screenshots/04-library-thumbnails.png)
+
+### 像素画优化对比（合成样例）
+
+下图为程序生成的兔子+熊像素画合成样例，用于对比旧采样与网格对齐、背景散点清理结果；**不是用户真实原图，也不代表真实原图验收**。
+
+![合成兔子熊像素画在网格对齐和背景散点清理前后的对比](docs/screenshots/pixel-art-cleanup-synthetic.png)
 
 [下载 Android APK](https://github.com/liquor8486/pindou/releases/latest/download/PinDou-android.apk) · [下载 Windows x64](https://github.com/liquor8486/pindou/releases/latest/download/PinDou-windows-x64.zip) · [所有版本](https://github.com/liquor8486/pindou/releases)
 
@@ -54,7 +60,7 @@
 | 拍照 | ✅ 已实现 | Android 相机；Windows 不提供相机入口 |
 | 方形裁剪 | ✅ 已实现 | 相册/拍照图片预解码；大图显示预览最长边降采样至 2048，裁剪坐标仍映射原图；支持 1×–5× 有界手势缩放 |
 | 29 / 52 / 104 格图纸 | ✅ 已实现 | 输出对应正方形格数 |
-| 主色采样与 MARD 配色 | ✅ 已实现 | 每格取众数主色，使用 CIE Lab ΔE76，不以 RGB 距离比较 |
+| 主色采样与 MARD 配色 | ✅ 已实现 | 每格取众数主色，使用 CIE Lab ΔE76；低色数规则像素画自动估算色块网格并对齐采样、保守清理背景孤点；真实原图效果待真机验证 |
 | 颜色数量限制 | ✅ 已实现 | 8–221 色可调 |
 | 图纸固定图片预览 | ✅ 已实现 | 预览 PNG 与导出图同源（格色、格线、色号）；双指缩放/平移，双击还原；点击格子无跳转；图纸/清单仅点页签切换 |
 | 分色用量清单 | ✅ 已实现 | 每色颗数与总数对应非透明格数 |
@@ -67,7 +73,7 @@
 | 作品跨设备同步 | ✅ 已实现 | Supabase `patterns` 表；启动、网络恢复、登录后和下拉刷新时同步；按 `updated_at` LWW |
 | 同步状态与重试 | ✅ 已实现 | 显示仅本地、待同步、已同步、同步失败；失败时可手动重试 |
 | 检查更新 | ✅ 已实现 | GitHub API 失败时回退解析 Releases Latest 跳转；20 秒超时、自动重试一次并显示具体失败原因 |
-| 应用内下载更新 | ✅ 已实现 | 按平台下载 APK/ZIP、显示进度并可取消；用 Release 的 SHA256SUMS 校验后启动 Android 安装器，或打开 Windows 下载目录 |
+| 应用内下载更新 | ✅ 已实现 | GitHub Release 直链优先，安装包下载失败自动切备用镜像；校验清单只从 GitHub 直链读取，SHA256 校验通过后启动安装流程 |
 | 统一提示条 | ✅ 已实现 | 浮动圆角提示，浅/深色主题适配，成功/失败图标与操作入口统一 |
 
 ## 隐私与图案来源

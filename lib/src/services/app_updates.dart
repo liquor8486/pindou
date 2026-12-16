@@ -6,10 +6,14 @@ import 'package:crypto/crypto.dart';
 import 'package:http/http.dart' as http;
 import 'package:pub_semver/pub_semver.dart';
 
-const appVersion = '0.2.5';
+const appVersion = '0.2.6';
 const updateTimeout = Duration(seconds: 20);
 const updateDownloadTimeout = Duration(seconds: 45);
 final repositoryUri = Uri.https('github.com', '/liquor8486/pindou');
+// GitHub remains the integrity source and the primary installer source. This
+// proxy is used only after a direct installer download fails; it is never
+// used for SHA256SUMS.txt.
+const updateMirrorBase = 'https://gh-proxy.com/';
 final latestReleaseUri = repositoryUri.replace(
   path: '${repositoryUri.path}/releases/latest',
 );
@@ -192,6 +196,10 @@ Uri latestAssetUri(String assetName) => Uri.https(
   '${repositoryUri.path}/releases/latest/download/$assetName',
 );
 
+Uri mirrorAssetUri(String assetName) => Uri.parse(
+  '$updateMirrorBase${latestAssetUri(assetName)}',
+);
+
 String downloadFailureReason(Object error) => switch (error) {
   UpdateDownloadCancelled() => '下载已取消。',
   UpdateDownloadException(:final reason) => reason,
@@ -200,8 +208,93 @@ String downloadFailureReason(Object error) => switch (error) {
   _ => '下载失败：$error',
 };
 
-/// Downloads a release asset to a temporary .part file, validates its checksum
-/// against the release's own SHA256SUMS.txt, and only then publishes the file.
+Future<void> _downloadAssetFromSource({
+  required http.Client client,
+  required Uri uri,
+  required File partialFile,
+  required UpdateCancellationToken cancellation,
+  required void Function(DownloadProgress) onProgress,
+  required Duration timeout,
+}) async {
+  final abort = Completer<void>();
+  unawaited(
+    cancellation.whenCancelled.then((_) {
+      if (!abort.isCompleted) abort.complete();
+    }),
+  );
+  final request = http.AbortableRequest('GET', uri, abortTrigger: abort.future)
+    ..headers['User-Agent'] = 'PinDou/$appVersion';
+  final response = await client.send(request).timeout(timeout);
+  if (cancellation.isCancelled) throw const UpdateDownloadCancelled();
+  if (response.statusCode != 200) {
+    await response.stream.drain<void>();
+    throw UpdateDownloadException('HTTP ${response.statusCode}');
+  }
+
+  final sink = partialFile.openWrite();
+  var received = 0;
+  try {
+    onProgress(DownloadProgress(0, response.contentLength));
+    await for (final chunk in response.stream.timeout(timeout)) {
+      if (cancellation.isCancelled) throw const UpdateDownloadCancelled();
+      sink.add(chunk);
+      received += chunk.length;
+      onProgress(DownloadProgress(received, response.contentLength));
+    }
+    await sink.flush();
+  } finally {
+    await sink.close();
+  }
+  if (received == 0) {
+    throw const UpdateDownloadException('下载得到的安装包为空文件');
+  }
+}
+
+String _downloadSourceFailure(Object error) => switch (error) {
+  UpdateDownloadException(:final reason) => reason,
+  TimeoutException() => '请求超时',
+  SocketException() || http.ClientException() => '网络不可达',
+  _ => '请求异常：$error',
+};
+
+Future<void> _downloadInstallerWithFallback({
+  required http.Client client,
+  required File partialFile,
+  required String assetName,
+  required UpdateCancellationToken cancellation,
+  required void Function(DownloadProgress) onProgress,
+  required Duration timeout,
+}) async {
+  final sources = <MapEntry<String, Uri>>[
+    MapEntry('GitHub 直链', latestAssetUri(assetName)),
+    MapEntry('备用镜像', mirrorAssetUri(assetName)),
+  ];
+  final failures = <String>[];
+  for (final source in sources) {
+    if (cancellation.isCancelled) throw const UpdateDownloadCancelled();
+    if (await partialFile.exists()) await partialFile.delete();
+    try {
+      await _downloadAssetFromSource(
+        client: client,
+        uri: source.value,
+        partialFile: partialFile,
+        cancellation: cancellation,
+        onProgress: onProgress,
+        timeout: timeout,
+      );
+      return;
+    } on UpdateDownloadCancelled {
+      rethrow;
+    } on Exception catch (error) {
+      failures.add('${source.key}：${_downloadSourceFailure(error)}');
+    }
+  }
+  throw UpdateDownloadException(failures.join('；'));
+}
+
+/// Downloads an installer from GitHub first and the installer-only mirror on
+/// failure. SHA256SUMS.txt always comes from the direct GitHub URL, then the
+/// verified file is published from its temporary .part path.
 Future<File> downloadAndVerifyReleaseAsset({
   required http.Client client,
   required Directory directory,
@@ -221,39 +314,15 @@ Future<File> downloadAndVerifyReleaseAsset({
   final finalFile = File(
     '${directory.path}${Platform.pathSeparator}$assetName',
   );
-  final abort = Completer<void>();
-  unawaited(
-    cancellation.whenCancelled.then((_) {
-      if (!abort.isCompleted) abort.complete();
-    }),
-  );
-
   try {
-    final request = http.AbortableRequest(
-      'GET',
-      latestAssetUri(assetName),
-      abortTrigger: abort.future,
-    )..headers['User-Agent'] = 'PinDou/$appVersion';
-    final response = await client.send(request).timeout(timeout);
-    if (cancellation.isCancelled) throw const UpdateDownloadCancelled();
-    if (response.statusCode != 200) {
-      throw UpdateDownloadException('下载失败：HTTP ${response.statusCode}。');
-    }
-
-    final sink = partialFile.openWrite();
-    var received = 0;
-    try {
-      onProgress(DownloadProgress(0, response.contentLength));
-      await for (final chunk in response.stream.timeout(timeout)) {
-        if (cancellation.isCancelled) throw const UpdateDownloadCancelled();
-        sink.add(chunk);
-        received += chunk.length;
-        onProgress(DownloadProgress(received, response.contentLength));
-      }
-      await sink.flush();
-    } finally {
-      await sink.close();
-    }
+    await _downloadInstallerWithFallback(
+      client: client,
+      partialFile: partialFile,
+      assetName: assetName,
+      cancellation: cancellation,
+      onProgress: onProgress,
+      timeout: timeout,
+    );
     if (cancellation.isCancelled) throw const UpdateDownloadCancelled();
 
     final sumsResponse = await client

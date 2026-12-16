@@ -54,7 +54,7 @@ void main() {
           services: AppServices.offlineForTests,
           updateClientFactory: () => MockClient(
             (_) async => http.Response(
-              '{"tag_name":"v0.2.6","body":"- Crop image flash fix"}',
+              '{"tag_name":"v0.2.7","body":"- Future update test fixture"}',
               200,
             ),
           ),
@@ -68,8 +68,8 @@ void main() {
     await tester.tap(find.text('检查更新'));
     await tester.pumpAndSettle();
 
-    expect(find.text('发现新版本 v0.2.6'), findsOneWidget);
-    expect(find.text('- Crop image flash fix'), findsOneWidget);
+    expect(find.text('发现新版本 v0.2.7'), findsOneWidget);
+    expect(find.text('- Future update test fixture'), findsOneWidget);
     expect(find.text('立即更新'), findsOneWidget);
     await tester.tap(find.text('立即更新'));
     await tester.pumpAndSettle();
