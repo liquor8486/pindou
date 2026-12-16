@@ -83,8 +83,10 @@ flutter build windows
 - 图纸库预览缓存由图纸 ID 与 `updated_at` 确定版本，使用应用私有 cache directory；图像编码在后台隔离执行，不上传格子或原图。
 - 缺少 `cells`、网格数据异常或含未知色号的记录可回退为网格占位图标。磁盘缓存不可用时仍可尝试生成内存预览。
 - 列表采用惰性构建、稳定图纸 ID 键和最近 128 项内存复用；界面缩略图尺寸保持 50×50，`BoxFit.contain` 保持宽高比。
-- 2026-12-16：Flutter 3.50.2 / Dart 3.14.2；当前源码目标为 0.2.4+6。静态分析、单元/Widget 测试、平台构建和仍待设备验收的项目如实记录在 `PROGRESS.md`；不得把 Windows UI 截图或自动化测试描述为 Android 真机验收，也不得宣称未执行的 CI / Release 已完成。
+- 2026-12-16：Flutter 3.50.2 / Dart 3.14.2；当前源码目标为 0.2.5+7。静态分析、单元/Widget 测试、平台构建和仍待设备验收的项目如实记录在 `PROGRESS.md`；不得把 Windows UI 截图或自动化测试描述为 Android 真机验收，也不得宣称未执行的 CI / Release 已完成。
 - 全局提示统一由 `lib/src/widgets/app_notice.dart` 中的 `showAppNotice` 管理；界面功能页不要直接调用 `ScaffoldMessenger` / `SnackBar`。
 - GitHub 版本检查在 `app_updates.dart` 中使用 20 秒请求超时、API 到 Releases Latest Location 回退以及一次重试；测试不得依赖真实网络。
 - 相册与相机选择统一通过 `precacheImage` 预解码后再打开裁剪页；裁剪页仍需为未命中缓存或解码失败提供主题化占位。
+- 裁剪页仅读取图片尺寸元数据并以最长边 2048 的有界解码预览显示；用户确认时才在后台解码完整源图，并按变换矩形映射取样。显示缩放和拖动必须有界（1×–5×），手势不可让取景框越过可见图像。
+- 图纸结果预览复用 `PatternExporter` 在后台生成 PNG 并做有限缓存；预览不改变 `PatternSheet`、用量或分享 PNG 的结果。图纸不响应格子点击；结果页用 `IndexedStack` 与 TabBar 点按切换，禁止横向滑动切页。
 - 应用内更新仅下载 GitHub Latest 的 Android APK 或 Windows ZIP；发布包必须先通过同一 Release 的 `SHA256SUMS.txt` 校验。Android 使用 FileProvider 和显式未知应用安装授权；Windows 下载到用户下载目录并打开 Explorer，不自动覆盖运行中的程序。

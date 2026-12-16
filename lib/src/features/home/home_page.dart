@@ -47,7 +47,12 @@ class _HomePageState extends State<HomePage> {
       if (bytes.lengthInBytes > 30 * 1024 * 1024) {
         throw const FormatException('图片大于 30 MB，请先缩小后再试。');
       }
-      final imageProvider = MemoryImage(bytes);
+      final imageProvider = ResizeImage(
+        MemoryImage(bytes),
+        width: 2048,
+        height: 2048,
+        policy: ResizeImagePolicy.fit,
+      );
       Object? imageDecodeError;
       await precacheImage(
         imageProvider,

@@ -2,7 +2,25 @@
 
 更新时间：2026-12-16（Asia/Shanghai）
 
-当前源码版本：0.2.4+6。
+当前源码版本：0.2.5+7。
+
+## v0.2.5 发布验收（2026-12-16）
+
+| 项目 | 状态 | 验证结果 |
+| :--- | :---: | :--- |
+| 裁剪页图片缩放边界 | ✅ 自动化 | 图片缩放限制 1×–5×；双指倍率和滚轮值均 clamp 到范围内；Widget 测试覆盖最小/最大倍率及取景框四角拖动，区域始终处于裁剪视口内。 |
+| 大图裁剪显示与精度 | ✅ 自动化 | 页面仅读取图片尺寸元数据并将预览解码限制为最长边 2048；确认时在后台解码原图，裁剪映射仍使用源图坐标。Widget 测试以 2600×1800 源图验证预览受限、裁剪结果仍大于 1000×1000 且正方形。 |
+| 图纸点击与页签 | ✅ 自动化 | 图纸为不可点击交互的固定 PNG；移除横向分页视图，改用 `IndexedStack` 和可点击 TabBar。Widget 测试验证左右滑动不切页、点击页签可以切换。 |
+| 图纸预览和缩放 | ✅ 自动化 | 后台复用导出器生成带格色/格线/色号的 PNG；缓存最多 3 份图像。测试验证预览 PNG 与导出 PNG 字节一致、缩放不超过 5×、双击复位，图纸数据和清单生成逻辑未改。 |
+| `flutter analyze` | ✅ | Flutter 3.50.2：`No issues found!`。 |
+| `flutter test` | ✅ | 39 项全部通过；包括本节新增的裁剪缩放、角落拖动、大图坐标映射、静态图纸预览及页签手势测试。 |
+| Android 设备录屏 | ⏳ | **待真机验证**：`flutter devices` 只检测到 Windows desktop 和 Edge，没有 Android 真机/模拟器；未以 Widget 测试冒充真机录屏。 |
+| Android 签名兼容 | ✅ | v0.2.4 Release APK 与本轮 APK 均为 Android Debug 签名，apksigner 证书 SHA-256 相同：`6aa19a71e070c27ea065013e5e8d40aea3477e965018d1b787b53ea30661e3a5`；可覆盖安装（设备端待真机验证）。 |
+| Android Release APK | ✅ | `supabase.local.json` defines 构建成功；61,149,038 字节，包名 `com.liquor8486.pindou`、versionName `0.2.5`、versionCode `7`、应用名 PinDou；配置文件保持 Git 忽略。 |
+| Windows x64 ZIP | ✅ | Release 构建与 ZIP 完整性检查通过；13,798,653 字节，23 个文件，含根目录 `pindou.exe`（72,704 字节）与 `data/app.so`。 |
+| SHA-256 | ✅ | APK `31161bb01089c5da7cef346b6765d97afd33af2bdd85612c7c11dac6272fe81b`；Windows ZIP `ac2e16c03a8b5db86cc8dfc267386d8d70e4b4be7dbbebaa68bc6f66a1e8464c`；SHA256SUMS 自身 `928d51e9da12bb8773d31d3ff5c2a7aa8179bf2828b269b75d8c1e23f6ef3e6f`。 |
+| Commit / push / CI | ⏳ | 待提交并推送本轮全部改动，等待 GitHub Actions。 |
+| Release / 哈希 / latest 直链 | ⏳ | 本地 APK、Windows ZIP、SHA256SUMS 及发布说明已核对哈希；待 CI 通过后创建公开 Latest Release，并逐项下载验证。 |
 
 ## v0.2.4 验收
 

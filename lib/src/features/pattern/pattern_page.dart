@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
@@ -9,6 +10,7 @@ import '../../data/pattern_repository.dart';
 import '../../domain/bead_color.dart';
 import '../../domain/pattern_exporter.dart';
 import '../../domain/pattern_generator.dart';
+import '../../domain/pattern_preview.dart';
 import '../../domain/pattern_sheet.dart';
 import '../../services/app_settings.dart';
 import '../../theme.dart';
@@ -42,7 +44,6 @@ class _PatternPageState extends State<PatternPage>
   String? _error;
   PatternSheet? _sheet;
   String? _savedMessage;
-  String? _selectedCode;
   late final TabController _tabs = TabController(length: 2, vsync: this);
 
   Future<void> _generate() async {
@@ -88,7 +89,6 @@ class _PatternPageState extends State<PatternPage>
       );
       setState(() {
         _sheet = generatedSheet;
-        _selectedCode = null;
         _savedMessage = null;
       });
       final repository = widget.repository;
@@ -208,46 +208,7 @@ class _PatternPageState extends State<PatternPage>
                       ),
                     ],
                     const SizedBox(height: 16),
-                    Container(
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(18),
-                      ),
-                      child: TabBar(
-                        controller: _tabs,
-                        labelColor: PinDouTheme.forest,
-                        unselectedLabelColor: Colors.black54,
-                        indicatorColor: PinDouTheme.forest,
-                        tabs: const [
-                          Tab(text: '图纸'),
-                          Tab(text: '用量清单'),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    SizedBox(
-                      height: 510,
-                      child: TabBarView(
-                        controller: _tabs,
-                        children: [
-                          PatternViewer(
-                            sheet: sheet,
-                            selectedCode: _selectedCode,
-                            onSelect: (code) =>
-                                setState(() => _selectedCode = code),
-                          ),
-                          _InventoryList(
-                            sheet: sheet,
-                            selectedCode: _selectedCode,
-                            onSelect: (code) => setState(
-                              () => _selectedCode = _selectedCode == code
-                                  ? null
-                                  : code,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
+                    PatternResultTabs(controller: _tabs, sheet: sheet),
                     const SizedBox(height: 12),
                     OutlinedButton.icon(
                       onPressed: _sharePattern,
@@ -442,130 +403,172 @@ class _SummaryCard extends StatelessWidget {
   }
 }
 
+class PatternResultTabs extends StatelessWidget {
+  const PatternResultTabs({
+    required this.controller,
+    required this.sheet,
+    super.key,
+  });
+
+  final TabController controller;
+  final PatternSheet sheet;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        Container(
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(18),
+          ),
+          child: TabBar(
+            controller: controller,
+            labelColor: PinDouTheme.forest,
+            unselectedLabelColor: Colors.black54,
+            indicatorColor: PinDouTheme.forest,
+            tabs: const [
+              Tab(text: '图纸'),
+              Tab(text: '用量清单'),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+        AnimatedBuilder(
+          animation: controller,
+          builder: (context, _) => SizedBox(
+            height: 510,
+            child: IndexedStack(
+              index: controller.index,
+              children: [
+                PatternViewer(sheet: sheet),
+                _InventoryList(sheet: sheet),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 class PatternViewer extends StatelessWidget {
   const PatternViewer({
     required this.sheet,
-    required this.selectedCode,
-    required this.onSelect,
+    this.transformationController,
     super.key,
   });
   final PatternSheet sheet;
-  final String? selectedCode;
-  final ValueChanged<String?> onSelect;
+  final TransformationController? transformationController;
+
+  @override
+  Widget build(BuildContext context) {
+    return _PatternPreviewImage(
+      sheet: sheet,
+      transformationController: transformationController,
+    );
+  }
+}
+
+class _PatternPreviewImage extends StatefulWidget {
+  const _PatternPreviewImage({
+    required this.sheet,
+    this.transformationController,
+  });
+
+  final PatternSheet sheet;
+  final TransformationController? transformationController;
+
+  @override
+  State<_PatternPreviewImage> createState() => _PatternPreviewImageState();
+}
+
+class _PatternPreviewImageState extends State<_PatternPreviewImage> {
+  late Future<Uint8List> _previewFuture;
+  final TransformationController _ownedTransform = TransformationController();
+  TransformationController get _transform =>
+      widget.transformationController ?? _ownedTransform;
+
+  @override
+  void initState() {
+    super.initState();
+    _previewFuture = renderPatternPreview(widget.sheet);
+  }
+
+  @override
+  void didUpdateWidget(covariant _PatternPreviewImage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.sheet != oldWidget.sheet) {
+      _transform.value = Matrix4.identity();
+      _previewFuture = renderPatternPreview(widget.sheet);
+    }
+  }
+
+  @override
+  void dispose() {
+    _ownedTransform.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) {
-        final side = (constraints.maxWidth - 8).clamp(200.0, 720.0);
-        return InteractiveViewer(
-          minScale: 1,
-          maxScale: 7,
-          boundaryMargin: const EdgeInsets.all(70),
-          clipBehavior: Clip.hardEdge,
-          child: GestureDetector(
-            onTapDown: (details) {
-              final cellSide = side / sheet.size;
-              final column = (details.localPosition.dx / cellSide)
-                  .floor()
-                  .clamp(0, sheet.size - 1);
-              final row = (details.localPosition.dy / cellSide).floor().clamp(
-                0,
-                sheet.size - 1,
+        final side = math
+            .min(constraints.maxWidth, constraints.maxHeight)
+            .clamp(1.0, 720.0)
+            .toDouble();
+        return FutureBuilder<Uint8List>(
+          future: _previewFuture,
+          builder: (context, snapshot) {
+            if (snapshot.hasError) {
+              return ColoredBox(
+                color: Theme.of(context).colorScheme.surfaceContainerHighest,
+                child: const Center(child: Icon(Icons.broken_image_outlined)),
               );
-              onSelect(sheet.colorAt(row, column)?.code);
-            },
-            child: SizedBox.square(
-              dimension: side,
-              child: CustomPaint(painter: _PatternPainter(sheet, selectedCode)),
-            ),
-          ),
+            }
+            final bytes = snapshot.data;
+            if (bytes == null) {
+              return ColoredBox(
+                color: Theme.of(context).colorScheme.surfaceContainerHighest,
+                child: Center(
+                  child: CircularProgressIndicator(
+                    color: Theme.of(context).colorScheme.primary,
+                  ),
+                ),
+              );
+            }
+            return GestureDetector(
+              onDoubleTap: () => _transform.value = Matrix4.identity(),
+              child: InteractiveViewer(
+                transformationController: _transform,
+                alignment: Alignment.center,
+                minScale: 1,
+                maxScale: 5,
+                boundaryMargin: EdgeInsets.zero,
+                clipBehavior: Clip.hardEdge,
+                child: SizedBox.square(
+                  dimension: side,
+                  child: Image.memory(
+                    bytes,
+                    key: const Key('pattern-preview-image'),
+                    fit: BoxFit.fill,
+                    gaplessPlayback: true,
+                    filterQuality: FilterQuality.medium,
+                  ),
+                ),
+              ),
+            );
+          },
         );
       },
     );
   }
 }
 
-class _PatternPainter extends CustomPainter {
-  const _PatternPainter(this.sheet, this.selectedCode);
-  final PatternSheet sheet;
-  final String? selectedCode;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final cellSide = size.width / sheet.size;
-    final selectedPaint = Paint()
-      ..color = PinDouTheme.coral.withValues(alpha: .38);
-    final emptyPaint = Paint()..color = const Color(0xFFF4F2E9);
-    final gridPaint = Paint()
-      ..color = const Color(0xFF26372F)
-          .withValues(alpha: sheet.size >= 104 ? .18 : .28)
-      ..strokeWidth = sheet.size >= 104 ? .35 : .6
-      ..style = PaintingStyle.stroke;
-    final labels = <String, TextPainter>{};
-    for (var row = 0; row < sheet.size; row++) {
-      for (var column = 0; column < sheet.size; column++) {
-        final color = sheet.colorAt(row, column);
-        final rect = Rect.fromLTWH(
-          column * cellSide,
-          row * cellSide,
-          cellSide,
-          cellSide,
-        );
-        if (color == null) {
-          canvas.drawRect(rect, emptyPaint);
-        } else {
-          canvas.drawRect(rect, Paint()..color = color.color);
-          if (selectedCode == color.code) canvas.drawRect(rect, selectedPaint);
-          final text = labels.putIfAbsent(
-            color.code,
-            () => TextPainter(
-              text: TextSpan(
-                text: color.code,
-                style: TextStyle(
-                  color: _readableTextColor(color),
-                  fontSize: (cellSide * .34).clamp(1.0, 10.0).toDouble(),
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              textDirection: TextDirection.ltr,
-              maxLines: 1,
-            )..layout(maxWidth: cellSide - .5),
-          );
-          if (text.width <= cellSide - .5) {
-            text.paint(
-              canvas,
-              Offset(
-                rect.left + (cellSide - text.width) / 2,
-                rect.top + (cellSide - text.height) / 2,
-              ),
-            );
-          }
-        }
-        canvas.drawRect(rect, gridPaint);
-      }
-    }
-  }
-
-  Color _readableTextColor(BeadColor color) {
-    final luminance = color.color.computeLuminance();
-    return luminance > .42 ? const Color(0xFF202923) : Colors.white;
-  }
-
-  @override
-  bool shouldRepaint(covariant _PatternPainter oldDelegate) =>
-      oldDelegate.sheet != sheet || oldDelegate.selectedCode != selectedCode;
-}
-
 class _InventoryList extends StatelessWidget {
-  const _InventoryList({
-    required this.sheet,
-    required this.selectedCode,
-    required this.onSelect,
-  });
+  const _InventoryList({required this.sheet});
   final PatternSheet sheet;
-  final String? selectedCode;
-  final ValueChanged<String?> onSelect;
 
   @override
   Widget build(BuildContext context) {
@@ -591,12 +594,9 @@ class _InventoryList extends StatelessWidget {
         }
         final entry = entries[index - 1];
         final color = colorsByCode[entry.key]!;
-        final selected = selectedCode == color.code;
         return Card(
           margin: EdgeInsets.zero,
-          color: selected ? const Color(0xFFE5EFE1) : Colors.white,
           child: ListTile(
-            onTap: () => onSelect(color.code),
             leading: Container(
               width: 42,
               height: 42,

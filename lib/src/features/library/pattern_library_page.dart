@@ -337,7 +337,6 @@ class SavedPatternPage extends StatefulWidget {
 
 class _SavedPatternPageState extends State<SavedPatternPage> {
   final Future<BeadPalette> _paletteFuture = BeadPalette.load();
-  String? _selectedCode;
 
   @override
   Widget build(BuildContext context) {
@@ -373,14 +372,7 @@ class _SavedPatternPageState extends State<SavedPatternPage> {
                 ),
               ),
               const SizedBox(height: 14),
-              SizedBox(
-                height: 470,
-                child: PatternViewer(
-                  sheet: sheet,
-                  selectedCode: _selectedCode,
-                  onSelect: (code) => setState(() => _selectedCode = code),
-                ),
-              ),
+              SizedBox(height: 470, child: PatternViewer(sheet: sheet)),
               const SizedBox(height: 16),
               const Text(
                 '用量清单',
@@ -394,11 +386,6 @@ class _SavedPatternPageState extends State<SavedPatternPage> {
               ...entries.map((entry) {
                 final color = byCode[entry.key];
                 return ListTile(
-                  onTap: () => setState(
-                    () => _selectedCode = _selectedCode == entry.key
-                        ? null
-                        : entry.key,
-                  ),
                   contentPadding: EdgeInsets.zero,
                   leading: CircleAvatar(
                     backgroundColor: color?.color ?? Colors.grey,
