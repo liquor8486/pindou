@@ -16,6 +16,7 @@
 - `flutter analyze`：通过，`No issues found!`。
 - `flutter test`：39 项全部通过；新增裁剪缩放边界/四角拖动、大图显示降采样且裁剪仍输出原图分辨率、预览 PNG 与导出字节一致、最大倍率与双击复位、页签无滑动切换测试。
 - Android Release APK 与 Windows x64 ZIP 构建完成；APK 与 v0.2.4 使用同一 Debug 签名证书，可覆盖安装。自动化验证与资产摘要见 `PROGRESS.md`。
+- v0.2.5 Release 已公开发布为 Latest（非 pre-release）；包含 Android APK、Windows x64 ZIP 与 SHA256SUMS.txt。发布说明、资产 digest、校验文件及 latest 直链完整下载的 SHA-256 三方一致。GitHub Actions CI 通过；Android 设备验收仍**待真机验证**。
 - Android 真机录屏及相册/相机实际设备手势：**待真机验证**；本版本明确不视作设备验收。
 
 ## [0.2.4] — 2026-12-16

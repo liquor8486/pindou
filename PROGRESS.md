@@ -19,8 +19,8 @@
 | Android Release APK | ✅ | `supabase.local.json` defines 构建成功；61,149,038 字节，包名 `com.liquor8486.pindou`、versionName `0.2.5`、versionCode `7`、应用名 PinDou；配置文件保持 Git 忽略。 |
 | Windows x64 ZIP | ✅ | Release 构建与 ZIP 完整性检查通过；13,798,653 字节，23 个文件，含根目录 `pindou.exe`（72,704 字节）与 `data/app.so`。 |
 | SHA-256 | ✅ | APK `31161bb01089c5da7cef346b6765d97afd33af2bdd85612c7c11dac6272fe81b`；Windows ZIP `ac2e16c03a8b5db86cc8dfc267386d8d70e4b4be7dbbebaa68bc6f66a1e8464c`；SHA256SUMS 自身 `928d51e9da12bb8773d31d3ff5c2a7aa8179bf2828b269b75d8c1e23f6ef3e6f`。 |
-| Commit / push / CI | ⏳ | 待提交并推送本轮全部改动，等待 GitHub Actions。 |
-| Release / 哈希 / latest 直链 | ⏳ | 本地 APK、Windows ZIP、SHA256SUMS 及发布说明已核对哈希；待 CI 通过后创建公开 Latest Release，并逐项下载验证。 |
+| Commit / push / CI | ✅ | `46e93f179b6a32b1eaf9c2c162a11a1060bb2807` 已推送到 `main`；GitHub Actions run [49786882253](https://github.com/liquor8486/pindou/actions/runs/49786882253) 的 Analyze 与 Test 均通过。 |
+| Release / 哈希 / latest 直链 | ✅ | [v0.2.5 Release](https://github.com/liquor8486/pindou/releases/tag/v0.2.5) 公开、Latest、非 pre-release；三项资产上传。发布说明哈希、`SHA256SUMS.txt`、GitHub API digest、本地构建件与 latest 直链完整下载复算一致：APK `31161bb01089c5da7cef346b6765d97afd33af2bdd85612c7c11dac6272fe81b`（61,149,038 字节）；Windows ZIP `ac2e16c03a8b5db86cc8dfc267386d8d70e4b4be7dbbebaa68bc6f66a1e8464c`（13,798,653 字节）；SHA256SUMS `928d51e9da12bb8773d31d3ff5c2a7aa8179bf2828b269b75d8c1e23f6ef3e6f`（174 字节）。三条 latest URL 均完整 GET 成功并逐项复算相同。 |
 
 ## v0.2.4 验收
 
