@@ -7,17 +7,21 @@ import '../../services/auth_service.dart';
 import '../../services/app_services.dart';
 import '../../services/app_settings.dart';
 import '../../services/app_updates.dart';
+import '../../services/update_installer.dart';
 import '../../widgets/app_notice.dart';
+import 'update_install_dialog.dart';
 
 class AccountPage extends StatefulWidget {
   const AccountPage({
     required this.services,
     this.updateClientFactory,
+    this.updateInstallServiceFactory,
     super.key,
   });
 
   final AppServices services;
   final http.Client Function()? updateClientFactory;
+  final UpdateInstallService Function()? updateInstallServiceFactory;
 
   @override
   State<AccountPage> createState() => _AccountPageState();
@@ -105,31 +109,9 @@ class _AccountPageState extends State<AccountPage> {
     if (_checkingUpdates) return;
     setState(() => _checkingUpdates = true);
     final client = widget.updateClientFactory?.call() ?? http.Client();
+    late final LatestRelease latest;
     try {
-      final latest = await fetchLatestVersion(client);
-      if (!mounted) return;
-      if (latest > Version.parse(appVersion)) {
-        final open = await showDialog<bool>(
-          context: context,
-          builder: (context) => AlertDialog(
-            title: Text('发现新版本 v$latest'),
-            content: Text('当前版本 v$appVersion'),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(context, false),
-                child: const Text('稍后'),
-              ),
-              FilledButton(
-                onPressed: () => Navigator.pop(context, true),
-                child: const Text('查看下载'),
-              ),
-            ],
-          ),
-        );
-        if (open == true && mounted) await _openLink(latestReleaseUri);
-      } else {
-        showAppNotice(context, '已是最新版 v$appVersion');
-      }
+      latest = await fetchLatestRelease(client);
     } on UpdateCheckException catch (error) {
       if (!mounted) return;
       showAppNotice(
@@ -138,8 +120,65 @@ class _AccountPageState extends State<AccountPage> {
         kind: NoticeKind.error,
         action: (label: '重试', onPressed: _checkUpdates),
       );
+      setState(() => _checkingUpdates = false);
+      return;
     } finally {
       client.close();
+    }
+    if (!mounted) return;
+    try {
+      if (latest.version > Version.parse(appVersion)) {
+        final install = await showDialog<bool>(
+          context: context,
+          builder: (context) => AlertDialog(
+            title: Text('发现新版本 v${latest.version}'),
+            content: SizedBox(
+              width: 480,
+              child: SingleChildScrollView(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text('当前版本 v$appVersion'),
+                    const SizedBox(height: 12),
+                    const Text(
+                      '更新说明',
+                      style: TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                    const SizedBox(height: 6),
+                    SelectableText(latest.notes),
+                  ],
+                ),
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context, false),
+                child: const Text('稍后'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(context, true),
+                child: const Text('立即更新'),
+              ),
+            ],
+          ),
+        );
+        if (install == true && mounted) {
+          await showDialog<void>(
+            context: context,
+            barrierDismissible: false,
+            builder: (_) => UpdateInstallDialog(
+              release: latest,
+              installService:
+                  widget.updateInstallServiceFactory?.call() ??
+                  PlatformUpdateInstallService(),
+            ),
+          );
+        }
+      } else {
+        showAppNotice(context, '已是最新版 v$appVersion');
+      }
+    } finally {
       if (mounted) setState(() => _checkingUpdates = false);
     }
   }

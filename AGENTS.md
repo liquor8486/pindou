@@ -6,7 +6,7 @@
 
 - 应用名 **PinDou**；Android 优先，同时保留 Windows 桌面目标；Android application ID：`com.liquor8486.pindou`。
 - 图片选择、裁剪、主色采样、Lab 配色和导出始终在本机完成。禁止上传源图、裁剪图或分享图片；禁止云端图像计算、遥测和隐蔽网络请求。
-- 唯一预期网络访问为用户主动使用 Supabase 邮箱认证，以及同步 `patterns` 图纸数据。客户端仅可使用 Project URL 和公开 anon key；服务端高权限密钥不得进入代码、配置模板、构建产物或 Git。
+- 预期网络访问仅限 Supabase 邮箱认证/同步 `patterns` 图纸数据，以及用户主动检查更新和下载 GitHub Release 安装包。禁止遥测和隐蔽网络请求。客户端仅可使用 Project URL 和公开 anon key；服务端高权限密钥不得进入代码、配置模板、构建产物或 Git。
 - 未配置 Supabase 时，认证/同步关闭，但全部图纸生成与本地保存能力必须继续可用。
 - `supabase.local.json` 保存开发者本地配置，必须保持 Git 忽略；仓库只提交 `supabase.local.json.example`，不得提交真实 URL/key。
 - Supabase 表结构/RLS 由 `supabase/migrations/` 的 SQL 维护；用户只能读取和写入 `auth.uid()` 所属的行。同步只包含图纸名、尺寸、色号数组、用量及时间戳。
@@ -44,6 +44,7 @@ lib/src/services/pattern_remote_data_source.dart # Supabase 数据 API
 lib/src/services/app_services.dart      # 离线/云服务装配、认证/网络恢复事件
 lib/src/services/app_settings.dart      # 本机持久化主题与制图偏好
 lib/src/services/app_updates.dart       # GitHub Release 版本检查
+lib/src/services/update_installer.dart  # 平台更新下载、SHA-256 校验和系统交付
 lib/src/services/pattern_thumbnail_cache.dart # 图纸像素预览的本地缓存、复用与异步编码
 lib/src/features/account/               # 个人中心、邮箱注册与登录
 lib/src/features/library/               # 图纸列表、状态、重试、改名、软删除
@@ -82,6 +83,8 @@ flutter build windows
 - 图纸库预览缓存由图纸 ID 与 `updated_at` 确定版本，使用应用私有 cache directory；图像编码在后台隔离执行，不上传格子或原图。
 - 缺少 `cells`、网格数据异常或含未知色号的记录可回退为网格占位图标。磁盘缓存不可用时仍可尝试生成内存预览。
 - 列表采用惰性构建、稳定图纸 ID 键和最近 128 项内存复用；界面缩略图尺寸保持 50×50，`BoxFit.contain` 保持宽高比。
-- 2026-12-16：Flutter 3.50.2 / Dart 3.14.2；当前源码目标为 0.2.3+5。静态分析、单元/Widget 测试、平台构建和仍待设备验收的项目如实记录在 `PROGRESS.md`；不得把 Windows UI 截图或自动化测试描述为 Android 真机验收，也不得宣称未执行的 CI / Release 已完成。
+- 2026-12-16：Flutter 3.50.2 / Dart 3.14.2；当前源码目标为 0.2.4+6。静态分析、单元/Widget 测试、平台构建和仍待设备验收的项目如实记录在 `PROGRESS.md`；不得把 Windows UI 截图或自动化测试描述为 Android 真机验收，也不得宣称未执行的 CI / Release 已完成。
 - 全局提示统一由 `lib/src/widgets/app_notice.dart` 中的 `showAppNotice` 管理；界面功能页不要直接调用 `ScaffoldMessenger` / `SnackBar`。
 - GitHub 版本检查在 `app_updates.dart` 中使用 20 秒请求超时、API 到 Releases Latest Location 回退以及一次重试；测试不得依赖真实网络。
+- 相册与相机选择统一通过 `precacheImage` 预解码后再打开裁剪页；裁剪页仍需为未命中缓存或解码失败提供主题化占位。
+- 应用内更新仅下载 GitHub Latest 的 Android APK 或 Windows ZIP；发布包必须先通过同一 Release 的 `SHA256SUMS.txt` 校验。Android 使用 FileProvider 和显式未知应用安装授权；Windows 下载到用户下载目录并打开 Explorer，不自动覆盖运行中的程序。

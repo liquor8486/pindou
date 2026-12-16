@@ -2,7 +2,26 @@
 
 更新时间：2026-12-16（Asia/Shanghai）
 
-当前源码版本：0.2.3+5。
+当前源码版本：0.2.4+6。
+
+## v0.2.4 验收
+
+| 项目 | 状态 | 验证结果 |
+| :--- | :---: | :--- |
+| 裁剪图片预加载 | ✅ | 相册与相机共用入口；进入裁剪页前 `precacheImage(MemoryImage)`，页面复用同一 Provider。图片等待时使用主题色底与进度指示，解码失败使用图标占位。Widget 测试覆盖非白屏回退。 |
+| Release 信息与更新弹窗 | ✅ | Latest API 解析 tag 和更新说明；已是最新版/失败仍走各自提示，新版弹窗展示版本说明并提供「立即更新」。Widget 测试模拟 Release API 与安装服务。 |
+| 应用内下载/进度/取消/重试 | ✅ | Android APK / Windows ZIP 均通过 GitHub Latest 直链流式下载；显示进度和百分比，超时、HTTP、断网区分；提供取消和重试。Widget/HTTP 测试覆盖进度、取消、重试。 |
+| SHA-256 安全校验 | ✅ | 下载为 `.part`；读取该 Latest Release 的 SHA256SUMS.txt 后比较资产摘要；测试覆盖匹配成功与不匹配时删除文件。 |
+| Android 系统安装 | ⏳ | APK 已构建且 Android 原生 FileProvider/权限桥接编译通过；**安装未知来源授权、系统安装器接续与更新签名兼容待真机验证**。当前无 Android 设备/模拟器。 |
+| Windows 更新处理 | ⏳ | 已实现下载到用户 Downloads 目录、校验后用 Explorer 打开文件夹并提示解压覆盖；真实桌面文件夹打开/覆盖/重启流程未做人工 GUI 验收。 |
+| `flutter analyze` | ✅ | Flutter 3.50.2 / Dart 3.14.2：`No issues found!`。 |
+| `flutter test` | ✅ | 34 项全部通过（默认并发及 `--concurrency=1` 均通过）；覆盖裁剪占位、Release 更新信息、下载校验、错误清理、进度/取消/重试及既有图纸/同步测试。 |
+| APK / Windows 构建 | ✅ | 使用本地 `supabase.local.json` 构建：APK 61,165,382 字节；`aapt` 核对应用名 PinDou、包名 `com.liquor8486.pindou`、版本 `0.2.4`、versionCode `6`，`apksigner` 核对 Android Debug 签名且证书 SHA-256 与 v0.2.3 APK 相同。Windows ZIP 13,806,925 字节，27 项，含 `pindou.exe` 与 `data/app.so`。包内核对包含本地 Supabase URL/公开 key，未发现 service-role 标记。 |
+| 本地资产哈希 | ✅ | `PinDou-android.apk`：`e38113eedccecb4cd79490a43d150dfdca971ad06106547c9fe7f3ff726e8e47`；`PinDou-windows-x64.zip`：`1752fd5fcf0892d50e96b605ee59f01f739a3ae5b05b09edcff9a79a757bf013`。`SHA256SUMS.txt` 为 176 字节，逐项与本地资产复算一致。 |
+| 首次旧版迁移 | ⚠️ | v0.2.3 及更早包没有本轮新增的应用内更新器，首次升级到 v0.2.4 需从 GitHub 手动安装；只有 v0.2.4 起的后续版本可走内置下载/校验流程。 |
+| GitHub Release / latest 直链 | ⏳ | 本地包与发布说明已准备；v0.2.4 上传、Latest 状态及匿名下载直链验证待完成。 |
+| Commit / push / CI | ⏳ | 本轮变更待提交、推送并核对 GitHub Actions。 |
+| 真机/模拟录屏 | ⏳ | **待真机验证**：当前仅发现 Windows 与 Edge，没有 Android 设备/模拟器；不以 Widget 测试冒充设备录屏。 |
 
 ## v0.2.3 验收
 

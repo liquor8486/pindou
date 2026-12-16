@@ -1,8 +1,11 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:pindou/src/features/account/account_page.dart';
 import 'package:pindou/src/services/app_services.dart';
 import 'package:pindou/src/services/app_updates.dart';
+import 'package:pindou/src/services/update_installer.dart';
 
 void main() {
   testWidgets(
@@ -35,4 +38,57 @@ void main() {
       expect(find.text('GitHub 仓库'), findsOneWidget);
     },
   );
+
+  testWidgets('new release notes and in-app install action are shown', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(430, 932);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final installer = _FakeUpdateInstaller();
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: AccountPage(
+          services: AppServices.offlineForTests,
+          updateClientFactory: () => MockClient(
+            (_) async => http.Response(
+              '{"tag_name":"v0.2.5","body":"- Crop image flash fix"}',
+              200,
+            ),
+          ),
+          updateInstallServiceFactory: () => installer,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.drag(find.byType(ListView), const Offset(0, -1200));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('检查更新'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('发现新版本 v0.2.5'), findsOneWidget);
+    expect(find.text('- Crop image flash fix'), findsOneWidget);
+    expect(find.text('立即更新'), findsOneWidget);
+    await tester.tap(find.text('立即更新'));
+    await tester.pumpAndSettle();
+    expect(installer.calls, 1);
+    expect(find.text('假安装器已启动'), findsOneWidget);
+  });
+}
+
+class _FakeUpdateInstaller implements UpdateInstallService {
+  int calls = 0;
+
+  @override
+  Future<String> downloadAndInstall({
+    required LatestRelease release,
+    required UpdateCancellationToken cancellation,
+    required void Function(DownloadProgress progress) onProgress,
+  }) async {
+    calls++;
+    onProgress(const DownloadProgress(100, 100));
+    return '假安装器已启动';
+  }
 }

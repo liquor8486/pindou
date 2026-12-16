@@ -6,7 +6,7 @@
 
 # PinDou
 
-**v0.2.3 · Android 优先 / Windows · MIT**
+**v0.2.4 · Android 优先 / Windows · MIT**
 
 把自己的照片变成可数格、可配色的拼豆图纸。原图始终在设备本地处理；登录后仅同步图纸数据。
 
@@ -52,7 +52,7 @@
 | :--- | :---: | :--- |
 | 从相册选图 | ✅ 已实现 | Android 与 Windows 本机导入 |
 | 拍照 | ✅ 已实现 | Android 相机；Windows 不提供相机入口 |
-| 方形裁剪 | ✅ 已实现 | 拖动取景框并调整范围 |
+| 方形裁剪 | ✅ 已实现 | 相册/拍照图片进入前预解码；等待期间使用主题加载占位 |
 | 29 / 52 / 104 格图纸 | ✅ 已实现 | 输出对应正方形格数 |
 | 主色采样与 MARD 配色 | ✅ 已实现 | 每格取众数主色，使用 CIE Lab ΔE76，不以 RGB 距离比较 |
 | 颜色数量限制 | ✅ 已实现 | 8–221 色可调 |
@@ -67,12 +67,13 @@
 | 作品跨设备同步 | ✅ 已实现 | Supabase `patterns` 表；启动、网络恢复、登录后和下拉刷新时同步；按 `updated_at` LWW |
 | 同步状态与重试 | ✅ 已实现 | 显示仅本地、待同步、已同步、同步失败；失败时可手动重试 |
 | 检查更新 | ✅ 已实现 | GitHub API 失败时回退解析 Releases Latest 跳转；20 秒超时、自动重试一次并显示具体失败原因 |
+| 应用内下载更新 | ✅ 已实现 | 按平台下载 APK/ZIP、显示进度并可取消；用 Release 的 SHA256SUMS 校验后启动 Android 安装器，或打开 Windows 下载目录 |
 | 统一提示条 | ✅ 已实现 | 浮动圆角提示，浅/深色主题适配，成功/失败图标与操作入口统一 |
 
 ## 隐私与图案来源
 
 - **原图不上传，登录后仅同步图纸数据**：云端字段包括图纸名称、网格尺寸、色号数组、用量统计及同步时间/软删除时间；不上传源图、裁剪图或导出 PNG。
-- 图纸生成、裁剪、主色采样、Lab 配色和 PNG 导出均在本地完成。联网仅用于账号认证，以及登录后的图纸数据自动同步（包含网络恢复重试）。
+- 图纸生成、裁剪、主色采样、Lab 配色和 PNG 导出均在本地完成。联网仅用于账号认证、登录后的图纸数据同步，以及用户主动检查/下载 GitHub Release 更新包。
 - Supabase 客户端只配置 Project URL 与公开 anon key；不要把任何服务端高权限密钥放入 App。正式启用前，先执行 [`supabase/migrations/202612130001_create_patterns.sql`](supabase/migrations/202612130001_create_patterns.sql)，其中启用了 RLS 并限制用户只能访问自己的行。
 - 项目不捆绑或提供任何受版权保护的角色、插画或图纸。用户只处理自行选择的图片。
 - MARD 色卡 JSON 随仓库本地加载。其上游数据说明与 CC BY 4.0 来源见 [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md)。屏幕 HEX 值仅作参考，实体拼豆可能有色差。
@@ -103,6 +104,8 @@ flutter run --dart-define-from-file=supabase.local.json
 | SHA-256 校验 | [SHA256SUMS.txt](https://github.com/liquor8486/pindou/releases/latest/download/SHA256SUMS.txt) |
 
 Android APK 使用 Flutter 默认调试签名，安装时需允许安装未知来源应用；请用 `SHA256SUMS.txt` 校验下载文件。构建本地 Supabase 版本的命令：
+
+从 v0.2.4 起，个人中心检查到新版后可在 App 内下载并校验：Android 会请求“允许安装未知应用”权限并打开系统安装界面；Windows 会打开 ZIP 所在下载目录，退出旧版后将 ZIP 解压并覆盖旧版本。v0.2.3 及更早版本尚无应用内更新器，首次升级到 v0.2.4 需手动安装一次。Android 系统权限与安装链路仍待真机验证。
 
 ```powershell
 cd D:\T3code\pindou

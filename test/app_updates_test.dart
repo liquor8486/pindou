@@ -1,3 +1,7 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -124,5 +128,96 @@ void main() {
       ),
     );
     client.close();
+  });
+
+  test('downloads an asset and validates its published SHA-256', () async {
+    final directory = await Directory.current.resolveSymbolicLinks().then(
+      (path) => Directory('$path/.tmp/update-test-success'),
+    );
+    if (await directory.exists()) await directory.delete(recursive: true);
+    addTearDown(() async {
+      if (await directory.exists()) await directory.delete(recursive: true);
+    });
+    final bytes = utf8.encode('fake apk payload');
+    final checksum = sha256.convert(bytes);
+    var lastProgress = const DownloadProgress(0, null);
+    final client = MockClient((request) async {
+      if (request.url.path.endsWith('/PinDou-android.apk')) {
+        return http.Response.bytes(bytes, 200);
+      }
+      if (request.url.path.endsWith('/SHA256SUMS.txt')) {
+        return http.Response('$checksum  PinDou-android.apk\n', 200);
+      }
+      return http.Response('', 404);
+    });
+    addTearDown(client.close);
+
+    final file = await downloadAndVerifyReleaseAsset(
+      client: client,
+      directory: directory,
+      assetName: 'PinDou-android.apk',
+      cancellation: UpdateCancellationToken(),
+      onProgress: (progress) => lastProgress = progress,
+    );
+
+    expect(file.path, endsWith('PinDou-android.apk'));
+    expect(await file.readAsBytes(), bytes);
+    expect(lastProgress.fraction, 1);
+  });
+
+  test('deletes a downloaded asset when SHA-256 does not match', () async {
+    final directory = Directory('.tmp/update-test-mismatch');
+    if (await directory.exists()) await directory.delete(recursive: true);
+    addTearDown(() async {
+      if (await directory.exists()) await directory.delete(recursive: true);
+    });
+    final client = MockClient((request) async {
+      if (request.url.path.endsWith('/PinDou-windows-x64.zip')) {
+        return http.Response.bytes(utf8.encode('not the release zip'), 200);
+      }
+      return http.Response('${'0' * 64}  PinDou-windows-x64.zip\n', 200);
+    });
+    addTearDown(client.close);
+
+    await expectLater(
+      downloadAndVerifyReleaseAsset(
+        client: client,
+        directory: directory,
+        assetName: 'PinDou-windows-x64.zip',
+        cancellation: UpdateCancellationToken(),
+        onProgress: (_) {},
+      ),
+      throwsA(
+        isA<UpdateDownloadException>().having(
+          (error) => error.reason,
+          'reason',
+          contains('校验不匹配'),
+        ),
+      ),
+    );
+    expect(await directory.list().toList(), isEmpty);
+  });
+
+  test('a cancelled download never creates a file', () async {
+    final directory = Directory('.tmp/update-test-cancelled');
+    if (await directory.exists()) await directory.delete(recursive: true);
+    addTearDown(() async {
+      if (await directory.exists()) await directory.delete(recursive: true);
+    });
+    final cancellation = UpdateCancellationToken()..cancel();
+    final client = MockClient((_) async => http.Response('', 200));
+    addTearDown(client.close);
+
+    await expectLater(
+      downloadAndVerifyReleaseAsset(
+        client: client,
+        directory: directory,
+        assetName: 'PinDou-android.apk',
+        cancellation: cancellation,
+        onProgress: (_) {},
+      ),
+      throwsA(isA<UpdateDownloadCancelled>()),
+    );
+    expect(await directory.exists(), isFalse);
   });
 }

@@ -2,11 +2,13 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:crypto/crypto.dart';
 import 'package:http/http.dart' as http;
 import 'package:pub_semver/pub_semver.dart';
 
-const appVersion = '0.2.3';
+const appVersion = '0.2.4';
 const updateTimeout = Duration(seconds: 20);
+const updateDownloadTimeout = Duration(seconds: 45);
 final repositoryUri = Uri.https('github.com', '/liquor8486/pindou');
 final latestReleaseUri = repositoryUri.replace(
   path: '${repositoryUri.path}/releases/latest',
@@ -23,6 +25,48 @@ class UpdateCheckException implements Exception {
 
   @override
   String toString() => reason;
+}
+
+class LatestRelease {
+  const LatestRelease({required this.version, required this.notes});
+
+  final Version version;
+  final String notes;
+}
+
+class UpdateDownloadException implements Exception {
+  const UpdateDownloadException(this.reason);
+
+  final String reason;
+
+  @override
+  String toString() => reason;
+}
+
+class UpdateDownloadCancelled implements Exception {
+  const UpdateDownloadCancelled();
+}
+
+class UpdateCancellationToken {
+  final Completer<void> _cancelled = Completer<void>();
+
+  bool get isCancelled => _cancelled.isCompleted;
+  Future<void> get whenCancelled => _cancelled.future;
+
+  void cancel() {
+    if (!isCancelled) _cancelled.complete();
+  }
+}
+
+class DownloadProgress {
+  const DownloadProgress(this.received, this.total);
+
+  final int received;
+  final int? total;
+
+  double? get fraction => total == null || total == 0
+      ? null
+      : (received / total!).clamp(0, 1).toDouble();
 }
 
 Version _version(Object? tag) {
@@ -59,7 +103,7 @@ Future<http.Response> _request(
       );
 }
 
-Future<Version> _api(
+Future<LatestRelease> _api(
   http.Client client, {
   Duration timeout = updateTimeout,
 }) async {
@@ -68,7 +112,14 @@ Future<Version> _api(
     throw UpdateCheckException('HTTP ${response.statusCode}');
   }
   final data = jsonDecode(response.body);
-  return _version(data is Map ? data['tag_name'] : null);
+  if (data is! Map) throw const FormatException();
+  final notes = data['body'];
+  return LatestRelease(
+    version: _version(data['tag_name']),
+    notes: notes is String && notes.trim().isNotEmpty
+        ? notes.trim()
+        : '此版本暂无更新说明。',
+  );
 }
 
 Future<Version> _redirect(
@@ -110,7 +161,7 @@ String _reason(Exception error) => switch (error) {
 
 /// Tries the API, falls back to the canonical latest-release redirect, and
 /// retries the two-source lookup once before surfacing categorized details.
-Future<Version> fetchLatestVersion(
+Future<LatestRelease> fetchLatestRelease(
   http.Client client, {
   Duration timeout = updateTimeout,
 }) async {
@@ -119,7 +170,8 @@ Future<Version> fetchLatestVersion(
       return await _api(client, timeout: timeout);
     } on Exception catch (apiError) {
       try {
-        return await _redirect(client, timeout: timeout);
+        final version = await _redirect(client, timeout: timeout);
+        return LatestRelease(version: version, notes: 'Release 更新说明暂时无法读取。');
       } on Exception catch (pageError) {
         if (attempt == 0) continue;
         throw UpdateCheckException(
@@ -128,4 +180,135 @@ Future<Version> fetchLatestVersion(
       }
     }
   }
+}
+
+Future<Version> fetchLatestVersion(
+  http.Client client, {
+  Duration timeout = updateTimeout,
+}) async => (await fetchLatestRelease(client, timeout: timeout)).version;
+
+Uri latestAssetUri(String assetName) => Uri.https(
+  repositoryUri.authority,
+  '${repositoryUri.path}/releases/latest/download/$assetName',
+);
+
+String downloadFailureReason(Object error) => switch (error) {
+  UpdateDownloadCancelled() => '下载已取消。',
+  UpdateDownloadException(:final reason) => reason,
+  TimeoutException() => '下载超时，请检查网络后重试。',
+  SocketException() || http.ClientException() => '网络不可达，请检查网络后重试。',
+  _ => '下载失败：$error',
+};
+
+/// Downloads a release asset to a temporary .part file, validates its checksum
+/// against the release's own SHA256SUMS.txt, and only then publishes the file.
+Future<File> downloadAndVerifyReleaseAsset({
+  required http.Client client,
+  required Directory directory,
+  required String assetName,
+  required UpdateCancellationToken cancellation,
+  required void Function(DownloadProgress) onProgress,
+  Duration timeout = updateDownloadTimeout,
+}) async {
+  if (cancellation.isCancelled) throw const UpdateDownloadCancelled();
+  if (assetName.contains('/') || assetName.contains('\\')) {
+    throw const UpdateDownloadException('无效的更新文件名。');
+  }
+  await directory.create(recursive: true);
+  final partialFile = File(
+    '${directory.path}${Platform.pathSeparator}$assetName.part',
+  );
+  final finalFile = File(
+    '${directory.path}${Platform.pathSeparator}$assetName',
+  );
+  final abort = Completer<void>();
+  unawaited(
+    cancellation.whenCancelled.then((_) {
+      if (!abort.isCompleted) abort.complete();
+    }),
+  );
+
+  try {
+    final request = http.AbortableRequest(
+      'GET',
+      latestAssetUri(assetName),
+      abortTrigger: abort.future,
+    )..headers['User-Agent'] = 'PinDou/$appVersion';
+    final response = await client.send(request).timeout(timeout);
+    if (cancellation.isCancelled) throw const UpdateDownloadCancelled();
+    if (response.statusCode != 200) {
+      throw UpdateDownloadException('下载失败：HTTP ${response.statusCode}。');
+    }
+
+    final sink = partialFile.openWrite();
+    var received = 0;
+    try {
+      onProgress(DownloadProgress(0, response.contentLength));
+      await for (final chunk in response.stream.timeout(timeout)) {
+        if (cancellation.isCancelled) throw const UpdateDownloadCancelled();
+        sink.add(chunk);
+        received += chunk.length;
+        onProgress(DownloadProgress(received, response.contentLength));
+      }
+      await sink.flush();
+    } finally {
+      await sink.close();
+    }
+    if (cancellation.isCancelled) throw const UpdateDownloadCancelled();
+
+    final sumsResponse = await client
+        .get(
+          latestAssetUri('SHA256SUMS.txt'),
+          headers: {'User-Agent': 'PinDou/$appVersion'},
+        )
+        .timeout(timeout);
+    if (cancellation.isCancelled) throw const UpdateDownloadCancelled();
+    if (sumsResponse.statusCode != 200) {
+      throw UpdateDownloadException(
+        '无法读取 SHA256SUMS.txt：HTTP ${sumsResponse.statusCode}。',
+      );
+    }
+    final expected = _expectedSha256(sumsResponse.body, assetName);
+    if (expected == null) {
+      throw const UpdateDownloadException('SHA256SUMS.txt 中没有该安装包的校验值。');
+    }
+    final actual = await sha256.bind(partialFile.openRead()).first;
+    if (actual.toString().toLowerCase() != expected) {
+      throw const UpdateDownloadException('SHA-256 校验不匹配，已删除损坏文件。');
+    }
+    if (cancellation.isCancelled) throw const UpdateDownloadCancelled();
+    if (await finalFile.exists()) await finalFile.delete();
+    return await partialFile.rename(finalFile.path);
+  } on UpdateDownloadCancelled {
+    rethrow;
+  } on UpdateDownloadException {
+    rethrow;
+  } on TimeoutException {
+    if (cancellation.isCancelled) throw const UpdateDownloadCancelled();
+    throw const UpdateDownloadException('下载超时，请检查网络后重试。');
+  } on SocketException {
+    if (cancellation.isCancelled) throw const UpdateDownloadCancelled();
+    throw const UpdateDownloadException('网络不可达，请检查网络后重试。');
+  } on http.ClientException {
+    if (cancellation.isCancelled) throw const UpdateDownloadCancelled();
+    throw const UpdateDownloadException('网络不可达，请检查网络后重试。');
+  } on Exception {
+    if (cancellation.isCancelled) throw const UpdateDownloadCancelled();
+    rethrow;
+  } finally {
+    if (await partialFile.exists()) await partialFile.delete();
+    if (cancellation.isCancelled && await finalFile.exists()) {
+      await finalFile.delete();
+    }
+  }
+}
+
+String? _expectedSha256(String sums, String assetName) {
+  for (final line in const LineSplitter().convert(sums)) {
+    final match = RegExp(r'^([0-9a-fA-F]{64})\s+\*?(.+?)\s*$').firstMatch(line);
+    if (match != null && match.group(2) == assetName) {
+      return match.group(1)!.toLowerCase();
+    }
+  }
+  return null;
 }

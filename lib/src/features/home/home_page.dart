@@ -47,8 +47,22 @@ class _HomePageState extends State<HomePage> {
       if (bytes.lengthInBytes > 30 * 1024 * 1024) {
         throw const FormatException('图片大于 30 MB，请先缩小后再试。');
       }
+      final imageProvider = MemoryImage(bytes);
+      Object? imageDecodeError;
+      await precacheImage(
+        imageProvider,
+        context,
+        onError: (error, _) => imageDecodeError = error,
+      );
+      if (!mounted) return;
+      if (imageDecodeError != null) {
+        throw FormatException('无法解码图片：$imageDecodeError');
+      }
       final cropped = await Navigator.of(context).push<Uint8List>(
-        MaterialPageRoute(builder: (_) => CropPage(imageBytes: bytes)),
+        MaterialPageRoute(
+          builder: (_) =>
+              CropPage(imageBytes: bytes, imageProvider: imageProvider),
+        ),
       );
       if (cropped == null || !mounted) return;
       final palette = await _paletteFuture;
