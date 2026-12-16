@@ -7,11 +7,17 @@ import '../../services/auth_service.dart';
 import '../../services/app_services.dart';
 import '../../services/app_settings.dart';
 import '../../services/app_updates.dart';
+import '../../widgets/app_notice.dart';
 
 class AccountPage extends StatefulWidget {
-  const AccountPage({required this.services, super.key});
+  const AccountPage({
+    required this.services,
+    this.updateClientFactory,
+    super.key,
+  });
 
   final AppServices services;
+  final http.Client Function()? updateClientFactory;
 
   @override
   State<AccountPage> createState() => _AccountPageState();
@@ -41,13 +47,14 @@ class _AccountPageState extends State<AccountPage> {
               password: _passwordController.text,
             );
       if (!mounted) return;
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(message)));
+      showAppNotice(context, message);
       _passwordController.clear();
     } catch (error) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('账号操作失败：${readableAuthError(error)}')),
+        showAppNotice(
+          context,
+          '账号操作失败：${readableAuthError(error)}',
+          kind: NoticeKind.error,
         );
       }
     } finally {
@@ -60,13 +67,14 @@ class _AccountPageState extends State<AccountPage> {
     try {
       await _auth.signOut();
       if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(const SnackBar(content: Text('已退出登录。')));
+        showAppNotice(context, '已退出登录。');
       }
     } catch (error) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('退出失败：${readableAuthError(error)}')),
+        showAppNotice(
+          context,
+          '退出失败：${readableAuthError(error)}',
+          kind: NoticeKind.error,
         );
       }
     } finally {
@@ -79,8 +87,7 @@ class _AccountPageState extends State<AccountPage> {
       await save;
     } catch (_) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('无法保存设置，本次使用仍会生效。')));
+      showAppNotice(context, '无法保存设置，本次使用仍会生效。', kind: NoticeKind.error);
     }
   }
 
@@ -91,14 +98,13 @@ class _AccountPageState extends State<AccountPage> {
       // The platform may not have a browser configured.
     }
     if (!mounted) return;
-    ScaffoldMessenger.of(context)
-        .showSnackBar(const SnackBar(content: Text('无法打开链接，请检查默认浏览器设置。')));
+    showAppNotice(context, '无法打开链接，请检查默认浏览器设置。', kind: NoticeKind.error);
   }
 
   Future<void> _checkUpdates() async {
     if (_checkingUpdates) return;
     setState(() => _checkingUpdates = true);
-    final client = http.Client();
+    final client = widget.updateClientFactory?.call() ?? http.Client();
     try {
       final latest = await fetchLatestVersion(client);
       if (!mounted) return;
@@ -122,13 +128,16 @@ class _AccountPageState extends State<AccountPage> {
         );
         if (open == true && mounted) await _openLink(latestReleaseUri);
       } else {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(const SnackBar(content: Text('当前已是最新版本。')));
+        showAppNotice(context, '已是最新版 v$appVersion');
       }
-    } catch (_) {
+    } on UpdateCheckException catch (error) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('检查更新失败，请稍后重试。')));
+      showAppNotice(
+        context,
+        '检查更新失败：$error',
+        kind: NoticeKind.error,
+        action: (label: '重试', onPressed: _checkUpdates),
+      );
     } finally {
       client.close();
       if (mounted) setState(() => _checkingUpdates = false);

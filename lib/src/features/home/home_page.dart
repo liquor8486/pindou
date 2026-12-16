@@ -1,13 +1,14 @@
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:material_ui/material_ui.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../domain/bead_color.dart';
 import '../../services/app_services.dart';
 import '../../services/app_settings.dart';
 import '../../services/app_updates.dart';
+import '../../widgets/app_notice.dart';
 import '../../theme.dart';
 import '../account/account_page.dart';
 import '../library/pattern_library_page.dart';
@@ -65,8 +66,7 @@ class _HomePageState extends State<HomePage> {
       );
     } catch (error) {
       if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text('图片处理失败：$error')));
+        showAppNotice(context, '图片处理失败：$error', kind: NoticeKind.error);
       }
     } finally {
       if (mounted) setState(() => _busy = false);

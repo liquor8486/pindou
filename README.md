@@ -6,7 +6,7 @@
 
 # PinDou
 
-**v0.2.2 · Android 优先 / Windows · MIT**
+**v0.2.3 · Android 优先 / Windows · MIT**
 
 把自己的照片变成可数格、可配色的拼豆图纸。原图始终在设备本地处理；登录后仅同步图纸数据。
 
@@ -34,6 +34,18 @@
 
 ---
 
+## v0.2.3 界面验收截图
+
+以下截图由 Windows Flutter Widget 测试渲染，不是 Android 真机截图；版本检查结果使用模拟 HTTP 响应验证。
+
+| 成功提示 | 失败提示 | 已是最新版 |
+| :---: | :---: | :---: |
+| ![奶油绿主题成功提示](docs/screenshots/v0.2.3-notice-success.png) | ![浅色失败提示与重试入口](docs/screenshots/v0.2.3-notice-failure.png) | ![已是最新版提示](docs/screenshots/v0.2.3-update-current.png) |
+
+| 发现新版本与下载入口 | 更新检查失败并区分 HTTP 原因 |
+| :---: | :---: |
+| ![发现新版本和查看下载按钮](docs/screenshots/v0.2.3-update-new-version.png) | ![检查更新失败显示 API 与发布页 HTTP 状态](docs/screenshots/v0.2.3-update-failure.png) |
+
 ## 功能状态
 
 | 功能 | 状态 | 说明 |
@@ -54,6 +66,8 @@
 | 邮箱注册、登录、退出与会话保持 | ✅ 已实现 | Supabase Auth；未配置服务时仍可离线使用生成与本地作品 |
 | 作品跨设备同步 | ✅ 已实现 | Supabase `patterns` 表；启动、网络恢复、登录后和下拉刷新时同步；按 `updated_at` LWW |
 | 同步状态与重试 | ✅ 已实现 | 显示仅本地、待同步、已同步、同步失败；失败时可手动重试 |
+| 检查更新 | ✅ 已实现 | GitHub API 失败时回退解析 Releases Latest 跳转；20 秒超时、自动重试一次并显示具体失败原因 |
+| 统一提示条 | ✅ 已实现 | 浮动圆角提示，浅/深色主题适配，成功/失败图标与操作入口统一 |
 
 ## 隐私与图案来源
 

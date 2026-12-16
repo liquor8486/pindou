@@ -5,6 +5,7 @@ import '../../data/pattern_repository.dart';
 import '../../domain/bead_color.dart';
 import '../../services/app_services.dart';
 import '../../theme.dart';
+import '../../widgets/app_notice.dart';
 import '../pattern/pattern_page.dart';
 import 'pattern_thumbnail.dart';
 
@@ -24,21 +25,23 @@ class _PatternLibraryPageState extends State<PatternLibraryPage> {
     if (!widget.services.supabaseConfigured ||
         widget.services.auth.currentUser == null) {
       if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(const SnackBar(content: Text('登录后才能同步；本地作品仍可继续使用。')));
+        showAppNotice(context, '登录后才能同步；本地作品仍可继续使用。', kind: NoticeKind.info);
       }
       return;
     }
     try {
       await _repository.sync();
       if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(const SnackBar(content: Text('图纸列表已同步。')));
+        showAppNotice(context, '图纸列表已同步。');
       }
     } catch (error) {
       if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text('同步失败，可稍后重试：$error')));
+        showAppNotice(
+          context,
+          '同步失败，可稍后重试：$error',
+          kind: NoticeKind.error,
+          action: (label: '重试', onPressed: _refresh),
+        );
       }
     }
   }

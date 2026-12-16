@@ -77,9 +77,11 @@ flutter build windows
 
 每次可见功能/架构变更更新 `CHANGELOG.md` 和 `PROGRESS.md`；用户流程或平台支持变更时同步 README。本文件只记录长期有效的项目规则，不把未实现路线图写成当前功能。
 
-## 最近一次自检（2026-12-15）
+## 最近一次自检（2026-12-16）
 
 - 图纸库预览缓存由图纸 ID 与 `updated_at` 确定版本，使用应用私有 cache directory；图像编码在后台隔离执行，不上传格子或原图。
 - 缺少 `cells`、网格数据异常或含未知色号的记录可回退为网格占位图标。磁盘缓存不可用时仍可尝试生成内存预览。
 - 列表采用惰性构建、稳定图纸 ID 键和最近 128 项内存复用；界面缩略图尺寸保持 50×50，`BoxFit.contain` 保持宽高比。
-- 2026-12-15：Flutter 3.50.2 / Dart 3.14.2；当前源码目标为 0.2.2+4。静态分析、单元/Widget 测试、平台构建和仍待设备验收的项目如实记录在 `PROGRESS.md`；不得把 Windows UI 截图或自动化测试描述为 Android 真机验收，也不得宣称未执行的 CI / Release 已完成。
+- 2026-12-16：Flutter 3.50.2 / Dart 3.14.2；当前源码目标为 0.2.3+5。静态分析、单元/Widget 测试、平台构建和仍待设备验收的项目如实记录在 `PROGRESS.md`；不得把 Windows UI 截图或自动化测试描述为 Android 真机验收，也不得宣称未执行的 CI / Release 已完成。
+- 全局提示统一由 `lib/src/widgets/app_notice.dart` 中的 `showAppNotice` 管理；界面功能页不要直接调用 `ScaffoldMessenger` / `SnackBar`。
+- GitHub 版本检查在 `app_updates.dart` 中使用 20 秒请求超时、API 到 Releases Latest Location 回退以及一次重试；测试不得依赖真实网络。

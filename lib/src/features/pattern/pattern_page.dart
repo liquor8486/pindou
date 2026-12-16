@@ -4,14 +4,15 @@ import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:share_plus/share_plus.dart';
 
+import '../../data/pattern_record.dart';
+import '../../data/pattern_repository.dart';
 import '../../domain/bead_color.dart';
 import '../../domain/pattern_exporter.dart';
 import '../../domain/pattern_generator.dart';
 import '../../domain/pattern_sheet.dart';
-import '../../data/pattern_repository.dart';
-import '../../data/pattern_record.dart';
 import '../../services/app_settings.dart';
 import '../../theme.dart';
+import '../../widgets/app_notice.dart';
 
 class PatternPage extends StatefulWidget {
   const PatternPage({
@@ -132,8 +133,7 @@ class _PatternPageState extends State<PatternPage>
       );
     } catch (error) {
       if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text('导出失败：$error')));
+        showAppNotice(context, '导出失败：$error', kind: NoticeKind.error);
       }
     }
   }
