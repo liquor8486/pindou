@@ -19,9 +19,16 @@
 | APK / Windows 构建 | ✅ | 使用本地 `supabase.local.json` 构建：APK 61,165,382 字节；`aapt` 核对应用名 PinDou、包名 `com.liquor8486.pindou`、版本 `0.2.4`、versionCode `6`，`apksigner` 核对 Android Debug 签名且证书 SHA-256 与 v0.2.3 APK 相同。Windows ZIP 13,806,925 字节，27 项，含 `pindou.exe` 与 `data/app.so`。包内核对包含本地 Supabase URL/公开 key，未发现 service-role 标记。 |
 | 本地资产哈希 | ✅ | `PinDou-android.apk`：`e38113eedccecb4cd79490a43d150dfdca971ad06106547c9fe7f3ff726e8e47`；`PinDou-windows-x64.zip`：`1752fd5fcf0892d50e96b605ee59f01f739a3ae5b05b09edcff9a79a757bf013`。`SHA256SUMS.txt` 为 176 字节，逐项与本地资产复算一致。 |
 | 首次旧版迁移 | ⚠️ | v0.2.3 及更早包没有本轮新增的应用内更新器，首次升级到 v0.2.4 需从 GitHub 手动安装；只有 v0.2.4 起的后续版本可走内置下载/校验流程。 |
-| GitHub Release / latest 直链 | ⏳ | 本地包与发布说明已准备；v0.2.4 上传、Latest 状态及匿名下载直链验证待完成。 |
-| Commit / push / CI | ⏳ | 本轮变更待提交、推送并核对 GitHub Actions。 |
+| GitHub Release / latest 直链 | ✅ | [v0.2.4 Release](https://github.com/liquor8486/pindou/releases/tag/v0.2.4) 已公开、Latest、非 pre-release；v0.2.3 保留。三项资产均上传。两个资产本地 SHA-256、`SHA256SUMS.txt`、Release 说明和 GitHub API asset digest 一致。latest APK/ZIP Range GET 均 HTTP 206 / 4,096 字节；SHA256SUMS GET HTTP 200 / 176 字节，内容与本地一致。 |
+| Commit / push / CI | ✅ | `fe83dcec8ab9397f224820135e298e2dfd3b7adf` 已推送 `main`；GitHub Actions [run 49720294199](https://github.com/liquor8486/pindou/actions/runs/49720294199) Analyze/Test 均 success。 |
 | 真机/模拟录屏 | ⏳ | **待真机验证**：当前仅发现 Windows 与 Edge，没有 Android 设备/模拟器；不以 Widget 测试冒充设备录屏。 |
+
+v0.2.4 发布资产 SHA-256：
+
+```text
+e38113eedccecb4cd79490a43d150dfdca971ad06106547c9fe7f3ff726e8e47  PinDou-android.apk
+1752fd5fcf0892d50e96b605ee59f01f739a3ae5b05b09edcff9a79a757bf013  PinDou-windows-x64.zip
+```
 
 ## v0.2.3 验收
 
