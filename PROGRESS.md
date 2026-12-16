@@ -10,16 +10,16 @@
 | :--- | :---: | :--- |
 | 更新检查 API | ✅ | API JSON tag 解析；20 秒超时；两来源均失败时整组自动重试一次。Mock HTTP 测试覆盖正常响应、状态码、网络异常、超时及请求次数。 |
 | Releases Latest 降级 | ✅ | API 失败时读取 HTTPS GitHub releases/latest 的 Location，验证 host/path 后解析 tag；测试覆盖回退成功及拒绝非仓库重定向。 |
-| 更新结果提示 | ✅ | 已是最新版显示「已是最新版 v0.2.3」；新版显示版本号及「查看下载」入口；失败消息包含 API 和发布页具体原因。Widget 测试截图分别证明三种结果。 |
-| 全局提示 | ✅ | 所有功能页迁移至 showAppNotice；悬浮、16px 圆角、主题背景和文本、图标同行、2.5 秒时长、重试主题色、220ms 上浮淡入。Flutter Widget 测试覆盖成功/失败及浅/深主题。 |
-| 截图 | ✅ | Windows Widget 测试 PNG：v0.2.3-notice-success.png、v0.2.3-notice-failure.png、v0.2.3-update-current.png、v0.2.3-update-new-version.png、v0.2.3-update-failure.png。检查更新使用模拟 HTTP 响应，并非实际网络/真机截图。 |
-| flutter analyze | ✅ | Flutter 3.50.2 / Dart 3.14.2：No issues found!（ran in 3.3s）。 |
-| flutter test | ✅ | flutter test --reporter expanded：27 项全部通过（All tests passed!）。涵盖全局提示外观、更新 API/回退/分类/重试、现有算法/同步/缩略图测试。 |
-| Android Release APK | ✅ | `flutter build apk --release --dart-define-from-file=supabase.local.json` 成功；60,935,466 字节；aapt 确认 applicationId `com.liquor8486.pindou`、versionName `0.2.3`、versionCode `5`、应用名 PinDou。包内 Flutter AOT 搜索确认本地 Supabase URL/anon key 存在，未发现 service_role 标记；apksigner 证实 Android Debug 签名。 |
-| Windows ZIP | ✅ | 使用本地 Supabase defines 的 Windows Release 构建成功；主程序 `pindou.exe` 72,704 字节；`PinDou-windows-x64.zip` 13,753,132 字节。 |
-| 哈希 / GitHub Release / latest 直链 | ⏳ | 本地 APK SHA-256 `ccb7ca73c9baca910b8eef8d3a8b80d7a5c7ff88c573b86cba8eadc88f89d33e`；Windows ZIP SHA-256 `b480c064b6477f182ed171fe2b94ae54de67f97008a42874519d1c61750874ed`。本地 SHA256SUMS 与 RELEASE_NOTES 已生成；GitHub 资产 digest 和 latest 直链待发布后验证。 |
-| Commit / push / CI | ⏳ | 待推送并检查本轮 Actions。 |
-| Android 真机安装与检查更新 | ⏳ | **待真机验证**；Windows Widget 截图和自动化测试不替代真机验证。 |
+| 更新结果提示 | ✅ | 已是最新版显示「已是最新版 v0.2.3」；新版显示版本号及「查看下载」入口；失败消息包含 API 和发布页具体原因。Widget 截图证明三个状态。 |
+| 全局提示 | ✅ | 所有功能页迁移至 showAppNotice；悬浮、16px 圆角、主题背景和文字、图标同行、2.5 秒时长、重试主题色、220ms 上浮淡入。Widget 测试覆盖成功/失败及浅/深主题。 |
+| 截图 | ✅ | Windows Widget PNG：v0.2.3-notice-success.png、v0.2.3-notice-failure.png、v0.2.3-update-current.png、v0.2.3-update-new-version.png、v0.2.3-update-failure.png。更新结果用模拟 HTTP，不是 Android 真机截图。README 中所有这些路径均确认存在。 |
+| flutter analyze | ✅ | Flutter 3.50.2 / Dart 3.14.2：No issues found!。 |
+| flutter test | ✅ | flutter test --reporter expanded：27 项全部通过（All tests passed!）。覆盖提示外观、更新 API/回退/分类/重试以及现有算法、同步和缩略图测试。 |
+| Android Release APK | ✅ | 使用本地 supabase.local.json 构建成功；60,935,466 字节。aapt 确认包名 com.liquor8486.pindou、版本 0.2.3、versionCode 5、应用名 PinDou；APK 内有本地 Supabase URL 和 publishable key，无 service_role 标记；apksigner 确认 Android Debug 调试签名。 |
+| Windows ZIP | ✅ | 使用本地 Supabase defines 的 Windows Release 构建及 ZIP 解压完整性检查通过；ZIP 13,753,132 字节，主程序 pindou.exe 72,704 字节。data/app.so 含 Supabase URL/公开 key，未发现 service_role 标记。 |
+| 哈希 / Release / latest 直链 | ✅ | [v0.2.3 Release](https://github.com/liquor8486/pindou/releases/tag/v0.2.3) 公开可访问、Latest、非 pre-release；v0.2.2 保留。SHA256SUMS、发布说明、资产 digest 三方一致：APK ccb7ca73c9baca910b8eef8d3a8b80d7a5c7ff88c573b86cba8eadc88f89d33e；Windows ZIP b480c064b6477f182ed171fe2b94ae54de67f97008a42874519d1c61750874ed。三个 latest 下载直链匿名 HTTP 200 完整下载，APK 60,935,466 字节、ZIP 13,753,132 字节、SHA256SUMS 176 字节，下载哈希匹配。 |
+| Commit / push / CI | ✅ | 源码提交 ba2796a7c837f56617ea2dfc7ab8e82072aadef7 已推送 main；GitHub Actions run 49703349404 的 Analyze/Test 均通过。CI 仅有 actions/checkout Node.js 20 运行时弃用提示。 |
+| Android 真机安装与检查更新 | ⏳ | **待真机验证**；本次以 Windows Widget 截图和自动化测试代替截图验收，不宣称已做真机验证。 |
 
 ## v0.2.2 验收
 
