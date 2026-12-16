@@ -20,8 +20,8 @@
 | Android 同签名 | ✅ | 首轮构建发现 Android 用户目录选到了不同证书，未用于发布；改用 D 盘构建目录中的 v0.2.5 对应 Debug 证书后重建。最终 APK 指纹 `6aa19a71e070c27ea065013e5e8d40aea3477e965018d1b787b53ea30661e3a5`，与 v0.2.5 相同；包名 `com.liquor8486.pindou`、版本 `0.2.6`、应用名 PinDou。 |
 | Android APK / Windows ZIP | ✅ | 两端均以本地 `supabase.local.json` 构建；APK 61,345,646 字节，Windows ZIP 13,808,149 字节。已扫描两个产物：均包含当前 Project URL 与公开 publishable key，不含 `service_role` 标记。打包目录 `build/release/`。 |
 | Release 校验文件 | ✅ | `SHA256SUMS.txt` 已按最终产物生成（176 字节）；APK `9a9bf89cf907be461da21183d404faf5f2334e62b4ddf24e42ffcce2514f1bba`，Windows ZIP `c7da5b30b1a5ea7a1b15a579e0840351a7299a0cef70b8c552a6c0f566ebd89b`；校验文件自身 SHA-256 `b8e2403f47c3e475d1dc4190e1ca017b23e343b85849ce0c743f8311fc495b79`。 |
-| Commit / push / CI | ⏳ | 构建与文档自检完成；提交全量改动并推送 main 后确认本轮 GitHub Actions。 |
-| Release / SHA-256 / latest 下载 | ⏳ | Release 前核对三项资产与本地校验文件；发布后再核对 Release 说明、GitHub 资产 digest，并完整下载 latest 三条直链复算。 |
+| Commit / push / CI | ✅ | 功能、测试、文档及合成对比图已提交并推送 `main`，代码提交 `fc11aaf5607dc9e2d3fd1511aaeaf73db977157e`；GitHub Actions [run 49828282770](https://github.com/liquor8486/pindou/actions/runs/49828282770) 的 Analyze 与 Test 均通过。 |
+| Release / SHA-256 / latest 下载 | ✅ | [v0.2.6 Release](https://github.com/liquor8486/pindou/releases/tag/v0.2.6) 公开、Latest、非 pre-release，v0.2.5 保留。含 APK（61,345,646 B）、Windows ZIP（13,808,149 B）、SHA256SUMS（176 B）。发布说明哈希、校验文件、GitHub asset digest 和本地构建件一致：APK `9a9bf89cf907be461da21183d404faf5f2334e62b4ddf24e42ffcce2514f1bba`；ZIP `c7da5b30b1a5ea7a1b15a579e0840351a7299a0cef70b8c552a6c0f566ebd89b`；校验文件自身 `b8e2403f47c3e475d1dc4190e1ca017b23e343b85849ce0c743f8311fc495b79`。三条 latest 直链均匿名 HTTP 200 完整下载并复算一致；ZIP 首次传输停在约 95.5%，通过 Range 断点续传完整取得并验证。 |
 | 像素优化真图验收 | ⏳ | 发布说明注明：像素优化以合成图验证；真实原图待真机验证。 |
 
 ## v0.2.5 发布验收（2026-12-16）
