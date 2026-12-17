@@ -1,11 +1,10 @@
-import 'dart:convert';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
-import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 import 'package:pindou/src/domain/bead_color.dart';
+import 'package:pindou/src/domain/color_merge_strength.dart';
 import 'package:pindou/src/domain/pattern_exporter.dart';
 import 'package:pindou/src/domain/pattern_generator.dart';
 
@@ -136,7 +135,7 @@ void main() {
     },
   );
 
-  test('photo-like gradients keep the legacy cell decisions', () {
+  test('photo-like gradients keep complete coverage and a bounded palette', () {
     final palette = <BeadColor>[
       _bead('DARK', 38, 48, 62),
       _bead('BLUE', 56, 112, 156),
@@ -146,26 +145,99 @@ void main() {
       _bead('WHITE', 250, 249, 246),
     ];
     final samples = <img.Image>[_photoLikeSample(0), _photoLikeSample(1)];
-    final expectedCellDigests = <String>[
-      'decc021b2e166fe1220e5ea9394a97864ca05ceacf130fcbac1cbe953030b703',
-      '912110ff024d2186db3b53eed2b69313bec75cf08c942b4b6c6e8659bec655f5',
-    ];
-
     for (var sampleIndex = 0; sampleIndex < samples.length; sampleIndex++) {
-      final sheet = PatternGenerator.generate(
-        imageBytes: Uint8List.fromList(img.encodePng(samples[sampleIndex])),
-        size: 17,
-        colors: palette,
-        maxColors: palette.length,
-      );
-      final cellSignature = sheet.cells
-          .map((color) => color?.code ?? '-')
-          .join(',');
-      expect(
-        sha256.convert(utf8.encode(cellSignature)).toString(),
-        expectedCellDigests[sampleIndex],
-      );
+      for (final size in [29, 52]) {
+        final sheet = PatternGenerator.generate(
+          imageBytes: Uint8List.fromList(img.encodePng(samples[sampleIndex])),
+          size: size,
+          colors: palette,
+          maxColors: palette.length,
+        );
+        expect(sheet.beadCount, size * size);
+        expect(
+          sheet.inventory.values.fold<int>(0, (sum, count) => sum + count),
+          size * size,
+        );
+        expect(sheet.palette.length, lessThanOrEqualTo(palette.length));
+      }
     }
+  });
+
+  test(
+    'coherent high-contrast detail survives; single-pixel noise does not',
+    () {
+      final background = _bead('BG', 205, 207, 205);
+      final black = _bead('BLACK', 15, 15, 15);
+      final colors = [background, black];
+
+      Uint8List encode({required bool cluster}) {
+        final source = img.Image(width: 10, height: 10, numChannels: 4);
+        img.fill(source, color: img.ColorRgba8(205, 207, 205, 255));
+        if (cluster) {
+          img.fillRect(
+            source,
+            x1: 4,
+            y1: 4,
+            x2: 5,
+            y2: 5,
+            color: img.ColorRgba8(15, 15, 15, 255),
+            alphaBlend: false,
+          );
+        } else {
+          source.setPixelRgba(4, 4, 15, 15, 15, 255);
+        }
+        return Uint8List.fromList(img.encodePng(source));
+      }
+
+      final detail = PatternGenerator.generate(
+        imageBytes: encode(cluster: true),
+        size: 1,
+        colors: colors,
+        maxColors: 2,
+      );
+      final noise = PatternGenerator.generate(
+        imageBytes: encode(cluster: false),
+        size: 1,
+        colors: colors,
+        maxColors: 2,
+      );
+
+      expect(detail.colorAt(0, 0)?.code, 'BLACK');
+      expect(noise.colorAt(0, 0)?.code, 'BG');
+    },
+  );
+
+  test('background speckles flatten while coherent shadows remain', () {
+    final background = _bead('BG', 240, 240, 240);
+    final speck = _bead('SPECK', 246, 246, 246);
+    final shadow = _bead('SHADOW', 214, 214, 214);
+    final source = img.Image(width: 17, height: 17, numChannels: 4);
+    img.fill(source, color: img.ColorRgba8(240, 240, 240, 255));
+    source.setPixelRgba(3, 3, 246, 246, 246, 255);
+    img.fillRect(
+      source,
+      x1: 8,
+      y1: 8,
+      x2: 11,
+      y2: 11,
+      color: img.ColorRgba8(214, 214, 214, 255),
+      alphaBlend: false,
+    );
+
+    final sheet = PatternGenerator.generate(
+      imageBytes: Uint8List.fromList(img.encodePng(source)),
+      size: 17,
+      colors: [background, speck, shadow],
+      maxColors: 3,
+    );
+
+    expect(sheet.colorAt(3, 3)?.code, 'BG');
+    expect(sheet.colorAt(9, 9)?.code, 'SHADOW');
+    expect(sheet.beadCount, 17 * 17);
+    expect(
+      sheet.inventory.values.fold<int>(0, (sum, count) => sum + count),
+      17 * 17,
+    );
   });
 
   test('near-identical rare colors merge without changing bead count', () {
@@ -189,6 +261,51 @@ void main() {
     expect(
       sheet.inventory.values.fold<int>(0, (sum, count) => sum + count),
       sheet.beadCount,
+    );
+  });
+
+  test('stronger Lab merge setting reduces shades without losing beads', () {
+    final colors = [
+      _bead('GRAY-A', 130, 130, 130),
+      _bead('GRAY-B', 136, 136, 136),
+      _bead('GRAY-C', 153, 153, 153),
+      _bead('BLUE', 30, 80, 190),
+    ];
+    final source = img.Image(width: 20, height: 20, numChannels: 4);
+    final regions = [
+      (0, 0, colors[0]),
+      (1, 0, colors[1]),
+      (0, 1, colors[2]),
+      (1, 1, colors[3]),
+    ];
+    for (final (column, row, color) in regions) {
+      img.fillRect(
+        source,
+        x1: column * 10,
+        y1: row * 10,
+        x2: column * 10 + 9,
+        y2: row * 10 + 9,
+        color: img.ColorRgba8(color.red, color.green, color.blue, 255),
+        alphaBlend: false,
+      );
+    }
+
+    generate(ColorMergeStrength strength) => PatternGenerator.generate(
+      imageBytes: Uint8List.fromList(img.encodePng(source)),
+      size: 2,
+      colors: colors,
+      maxColors: colors.length,
+      mergeStrength: strength,
+    );
+
+    final light = generate(ColorMergeStrength.light);
+    final balanced = generate(ColorMergeStrength.balanced);
+    expect(balanced.inventory.length, lessThan(light.inventory.length));
+    expect(light.beadCount, 4);
+    expect(balanced.beadCount, 4);
+    expect(
+      balanced.inventory.values.fold<int>(0, (sum, count) => sum + count),
+      4,
     );
   });
 

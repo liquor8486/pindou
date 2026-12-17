@@ -79,6 +79,7 @@ class _HomePageState extends State<HomePage> {
             palette: palette,
             initialSize: _size,
             initialMaxColors: _services.settings.colorLimit,
+            mergeStrength: _services.settings.colorMergeStrength,
             repository: _services.patterns,
           ),
         ),

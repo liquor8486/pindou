@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:pindou/src/domain/color_merge_strength.dart';
 import 'package:pindou/src/services/app_settings.dart';
 
 void main() {
@@ -15,15 +16,18 @@ void main() {
       expect(settings.themeMode, ThemeMode.system);
       expect(settings.gridSize, 52);
       expect(settings.colorLimit, 48);
+      expect(settings.colorMergeStrength, ColorMergeStrength.balanced);
 
       await settings.setThemeMode(ThemeMode.dark);
       await settings.setGridSize(104);
       await settings.setColorLimit(72);
+      await settings.setColorMergeStrength(ColorMergeStrength.strong);
 
       final restored = await AppSettings.load();
       expect(restored.themeMode, ThemeMode.dark);
       expect(restored.gridSize, 104);
       expect(restored.colorLimit, 72);
+      expect(restored.colorMergeStrength, ColorMergeStrength.strong);
 
       SharedPreferences.setMockInitialValues({
         'settings.theme': 'unknown',
@@ -34,6 +38,7 @@ void main() {
       expect(recovered.themeMode, ThemeMode.system);
       expect(recovered.gridSize, 52);
       expect(recovered.colorLimit, AppSettings.maxColors);
+      expect(recovered.colorMergeStrength, ColorMergeStrength.balanced);
     },
   );
 }

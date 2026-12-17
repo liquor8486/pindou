@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:pub_semver/pub_semver.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../domain/color_merge_strength.dart';
 import '../../services/auth_service.dart';
 import '../../services/app_services.dart';
 import '../../services/app_settings.dart';
@@ -552,6 +553,30 @@ class _PreferencesCardState extends State<_PreferencesCard> {
                 widget.onSave(settings.setColorLimit(value.round()));
                 setState(() => _draftLimit = null);
               },
+            ),
+            const SizedBox(height: 8),
+            InputDecorator(
+              decoration: const InputDecoration(labelText: '颜色合并强度'),
+              child: DropdownButtonHideUnderline(
+                child: DropdownButton<ColorMergeStrength>(
+                  isExpanded: true,
+                  value: settings.colorMergeStrength,
+                  items: [
+                    for (final strength in ColorMergeStrength.values)
+                      DropdownMenuItem(
+                        value: strength,
+                        child: Text(
+                          '${strength.label}（同色系目标 ≤${strength.maxColorsPerHue} 色，保留明显色块/细节）',
+                        ),
+                      ),
+                  ],
+                  onChanged: (value) {
+                    if (value != null) {
+                      widget.onSave(settings.setColorMergeStrength(value));
+                    }
+                  },
+                ),
+              ),
             ),
           ],
         ),

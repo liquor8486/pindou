@@ -8,6 +8,7 @@ import 'package:share_plus/share_plus.dart';
 import '../../data/pattern_record.dart';
 import '../../data/pattern_repository.dart';
 import '../../domain/bead_color.dart';
+import '../../domain/color_merge_strength.dart';
 import '../../domain/pattern_exporter.dart';
 import '../../domain/pattern_generator.dart';
 import '../../domain/pattern_preview.dart';
@@ -22,6 +23,7 @@ class PatternPage extends StatefulWidget {
     required this.palette,
     required this.initialSize,
     this.initialMaxColors = 48,
+    this.mergeStrength = ColorMergeStrength.balanced,
     this.repository,
     super.key,
   });
@@ -30,6 +32,7 @@ class PatternPage extends StatefulWidget {
   final BeadPalette palette;
   final int initialSize;
   final int initialMaxColors;
+  final ColorMergeStrength mergeStrength;
   final PatternRepository? repository;
 
   @override
@@ -58,6 +61,7 @@ class _PatternPageState extends State<PatternPage>
           'bytes': widget.imageBytes,
           'size': _size,
           'maxColors': _maxColors,
+          'mergeStrength': widget.mergeStrength.name,
           'colors': widget.palette.colors
               .map(
                 (color) => <Object?>[
@@ -262,6 +266,10 @@ Map<String, Object?> _generateInBackground(Map<String, Object?> message) {
     size: message['size']! as int,
     maxColors: message['maxColors']! as int,
     colors: colors,
+    mergeStrength: ColorMergeStrength.values.firstWhere(
+      (strength) => strength.name == message['mergeStrength'],
+      orElse: () => ColorMergeStrength.balanced,
+    ),
   );
   return <String, Object?>{
     'cells': sheet.cells.map((color) => color?.code).toList(growable: false),

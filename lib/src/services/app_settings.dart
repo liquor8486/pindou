@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../domain/color_merge_strength.dart';
+
 class AppSettings extends ChangeNotifier {
   AppSettings.memory() : _store = null;
 
@@ -12,15 +14,18 @@ class AppSettings extends ChangeNotifier {
   static const _themeKey = 'settings.theme';
   static const _sizeKey = 'settings.gridSize';
   static const _colorKey = 'settings.colorLimit';
+  static const _mergeStrengthKey = 'settings.colorMergeStrength';
 
   final SharedPreferences? _store;
   ThemeMode _themeMode = ThemeMode.system;
   int _gridSize = 52;
   int _colorLimit = 48;
+  ColorMergeStrength _colorMergeStrength = ColorMergeStrength.balanced;
 
   ThemeMode get themeMode => _themeMode;
   int get gridSize => _gridSize;
   int get colorLimit => _colorLimit;
+  ColorMergeStrength get colorMergeStrength => _colorMergeStrength;
 
   static Future<AppSettings> load() async {
     try {
@@ -29,6 +34,7 @@ class AppSettings extends ChangeNotifier {
       final theme = store.get(_themeKey);
       final size = store.get(_sizeKey);
       final limit = store.get(_colorKey);
+      final mergeStrength = store.get(_mergeStrengthKey);
       settings._themeMode = ThemeMode.values.firstWhere(
         (mode) => mode.name == theme,
         orElse: () => ThemeMode.system,
@@ -39,6 +45,10 @@ class AppSettings extends ChangeNotifier {
       if (limit is int) {
         settings._colorLimit = limit.clamp(minColors, maxColors);
       }
+      settings._colorMergeStrength = ColorMergeStrength.values.firstWhere(
+        (strength) => strength.name == mergeStrength,
+        orElse: () => ColorMergeStrength.balanced,
+      );
       return settings;
     } catch (_) {
       return AppSettings.memory();
@@ -67,6 +77,14 @@ class AppSettings extends ChangeNotifier {
     notifyListeners();
     if (await _store?.setInt(_colorKey, _colorLimit) == false) {
       throw StateError('无法保存默认颜色上限');
+    }
+  }
+
+  Future<void> setColorMergeStrength(ColorMergeStrength strength) async {
+    _colorMergeStrength = strength;
+    notifyListeners();
+    if (await _store?.setString(_mergeStrengthKey, strength.name) == false) {
+      throw StateError('无法保存颜色合并设置');
     }
   }
 }
