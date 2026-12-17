@@ -21,7 +21,11 @@
 | Android APK / Windows ZIP | ✅ | 使用本地 `supabase.local.json` 完成 Release 构建。APK `61,345,646` B；Windows ZIP `13,817,946` B。包内检测到 Project URL 与 publishable key，未发现 `service_role` 标记。 |
 | Android 同签名 | ✅ | APK 为 `com.liquor8486.pindou`、PinDou、versionName `0.2.7`、versionCode `9`；`apksigner` SHA-256 指纹 `6aa19a71e070c27ea065013e5e8d40aea3477e965018d1b787b53ea30661e3a5`，与 v0.2.6 及既有 v0.2.x Debug 签名一致。 |
 | SHA256SUMS | ✅ | APK `96948fe28f6c4832d23b973c80f015e366858f7ff8eeb0dd566765e05ee0cfa8`；Windows ZIP `9c0478d942701e6f32efa7a3a88837e672095e398fd7a3b1475eddda3aa600fc`；清单自身 `67c719466bbeb1b2df6447fa642393108a7c116f29de76a6b54f37da4da654296`。 |
-| CI / GitHub Release | ⏳ | 本地验证已完成；commit、push、GitHub Actions 首次运行和 v0.2.7 Release 上传尚待执行。v0.2.6 Release 保持不变，不能在新 Release 完成前宣称 latest 已更新。 |
+| Commit / push / CI | ✅ | 代码及基准提交 `14b7de39b862069f4c940fc176bf830f94e46144` 已推送 `main`；GitHub Actions [run 50067769224](https://github.com/liquor8486/pindou/actions/runs/50067769224) Analyze / Test 均成功。最终验收记录随后的提交会再次触发 CI。 |
+| Release / Latest | ✅ | [v0.2.7 Release](https://github.com/liquor8486/pindou/releases/tag/v0.2.7) 已公开发布、非 pre-release、Latest；v0.2.6 资产与 Release 保留。含 APK（61,345,646 B）、Windows x64 ZIP（13,817,946 B）、SHA256SUMS（176 B）。 |
+| Release 哈希三方校验 | ✅ | APK `96948fe28f6c4832d23b973c80f015e366858f7ff8eeb0dd566765e05ee0cfa8`；ZIP `9c0478d942701e6f32efa7a3a88837e672095e398fd7a3b1475eddda3aa600fc`；SHA256SUMS 自身 `67c719466bbe1b2df6447fa642393108a7c116f29de76a6b54f37da4da654296`。Release 正文哈希、清单和 GitHub API 资产 digest 相同。 |
+| latest 下载直链 | ✅ | 匿名完整下载 APK、Windows ZIP、清单；APK / ZIP 分段下载后按顺序组装并校验完整长度，SHA-256 分别与清单及 Release digest 完全相符；清单下载 176 B，与本地逐字相同。三条 GitHub latest URL 均解析至 v0.2.7。 |
+| 安装与真机 | ⏳ | APK 与 v0.2.6 使用相同 Debug 签名、包名和 versionCode 顺增；本地未发现 Android 设备/模拟器，**安装覆盖、登录/真机图纸体验待真机验证**。真实样片基准也待用户提供。 |
 
 ## v0.2.6 发布验收（2026-12-16）
 
