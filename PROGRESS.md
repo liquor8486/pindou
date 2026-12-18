@@ -20,7 +20,10 @@
 | Windows Release ZIP | ✅ | Windows Release 构建成功；ZIP 13,835,426 字节、23 个文件，包含 `pindou.exe` 与 `data/app.so`。已确认 URL 与公开 anon key 编入包内，未发现 `service_role` 字符串。 |
 | Android 同签名 | ✅ | APK Debug 证书 SHA-256 `6aa19a71e070c27ea065013e5e8d40aea3477e965018d1b787b53ea30661e3a5`，与 v0.2.7 同一证书；设备覆盖安装仍待真机验证。 |
 | SHA256SUMS | ✅ 本地 | APK `dda3747b7bc853f887ad7811323c187a8ffa6898aa99a3ef7a1b96b185b63acc`；Windows ZIP `2e51d99a1f41df90972882b5263fab58ffb6f029862fe4329a659534cd455e81`。本地 `build/release-v0.2.8/SHA256SUMS.txt` 与资产重算一致。 |
-| Commit / push / CI / Release | ⏳ | 提交、推送、Actions CI 和 Latest Release 发布与三件套下载校验待完成。 |
+| Commit / push / CI | ✅ | `89c4f38b5c4ed805de488a2c426ff9909073b5e2` 已推送 `main`；GitHub Actions [run 50295993684](https://github.com/liquor8486/pindou/actions/runs/50295993684) Analyze / Test 均成功。 |
+| Release / Latest | ✅ | [v0.2.8 Release](https://github.com/liquor8486/pindou/releases/tag/v0.2.8) 已公开，Latest、非 pre-release，目标提交为 `89c4f38`；包含 APK、Windows x64 ZIP 和 SHA256SUMS.txt 三项资产。 |
+| 哈希三方核对 | ✅ | APK `dda3747b7bc853f887ad7811323c187a8ffa6898aa99a3ef7a1b96b185b63acc`；Windows ZIP `2e51d99a1f41df90972882b5263fab58ffb6f029862fe4329a659534cd455e81`。两项与本地 SHA256SUMS、Release notes、GitHub asset digest 完全一致；校验文件 SHA-256 `19253875b1118c8ebb32e9fbea5139a758d77ad0e69e23326ade705f6e388c38` 与 API digest 一致。 |
+| Latest 直链下载 | ✅ | APK（61,394,798 B）、Windows ZIP（13,835,426 B）、SHA256SUMS（176 B）分别从 latest 直链完整下载到 D 盘并复算 SHA-256，均与本地资产一致。 |
 | Android 真机 | ⏳ | **待真机验证**。 |
 
 ## v0.2.7 验收记录（2026-12-17）
