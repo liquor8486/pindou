@@ -8,7 +8,7 @@ import 'color_merge_strength.dart';
 import 'pattern_sheet.dart';
 
 /// Local image-to-grid conversion using full-coverage perceptual sampling,
-/// detail-aware noise cleanup, and a user-selectable palette merge strength.
+/// deterministic Lab palette clustering, and spatially coherent quantization.
 class PatternGenerator {
   const PatternGenerator._();
 
@@ -33,50 +33,120 @@ class PatternGenerator {
         ? _sampleRegions(source, size)
         : pixelArt.sample(source, size);
 
-    final initial = regions
+    final sourceLabs = regions
         .map(
           (region) => region == null
               ? null
-              : _nearest(_toLab(region.red, region.green, region.blue), labs),
+              : _toLab(region.red, region.green, region.blue),
         )
         .toList(growable: false);
-    final usage = List<int>.filled(colors.length, 0);
-    for (final index in initial) {
-      if (index != null) usage[index]++;
-    }
-    final retainedIndexes = List<int>.generate(colors.length, (i) => i)
-      ..sort((a, b) {
-        final byUse = usage[b].compareTo(usage[a]);
-        return byUse != 0 ? byUse : colors[a].code.compareTo(colors[b].code);
-      });
-    final retained = retainedIndexes
-        .take(math.min(maxColors, colors.length))
+    final detailLabs = regions
+        .map((region) {
+          final median = region?.cellMedian ?? region;
+          return median == null
+              ? null
+              : _toLab(median.red, median.green, median.blue);
+        })
         .toList(growable: false);
+    final protectedDetails = regions
+        .map((region) => region?.protectDetail ?? false)
+        .toList(growable: false);
+    // A coherent surround can also identify details already occupying a
+    // whole cell, regardless of whether the source has a pixel-art grid.
+    final spatialProtectedDetails = _protectLocalDetails(
+      detailLabs,
+      size,
+      protectedDetails,
+    );
+    final protectedDetailTargets = List<int?>.generate(
+      sourceLabs.length,
+      (index) => spatialProtectedDetails[index] && sourceLabs[index] != null
+          ? protectedDetails[index]
+                ? _nearest(sourceLabs[index]!, labs)
+                : _detailPaletteTarget(
+                    index,
+                    sourceLabs: detailLabs,
+                    paletteLabs: labs,
+                    size: size,
+                    strength: mergeStrength,
+                  )
+          : null,
+      growable: false,
+    );
+    final retained = _clusterPalette(
+      sourceLabs,
+      detailLabs: detailLabs,
+      size: size,
+      paletteLabs: labs,
+      maxColors: maxColors,
+      protectedDetails: spatialProtectedDetails,
+      sampledDetails: protectedDetails,
+      strength: mergeStrength,
+    );
+    if (retained.isEmpty) {
+      return PatternSheet(
+        size: size,
+        cells: List.unmodifiable(List<BeadColor?>.filled(size * size, null)),
+        palette: const [],
+      );
+    }
     final retainedColors = retained
         .map((i) => colors[i])
         .toList(growable: false);
     final retainedLabs = retained.map((i) => labs[i]).toList(growable: false);
+    final retainedIndexes = <int, int>{
+      for (var index = 0; index < retained.length; index++)
+        retained[index]: index,
+    };
+    final retainedDetailTargets = protectedDetailTargets
+        .map((target) => target == null ? null : retainedIndexes[target])
+        .toList();
     final matched = <int?>[];
-    for (final region in regions) {
+    for (var index = 0; index < sourceLabs.length; index++) {
+      final sourceLab = sourceLabs[index];
+      final protectedTarget = protectedDetailTargets[index];
       matched.add(
-        region == null
+        sourceLab == null
             ? null
-            : _nearest(
-                _toLab(region.red, region.green, region.blue),
-                retainedLabs,
-              ),
+            : protectedTarget != null &&
+                  retainedIndexes[protectedTarget] != null
+            ? retainedIndexes[protectedTarget]
+            : _nearest(sourceLab, retainedLabs),
       );
     }
+    for (var index = 0; index < sourceLabs.length; index++) {
+      if (!spatialProtectedDetails[index] ||
+          retainedDetailTargets[index] != null ||
+          sourceLabs[index] == null) {
+        continue;
+      }
+      final row = index ~/ size;
+      final column = index % size;
+      final surrounding = _mode(
+        _fourNeighbourValues(matched, row, column, size),
+      );
+      if (surrounding == null) continue;
+      final detailLab = detailLabs[index] ?? sourceLabs[index]!;
+      var closestDistance = _deltaE(detailLab, retainedLabs[surrounding]);
+      final maxDistance = closestDistance + mergeStrength.deltaE * 1.5;
+      var target = surrounding;
+      for (var candidate = 0; candidate < retainedLabs.length; candidate++) {
+        if (candidate == surrounding) continue;
+        final distance = _deltaE(detailLab, retainedLabs[candidate]);
+        if (distance <= maxDistance && distance < closestDistance) {
+          target = candidate;
+          closestDistance = distance;
+        }
+      }
+      if (target != surrounding) retainedDetailTargets[index] = target;
+    }
     var cleaned = matched;
-    final protectedDetails = regions
-        .map((region) => region?.protectDetail ?? false)
-        .toList(growable: false);
     if (pixelArt != null) {
       cleaned = _removePixelArtNoise(
         cleaned,
         size: size,
         labs: retainedLabs,
-        protectedDetails: protectedDetails,
+        protectedDetails: spatialProtectedDetails,
         noiseDeltaE: mergeStrength.backgroundDeltaE,
       );
     }
@@ -85,14 +155,14 @@ class PatternGenerator {
       size: size,
       labs: retainedLabs,
       strength: mergeStrength,
-      protectedDetails: protectedDetails,
+      protectedDetails: spatialProtectedDetails,
     );
     cleaned = _removeIsolatedCloseColors(
       cleaned,
       size: size,
       labs: retainedLabs,
       strength: mergeStrength,
-      protectedDetails: protectedDetails,
+      protectedDetails: spatialProtectedDetails,
     );
     cleaned = _mergePaletteColors(
       cleaned,
@@ -100,7 +170,54 @@ class PatternGenerator {
       colors: retainedColors,
       labs: retainedLabs,
       strength: mergeStrength,
-      protectedDetails: protectedDetails,
+      protectedDetails: spatialProtectedDetails,
+    );
+    cleaned = _spatialOptimize(
+      cleaned,
+      sourceLabs: sourceLabs,
+      paletteLabs: retainedLabs,
+      protectedDetails: spatialProtectedDetails,
+      protectedTargets: retainedDetailTargets,
+      size: size,
+      strength: mergeStrength,
+    );
+    // Re-apply the existing conservative cleanup after the global update so
+    // unary source-color costs cannot restore background/compression specks.
+    if (pixelArt != null) {
+      cleaned = _removePixelArtNoise(
+        cleaned,
+        size: size,
+        labs: retainedLabs,
+        protectedDetails: spatialProtectedDetails,
+        noiseDeltaE: mergeStrength.backgroundDeltaE,
+      );
+    }
+    cleaned = _removeBackgroundNoise(
+      cleaned,
+      size: size,
+      labs: retainedLabs,
+      strength: mergeStrength,
+      protectedDetails: spatialProtectedDetails,
+    );
+    cleaned = _removeIsolatedCloseColors(
+      cleaned,
+      size: size,
+      labs: retainedLabs,
+      strength: mergeStrength,
+      protectedDetails: spatialProtectedDetails,
+    );
+    cleaned = _mergeRareColors(
+      cleaned,
+      paletteLabs: retainedLabs,
+      protectedDetails: spatialProtectedDetails,
+    );
+    cleaned = _removeSmallComponents(
+      cleaned,
+      sourceLabs: sourceLabs,
+      paletteLabs: retainedLabs,
+      protectedDetails: spatialProtectedDetails,
+      size: size,
+      strength: mergeStrength,
     );
     final used = <int>{for (final index in cleaned) ?index};
     return PatternSheet(
@@ -111,6 +228,527 @@ class PatternGenerator {
       palette: List.unmodifiable(used.map((index) => retainedColors[index])),
     );
   }
+
+  static List<bool> _protectLocalDetails(
+    List<_Lab?> sourceLabs,
+    int size,
+    List<bool> sampledDetails,
+  ) {
+    final protected = List<bool>.from(sampledDetails);
+    for (var row = 0; row < size; row++) {
+      for (var column = 0; column < size; column++) {
+        final index = row * size + column;
+        final source = sourceLabs[index];
+        if (source == null || protected[index]) continue;
+        final neighbours = _fourNeighbourIndexes(row, column, size)
+            .map((neighbour) => sourceLabs[neighbour])
+            .whereType<_Lab>()
+            .toList(growable: false);
+        if (neighbours.length < 3) continue;
+
+        // Use the neighbouring Lab medoid, not a mean, so an adjacent feature
+        // cannot pull the local surround toward itself.
+        var medoid = neighbours.first;
+        var bestTotal = double.infinity;
+        for (final candidate in neighbours) {
+          final total = neighbours.fold<double>(
+            0,
+            (sum, neighbour) => sum + _deltaE(candidate, neighbour),
+          );
+          if (total < bestTotal) {
+            medoid = candidate;
+            bestTotal = total;
+          }
+        }
+        final agreeingNeighbours = neighbours
+            .where((neighbour) => _deltaE(neighbour, medoid) <= 10)
+            .length;
+        if (agreeingNeighbours >= 3 &&
+            _deltaE(source, medoid) >= _detailContrastDeltaE) {
+          protected[index] = true;
+        }
+      }
+    }
+    return protected;
+  }
+
+  /// Deterministic farthest-first initialization followed by Lloyd iterations
+  /// in CIE76 Lab. Cluster centers select the MARD representatives; usage
+  /// frequency alone never decides which palette colors survive.
+  static List<int> _clusterPalette(
+    List<_Lab?> sourceLabs, {
+    required List<_Lab?> detailLabs,
+    required int size,
+    required List<_Lab> paletteLabs,
+    required int maxColors,
+    required List<bool> protectedDetails,
+    required List<bool> sampledDetails,
+    required ColorMergeStrength strength,
+  }) {
+    final points = sourceLabs.whereType<_Lab>().toList(growable: false);
+    if (points.isEmpty) return const [];
+    final clusterCount = math.min(
+      math.min(maxColors, paletteLabs.length),
+      points.length,
+    );
+    var meanL = 0.0;
+    var meanA = 0.0;
+    var meanB = 0.0;
+    for (final point in points) {
+      meanL += point.l;
+      meanA += point.a;
+      meanB += point.b;
+    }
+    final mean = _Lab(
+      meanL / points.length,
+      meanA / points.length,
+      meanB / points.length,
+    );
+    final centers = <_Lab>[];
+    final nearestSeedDistance = List<double>.filled(
+      points.length,
+      double.infinity,
+    );
+    final selectedSeeds = List<bool>.filled(points.length, false);
+    while (centers.length < clusterCount) {
+      var bestIndex = -1;
+      var bestDistance = -1.0;
+      for (var index = 0; index < points.length; index++) {
+        if (selectedSeeds[index]) continue;
+        final distance = centers.isEmpty
+            ? _deltaESquared(points[index], mean)
+            : nearestSeedDistance[index];
+        if (distance > bestDistance) {
+          bestDistance = distance;
+          bestIndex = index;
+        }
+      }
+      if (bestIndex < 0 || (centers.isNotEmpty && bestDistance < 1e-9)) break;
+      selectedSeeds[bestIndex] = true;
+      centers.add(points[bestIndex]);
+      final seed = points[bestIndex];
+      for (var index = 0; index < points.length; index++) {
+        final distance = _deltaESquared(points[index], seed);
+        if (distance < nearestSeedDistance[index]) {
+          nearestSeedDistance[index] = distance;
+        }
+      }
+    }
+
+    List<int> assignments = List<int>.filled(points.length, -1);
+    for (var iteration = 0; iteration < 16; iteration++) {
+      final nextAssignments = List<int>.filled(points.length, 0);
+      final sumL = List<double>.filled(centers.length, 0);
+      final sumA = List<double>.filled(centers.length, 0);
+      final sumB = List<double>.filled(centers.length, 0);
+      final counts = List<int>.filled(centers.length, 0);
+      for (var pointIndex = 0; pointIndex < points.length; pointIndex++) {
+        final cluster = _nearest(points[pointIndex], centers);
+        nextAssignments[pointIndex] = cluster;
+        final point = points[pointIndex];
+        sumL[cluster] += point.l;
+        sumA[cluster] += point.a;
+        sumB[cluster] += point.b;
+        counts[cluster]++;
+      }
+      var changed = false;
+      for (var point = 0; point < assignments.length; point++) {
+        if (assignments[point] != nextAssignments[point]) {
+          changed = true;
+          break;
+        }
+      }
+      assignments = nextAssignments;
+      for (var cluster = 0; cluster < centers.length; cluster++) {
+        if (counts[cluster] == 0) continue;
+        centers[cluster] = _Lab(
+          sumL[cluster] / counts[cluster],
+          sumA[cluster] / counts[cluster],
+          sumB[cluster] / counts[cluster],
+        );
+      }
+      if (!changed) break;
+    }
+
+    final representatives = <int>{};
+    for (final center in centers) {
+      representatives.add(_nearest(center, paletteLabs));
+    }
+
+    // A small high-contrast feature must not disappear merely because its
+    // MARD representative was absent from the first cluster representatives.
+    // Keep the deterministic cluster result as the base, then replace the
+    // least-covered non-detail representative only when the budget is full.
+    final detailCounts = <int, int>{};
+    final detailScores = <int, double>{};
+    for (var index = 0; index < sourceLabs.length; index++) {
+      final point = sampledDetails[index]
+          ? sourceLabs[index]
+          : detailLabs[index] ?? sourceLabs[index];
+      if (point == null || !protectedDetails[index]) continue;
+      final representative = sampledDetails[index]
+          ? _nearest(point, paletteLabs)
+          : _detailPaletteTarget(
+              index,
+              sourceLabs: detailLabs,
+              paletteLabs: paletteLabs,
+              size: size,
+              strength: strength,
+            );
+      detailCounts.update(
+        representative,
+        (count) => count + 1,
+        ifAbsent: () => 1,
+      );
+      final row = index ~/ size;
+      final column = index % size;
+      final neighbours = _fourNeighbourIndexes(
+        row,
+        column,
+        size,
+      ).map((neighbour) => sourceLabs[neighbour]).whereType<_Lab>().toList();
+      final contrast = neighbours.isEmpty
+          ? _detailContrastDeltaE
+          : _deltaE(point, _medoidLab(neighbours));
+      detailScores.update(
+        representative,
+        (score) => score + contrast * contrast,
+        ifAbsent: () => contrast * contrast,
+      );
+    }
+    final detailTargets = detailCounts.keys.toList()
+      ..sort((a, b) {
+        final byContrast = detailScores[b]!.compareTo(detailScores[a]!);
+        if (byContrast != 0) return byContrast;
+        final byCount = detailCounts[b]!.compareTo(detailCounts[a]!);
+        return byCount != 0 ? byCount : a.compareTo(b);
+      });
+    final coverage = <int, int>{for (final index in representatives) index: 0};
+    for (final point in sourceLabs.whereType<_Lab>()) {
+      final nearest = representatives
+          .map(
+            (candidate) =>
+                (candidate, _deltaESquared(point, paletteLabs[candidate])),
+          )
+          .reduce((a, b) => a.$2 <= b.$2 ? a : b)
+          .$1;
+      coverage.update(nearest, (count) => count + 1, ifAbsent: () => 1);
+    }
+    for (final target in detailTargets) {
+      if (representatives.contains(target)) continue;
+      if (representatives.length < maxColors) {
+        representatives.add(target);
+        coverage[target] = 0;
+        continue;
+      }
+      final removable = representatives
+          .where((candidate) => !detailTargets.contains(candidate))
+          .toList();
+      if (removable.isEmpty) break;
+      removable.sort((a, b) {
+        final byCoverage = (coverage[a] ?? 0).compareTo(coverage[b] ?? 0);
+        return byCoverage != 0 ? byCoverage : b.compareTo(a);
+      });
+      final removed = removable.first;
+      representatives.remove(removed);
+      coverage.remove(removed);
+      representatives.add(target);
+      coverage[target] = 0;
+    }
+    return representatives.toList(growable: false);
+  }
+
+  static int _detailPaletteTarget(
+    int index, {
+    required List<_Lab?> sourceLabs,
+    required List<_Lab> paletteLabs,
+    required int size,
+    required ColorMergeStrength strength,
+  }) {
+    final source = sourceLabs[index]!;
+    final nearest = _nearest(source, paletteLabs);
+    final neighbours = _fourNeighbourIndexes(index ~/ size, index % size, size)
+        .map((neighbour) => sourceLabs[neighbour])
+        .whereType<_Lab>()
+        .toList(growable: false);
+    if (neighbours.length < 3) return nearest;
+
+    final medoid = _medoidLab(neighbours);
+    final agreeing = neighbours
+        .where((neighbour) => _deltaE(neighbour, medoid) <= 10)
+        .length;
+    if (agreeing < 3 || _deltaE(source, medoid) < _detailContrastDeltaE) {
+      return nearest;
+    }
+
+    final surrounding = _nearest(medoid, paletteLabs);
+    if (nearest != surrounding) return nearest;
+
+    var target = nearest;
+    final maxDistance =
+        _deltaE(source, paletteLabs[nearest]) + strength.deltaE * 1.5;
+    var bestDistance = maxDistance;
+    for (var candidate = 0; candidate < paletteLabs.length; candidate++) {
+      if (_deltaE(paletteLabs[candidate], paletteLabs[surrounding]) <
+          strength.deltaE * .75) {
+        continue;
+      }
+      final distance = _deltaE(source, paletteLabs[candidate]);
+      if (distance <= maxDistance && distance < bestDistance) {
+        target = candidate;
+        bestDistance = distance;
+      }
+    }
+    return target;
+  }
+
+  /// Iterated conditional modes over a Potts energy: a CIE76 unary term plus
+  /// a strength-scaled four-neighbour label disagreement penalty. Edges with
+  /// strong source-image Lab contrast receive less penalty; detail cells and
+  /// their incident edges are exempt so true small features remain untouched.
+  static List<int?> _spatialOptimize(
+    List<int?> cells, {
+    required List<_Lab?> sourceLabs,
+    required List<_Lab> paletteLabs,
+    required List<bool> protectedDetails,
+    required List<int?> protectedTargets,
+    required int size,
+    required ColorMergeStrength strength,
+  }) {
+    final result = List<int?>.from(cells);
+    final penalty = strength.spatialPenalty;
+    final unaryCosts = List<Float64List?>.filled(result.length, null);
+    for (var index = 0; index < result.length; index++) {
+      final original = sourceLabs[index];
+      if (original == null) continue;
+      final costs = Float64List(paletteLabs.length);
+      for (var candidate = 0; candidate < paletteLabs.length; candidate++) {
+        costs[candidate] = _deltaE(original, paletteLabs[candidate]);
+      }
+      unaryCosts[index] = costs;
+    }
+    final horizontalScale = Float64List(result.length)
+      ..fillRange(0, result.length, 1.0);
+    final verticalScale = Float64List(result.length)
+      ..fillRange(0, result.length, 1.0);
+    for (var row = 0; row < size; row++) {
+      for (var column = 0; column < size; column++) {
+        final index = row * size + column;
+        final source = sourceLabs[index];
+        if (source == null) continue;
+        if (column + 1 < size) {
+          final next = sourceLabs[index + 1];
+          if (next != null && _deltaE(source, next) >= _detailContrastDeltaE) {
+            horizontalScale[index] = .15;
+          }
+        }
+        if (row + 1 < size) {
+          final next = sourceLabs[index + size];
+          if (next != null && _deltaE(source, next) >= _detailContrastDeltaE) {
+            verticalScale[index] = .15;
+          }
+        }
+      }
+    }
+    for (var sweep = 0; sweep < 16; sweep++) {
+      var changed = false;
+      for (var index = 0; index < result.length; index++) {
+        final original = sourceLabs[index];
+        final current = result[index];
+        if (original == null || current == null) continue;
+        final protectedTarget = protectedTargets[index];
+        if (protectedDetails[index] && protectedTarget != null) {
+          if (current != protectedTarget) {
+            result[index] = protectedTarget;
+            changed = true;
+          }
+          continue;
+        }
+        final row = index ~/ size;
+        final column = index % size;
+        final neighbours = _fourNeighbourIndexes(row, column, size);
+        final unary = unaryCosts[index]!;
+        double energy(int candidate) {
+          var total = unary[candidate];
+          for (final neighbour in neighbours) {
+            final neighbourColor = result[neighbour];
+            if (neighbourColor == null ||
+                neighbourColor == candidate ||
+                protectedDetails[neighbour]) {
+              continue;
+            }
+            final edgeScale = neighbour == index - size
+                ? verticalScale[neighbour]
+                : neighbour == index + size
+                ? verticalScale[index]
+                : neighbour == index - 1
+                ? horizontalScale[neighbour]
+                : horizontalScale[index];
+            total += penalty * edgeScale;
+          }
+          return total;
+        }
+
+        var best = current;
+        var bestEnergy = energy(current);
+        for (var candidate = 0; candidate < paletteLabs.length; candidate++) {
+          if (candidate == current) continue;
+          final candidateEnergy = energy(candidate);
+          if (candidateEnergy < bestEnergy - 1e-9) {
+            best = candidate;
+            bestEnergy = candidateEnergy;
+          }
+        }
+        if (best != current) {
+          result[index] = best;
+          changed = true;
+        }
+      }
+      if (!changed) break;
+    }
+    return result;
+  }
+
+  /// Merge only non-detail cells that use a palette color at most twice into
+  /// the closest currently-used main color. Inventory remains cell-count exact.
+  static List<int?> _mergeRareColors(
+    List<int?> cells, {
+    required List<_Lab> paletteLabs,
+    required List<bool> protectedDetails,
+  }) {
+    final result = List<int?>.from(cells);
+    final counts = List<int>.filled(paletteLabs.length, 0);
+    for (final index in result) {
+      if (index != null) counts[index]++;
+    }
+    final rare = List<int>.generate(paletteLabs.length, (index) => index)
+      ..sort((a, b) {
+        final byCount = counts[a].compareTo(counts[b]);
+        return byCount != 0 ? byCount : a.compareTo(b);
+      });
+    for (final source in rare) {
+      if (counts[source] == 0 || counts[source] > 2) continue;
+      final movable = <int>[
+        for (var index = 0; index < result.length; index++)
+          if (result[index] == source && !protectedDetails[index]) index,
+      ];
+      if (movable.isEmpty) continue;
+      var target = -1;
+      var bestDistance = double.infinity;
+      for (var candidate = 0; candidate < counts.length; candidate++) {
+        if (candidate == source || counts[candidate] < 3) continue;
+        final distance = _deltaE(paletteLabs[source], paletteLabs[candidate]);
+        if (distance < bestDistance ||
+            (distance == bestDistance &&
+                (target < 0 || counts[candidate] > counts[target]))) {
+          target = candidate;
+          bestDistance = distance;
+        }
+      }
+      if (target < 0) continue;
+      for (final index in movable) {
+        result[index] = target;
+      }
+      counts[source] -= movable.length;
+      counts[target] += movable.length;
+    }
+    return result;
+  }
+
+  /// Remove only tiny, low-contrast non-background components. Protected cells
+  /// and source edges with strong CIE76 contrast are never removed.
+  static List<int?> _removeSmallComponents(
+    List<int?> cells, {
+    required List<_Lab?> sourceLabs,
+    required List<_Lab> paletteLabs,
+    required List<bool> protectedDetails,
+    required int size,
+    required ColorMergeStrength strength,
+  }) {
+    final background = _mode(_borderCells(cells, size));
+    if (background == null) return cells;
+    final source = List<int?>.from(cells);
+    final result = List<int?>.from(cells);
+    final visited = List<bool>.filled(cells.length, false);
+    final maximum = size == 29 ? 2 : 3;
+    for (var start = 0; start < source.length; start++) {
+      final color = source[start];
+      if (color == null || color == background || visited[start]) continue;
+      final component = _connectedComponent(source, start, size, visited);
+      if (component.length > maximum ||
+          component.any((index) => protectedDetails[index])) {
+        continue;
+      }
+      final members = component.toSet();
+      final boundaryCounts = <int, int>{};
+      for (final index in component) {
+        for (final neighbour in _fourNeighbourIndexes(
+          index ~/ size,
+          index % size,
+          size,
+        )) {
+          final target = source[neighbour];
+          if (target != null && !members.contains(neighbour)) {
+            boundaryCounts.update(
+              target,
+              (count) => count + 1,
+              ifAbsent: () => 1,
+            );
+          }
+        }
+      }
+      if (boundaryCounts.isEmpty) continue;
+      final target = boundaryCounts.entries.reduce((first, second) {
+        if (second.value > first.value ||
+            (second.value == first.value && second.key < first.key)) {
+          return second;
+        }
+        return first;
+      }).key;
+      if (target == color ||
+          _deltaE(paletteLabs[color], paletteLabs[target]) >
+              strength.deltaE * 1.5) {
+        continue;
+      }
+      var crossesStrongSourceEdge = false;
+      for (final index in component) {
+        for (final neighbour in _fourNeighbourIndexes(
+          index ~/ size,
+          index % size,
+          size,
+        )) {
+          if (members.contains(neighbour) || source[neighbour] != target) {
+            continue;
+          }
+          final first = sourceLabs[index];
+          final second = sourceLabs[neighbour];
+          if (first != null &&
+              second != null &&
+              _deltaE(first, second) >= _detailContrastDeltaE) {
+            crossesStrongSourceEdge = true;
+            break;
+          }
+        }
+        if (crossesStrongSourceEdge) break;
+      }
+      if (crossesStrongSourceEdge) continue;
+      for (final index in component) {
+        result[index] = target;
+      }
+    }
+    return result;
+  }
+
+  static List<int?> _borderCells(List<int?> cells, int size) => [
+    for (var column = 0; column < size; column++) ...[
+      cells[column],
+      if (size > 1) cells[(size - 1) * size + column],
+    ],
+    for (var row = 1; row < size - 1; row++) ...[
+      cells[row * size],
+      if (size > 1) cells[row * size + size - 1],
+    ],
+  ];
 
   static List<_Rgb?> _sampleRegions(img.Image source, int size) {
     final regions = <_Rgb?>[];
@@ -146,6 +784,7 @@ class PatternGenerator {
     if (startX >= endX || startY >= endY) return null;
 
     final bins = <int, _BinStats>{};
+    final channelWeights = Float64List(256 * 3);
     final previousRow = List<int?>.filled(endX - startX, null);
     var totalWeight = 0.0;
     for (var y = startY; y < endY; y++) {
@@ -164,6 +803,9 @@ class PatternGenerator {
         final key = _binKey(red, green, blue);
         final weight = overlapX * overlapY * alpha;
         final stats = bins.putIfAbsent(key, () => _BinStats(key));
+        channelWeights[red] += weight;
+        channelWeights[256 + green] += weight;
+        channelWeights[512 + blue] += weight;
         final localX = x - startX;
         final linked =
             (localX > 0 && rowKeys[localX - 1] == key ? 1 : 0) +
@@ -189,6 +831,12 @@ class PatternGenerator {
       }
     }
     if (bins.isEmpty || totalWeight <= 0) return null;
+
+    final cellMedian = _Rgb(
+      _weightedMedian(channelWeights, 0, totalWeight),
+      _weightedMedian(channelWeights, 256, totalWeight),
+      _weightedMedian(channelWeights, 512, totalWeight),
+    );
 
     final ordered = bins.values.toList()
       ..sort((a, b) => b.weight.compareTo(a.weight));
@@ -234,7 +882,27 @@ class PatternGenerator {
       selected.green,
       selected.blue,
       protectDetail: detail != null,
+      cellMedian: cellMedian,
     );
+  }
+
+  static int _weightedMedian(
+    Float64List weights,
+    int offset,
+    double totalWeight,
+  ) {
+    final midpoint = totalWeight / 2;
+    var cumulative = 0.0;
+    for (var value = 0; value < 256; value++) {
+      cumulative += weights[offset + value];
+      if (cumulative < midpoint) continue;
+      if ((cumulative - midpoint).abs() > 1e-9) return value;
+      for (var next = value + 1; next < 256; next++) {
+        if (weights[offset + next] > 0) return ((value + next) / 2).round();
+      }
+      return value;
+    }
+    return 255;
   }
 
   static List<int?> _removePixelArtNoise(
@@ -825,7 +1493,7 @@ class PatternGenerator {
     var bestIndex = 0;
     var bestDistance = double.infinity;
     for (var index = 0; index < candidates.length; index++) {
-      final distance = _deltaE(target, candidates[index]);
+      final distance = _deltaESquared(target, candidates[index]);
       if (distance < bestDistance) {
         bestDistance = distance;
         bestIndex = index;
@@ -834,11 +1502,31 @@ class PatternGenerator {
     return bestIndex;
   }
 
+  static _Lab _medoidLab(List<_Lab> values) {
+    var medoid = values.first;
+    var bestDistance = double.infinity;
+    for (final candidate in values) {
+      var distance = 0.0;
+      for (final value in values) {
+        distance += _deltaE(candidate, value);
+      }
+      if (distance < bestDistance) {
+        medoid = candidate;
+        bestDistance = distance;
+      }
+    }
+    return medoid;
+  }
+
   static double _deltaE(_Lab first, _Lab second) {
+    return math.sqrt(_deltaESquared(first, second));
+  }
+
+  static double _deltaESquared(_Lab first, _Lab second) {
     final dl = first.l - second.l;
     final da = first.a - second.a;
     final db = first.b - second.b;
-    return math.sqrt(dl * dl + da * da + db * db);
+    return dl * dl + da * da + db * db;
   }
 
   static double _hue(_Lab lab) {
@@ -963,11 +1651,18 @@ class _GridScore {
 }
 
 class _Rgb {
-  const _Rgb(this.red, this.green, this.blue, {this.protectDetail = false});
+  const _Rgb(
+    this.red,
+    this.green,
+    this.blue, {
+    this.protectDetail = false,
+    this.cellMedian,
+  });
   final int red;
   final int green;
   final int blue;
   final bool protectDetail;
+  final _Rgb? cellMedian;
 }
 
 class _BinStats {

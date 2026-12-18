@@ -264,6 +264,336 @@ void main() {
     );
   });
 
+  test(
+    'spatial optimization converges a flat alternating Lab checkerboard',
+    () {
+      final first = _bead('GRAY-A', 100, 100, 100);
+      final second = _bead('GRAY-B', 134, 134, 134);
+      const size = 9;
+      const cellPixels = 8;
+      final source = img.Image(
+        width: size * cellPixels,
+        height: size * cellPixels,
+        numChannels: 4,
+      );
+      for (var row = 0; row < size; row++) {
+        for (var column = 0; column < size; column++) {
+          final value = (row + column).isEven ? 117 : 120;
+          img.fillRect(
+            source,
+            x1: column * cellPixels,
+            y1: row * cellPixels,
+            x2: (column + 1) * cellPixels - 1,
+            y2: (row + 1) * cellPixels - 1,
+            color: img.ColorRgba8(value, value, value, 255),
+            alphaBlend: false,
+          );
+        }
+      }
+
+      final sheet = PatternGenerator.generate(
+        imageBytes: Uint8List.fromList(img.encodePng(source)),
+        size: size,
+        colors: [first, second],
+        maxColors: 2,
+      );
+
+      expect(sheet.palette.length, 1);
+      expect(sheet.beadCount, size * size);
+    },
+  );
+
+  test('high-contrast source boundary stays sharp under spatial penalty', () {
+    final dark = _bead('DARK', 20, 24, 28);
+    final light = _bead('LIGHT', 245, 242, 236);
+    const size = 8;
+    const cellPixels = 10;
+    final source = img.Image(
+      width: size * cellPixels,
+      height: size * cellPixels,
+      numChannels: 4,
+    );
+    for (var row = 0; row < size; row++) {
+      for (var column = 0; column < size; column++) {
+        final color = column < size ~/ 2 ? dark : light;
+        img.fillRect(
+          source,
+          x1: column * cellPixels,
+          y1: row * cellPixels,
+          x2: (column + 1) * cellPixels - 1,
+          y2: (row + 1) * cellPixels - 1,
+          color: img.ColorRgba8(color.red, color.green, color.blue, 255),
+          alphaBlend: false,
+        );
+      }
+    }
+
+    final sheet = PatternGenerator.generate(
+      imageBytes: Uint8List.fromList(img.encodePng(source)),
+      size: size,
+      colors: [dark, light],
+      maxColors: 2,
+    );
+
+    for (var row = 0; row < size; row++) {
+      for (var column = 0; column < size; column++) {
+        expect(sheet.colorAt(row, column)?.code, column < 4 ? 'DARK' : 'LIGHT');
+      }
+    }
+  });
+
+  test('protected detail cell is exempt from the spatial penalty', () {
+    final background = _bead('BG', 205, 207, 205);
+    final eye = _bead('EYE', 15, 15, 15);
+    const size = 7;
+    const cellPixels = 10;
+    final source = img.Image(
+      width: size * cellPixels,
+      height: size * cellPixels,
+      numChannels: 4,
+    );
+    img.fill(source, color: img.ColorRgba8(205, 207, 205, 255));
+    img.fillRect(
+      source,
+      x1: 3 * cellPixels + 4,
+      y1: 3 * cellPixels + 4,
+      x2: 3 * cellPixels + 5,
+      y2: 3 * cellPixels + 5,
+      color: img.ColorRgba8(15, 15, 15, 255),
+      alphaBlend: false,
+    );
+
+    final sheet = PatternGenerator.generate(
+      imageBytes: Uint8List.fromList(img.encodePng(source)),
+      size: size,
+      colors: [background, eye],
+      maxColors: 2,
+      mergeStrength: ColorMergeStrength.strong,
+    );
+
+    expect(sheet.colorAt(3, 3)?.code, 'EYE');
+    expect(
+      sheet.cells.where((cell) => cell?.code == 'EYE').length,
+      1,
+      reason: 'isolated source noise must not multiply into protected details',
+    );
+  });
+
+  test('palette budget gives highest-contrast details first claim', () {
+    const size = 7;
+    const cellPixels = 10;
+    final background = _bead('BG', 190, 190, 190);
+    final softDetail = _bead('SOFT', 210, 80, 70);
+    final mediumDetail = _bead('MEDIUM', 90, 150, 80);
+    final eye = _bead('EYE', 8, 8, 10);
+    final source = img.Image(
+      width: size * cellPixels,
+      height: size * cellPixels,
+      numChannels: 4,
+    );
+    img.fill(
+      source,
+      color: img.ColorRgba8(
+        background.red,
+        background.green,
+        background.blue,
+        255,
+      ),
+    );
+
+    void fillCell(int row, int column, BeadColor color) {
+      img.fillRect(
+        source,
+        x1: column * cellPixels,
+        y1: row * cellPixels,
+        x2: (column + 1) * cellPixels - 1,
+        y2: (row + 1) * cellPixels - 1,
+        color: img.ColorRgba8(color.red, color.green, color.blue, 255),
+      );
+    }
+
+    fillCell(1, 1, softDetail);
+    fillCell(3, 3, mediumDetail);
+    fillCell(5, 5, eye);
+
+    final sheet = PatternGenerator.generate(
+      imageBytes: Uint8List.fromList(img.encodePng(source)),
+      size: size,
+      colors: [background, softDetail, mediumDetail, eye],
+      maxColors: 3,
+    );
+
+    expect(sheet.palette.length, lessThanOrEqualTo(3));
+    expect(sheet.palette.map((color) => color.code), contains('EYE'));
+    expect(sheet.colorAt(5, 5)?.code, 'EYE');
+    expect(sheet.beadCount, size * size);
+  });
+
+  test(
+    'detail target stays distinct when nearest MARD code matches surround',
+    () {
+      const size = 7;
+      const cellPixels = 1;
+      final background = _bead('BG', 95, 95, 95);
+      final separated = _bead('DETAIL', 115, 115, 115);
+      final source = img.Image(
+        width: size * cellPixels,
+        height: size * cellPixels,
+        numChannels: 4,
+      );
+      img.fill(source, color: img.ColorRgba8(95, 95, 95, 255));
+      img.fillRect(
+        source,
+        x1: 3 * cellPixels,
+        y1: 3 * cellPixels,
+        x2: 4 * cellPixels - 1,
+        y2: 4 * cellPixels - 1,
+        color: img.ColorRgba8(0, 0, 0, 255),
+      );
+
+      final sheet = PatternGenerator.generate(
+        imageBytes: Uint8List.fromList(img.encodePng(source)),
+        size: size,
+        colors: [background, separated],
+        maxColors: 2,
+      );
+
+      expect(sheet.colorAt(3, 3)?.code, 'DETAIL');
+      expect(sheet.colorAt(3, 2)?.code, 'BG');
+      expect(sheet.beadCount, size * size);
+    },
+  );
+
+  test('multiple salient regions share a capped palette without vanishing', () {
+    const size = 9;
+    const cellPixels = 8;
+    final background = _bead('BG', 190, 190, 190);
+    final firstDetail = _bead('DARK-A', 12, 24, 38);
+    final secondDetail = _bead('DARK-B', 45, 13, 22);
+    final source = img.Image(
+      width: size * cellPixels,
+      height: size * cellPixels,
+      numChannels: 4,
+    );
+    img.fill(source, color: img.ColorRgba8(190, 190, 190, 255));
+    for (final detail in [firstDetail, secondDetail]) {
+      final column = detail == firstDetail ? 2 : 6;
+      img.fillRect(
+        source,
+        x1: column * cellPixels,
+        y1: column * cellPixels,
+        x2: (column + 1) * cellPixels - 1,
+        y2: (column + 1) * cellPixels - 1,
+        color: img.ColorRgba8(detail.red, detail.green, detail.blue, 255),
+      );
+    }
+
+    final sheet = PatternGenerator.generate(
+      imageBytes: Uint8List.fromList(img.encodePng(source)),
+      size: size,
+      colors: [background, firstDetail, secondDetail],
+      maxColors: 2,
+    );
+
+    expect(sheet.colorAt(2, 2)?.code, isNot('BG'));
+    expect(sheet.colorAt(6, 6)?.code, isNot('BG'));
+    expect(sheet.palette.length, lessThanOrEqualTo(2));
+    expect(sheet.beadCount, size * size);
+  });
+
+  test(
+    'rare low-contrast color merges without changing bead count or budget',
+    () {
+      final base = _bead('BASE', 100, 100, 100);
+      final shadow = _bead('SHADOW', 200, 200, 200);
+      final rare = _bead('RARE', 150, 150, 150);
+      const size = 7;
+      const cellPixels = 8;
+      final source = img.Image(
+        width: size * cellPixels,
+        height: size * cellPixels,
+        numChannels: 4,
+      );
+      img.fill(source, color: img.ColorRgba8(100, 100, 100, 255));
+      for (var row = 2; row <= 4; row++) {
+        for (var column = 2; column <= 4; column++) {
+          img.fillRect(
+            source,
+            x1: column * cellPixels,
+            y1: row * cellPixels,
+            x2: (column + 1) * cellPixels - 1,
+            y2: (row + 1) * cellPixels - 1,
+            color: img.ColorRgba8(200, 200, 200, 255),
+            alphaBlend: false,
+          );
+        }
+      }
+      img.fillRect(
+        source,
+        x1: 3 * cellPixels,
+        y1: 3 * cellPixels,
+        x2: 4 * cellPixels - 1,
+        y2: 4 * cellPixels - 1,
+        color: img.ColorRgba8(150, 150, 150, 255),
+        alphaBlend: false,
+      );
+
+      final sheet = PatternGenerator.generate(
+        imageBytes: Uint8List.fromList(img.encodePng(source)),
+        size: size,
+        colors: [base, shadow, rare],
+        maxColors: 3,
+      );
+
+      expect(sheet.palette.map((color) => color.code), isNot(contains('RARE')));
+      expect(sheet.palette.length, lessThanOrEqualTo(3));
+      expect(sheet.beadCount, size * size);
+      expect(
+        sheet.inventory.values.fold<int>(0, (sum, count) => sum + count),
+        size * size,
+      );
+    },
+  );
+
+  test(
+    'automatic budgets cap palette while manual maxColors takes priority',
+    () {
+      final colors = List<BeadColor>.generate(
+        12,
+        (index) => _bead('C$index', 20 + index * 18, 50 + index * 12, 90),
+      );
+      final source = img.Image(width: 120, height: 120, numChannels: 4);
+      for (var y = 0; y < source.height; y++) {
+        for (var x = 0; x < source.width; x++) {
+          final index = (x ~/ 10 + y ~/ 10) % colors.length;
+          final color = colors[index];
+          source.setPixelRgba(x, y, color.red, color.green, color.blue, 255);
+        }
+      }
+      final bytes = Uint8List.fromList(img.encodePng(source));
+      final budgeted = PatternGenerator.generate(
+        imageBytes: bytes,
+        size: 29,
+        colors: colors,
+        maxColors: 18,
+      );
+      final manual = PatternGenerator.generate(
+        imageBytes: bytes,
+        size: 29,
+        colors: colors,
+        maxColors: 2,
+      );
+
+      expect(budgeted.palette.length, lessThanOrEqualTo(18));
+      expect(manual.palette.length, lessThanOrEqualTo(2));
+      expect(manual.beadCount, 29 * 29);
+      expect(
+        manual.inventory.values.fold<int>(0, (sum, count) => sum + count),
+        manual.beadCount,
+      );
+    },
+  );
+
   test('stronger Lab merge setting reduces shades without losing beads', () {
     final colors = [
       _bead('GRAY-A', 130, 130, 130),

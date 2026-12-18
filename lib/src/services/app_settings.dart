@@ -19,13 +19,24 @@ class AppSettings extends ChangeNotifier {
   final SharedPreferences? _store;
   ThemeMode _themeMode = ThemeMode.system;
   int _gridSize = 52;
-  int _colorLimit = 48;
+  int? _customColorLimit;
   ColorMergeStrength _colorMergeStrength = ColorMergeStrength.balanced;
 
   ThemeMode get themeMode => _themeMode;
   int get gridSize => _gridSize;
-  int get colorLimit => _colorLimit;
+  int get colorLimit => colorLimitFor(_gridSize);
+  bool get hasCustomColorLimit => _customColorLimit != null;
   ColorMergeStrength get colorMergeStrength => _colorMergeStrength;
+
+  static int defaultColorLimitFor(int size) => switch (size) {
+    29 => 20,
+    52 => 28,
+    104 => 48,
+    _ => 24,
+  };
+
+  int colorLimitFor(int size) =>
+      _customColorLimit ?? defaultColorLimitFor(size);
 
   static Future<AppSettings> load() async {
     try {
@@ -43,7 +54,7 @@ class AppSettings extends ChangeNotifier {
         settings._gridSize = size;
       }
       if (limit is int) {
-        settings._colorLimit = limit.clamp(minColors, maxColors);
+        settings._customColorLimit = limit.clamp(minColors, maxColors);
       }
       settings._colorMergeStrength = ColorMergeStrength.values.firstWhere(
         (strength) => strength.name == mergeStrength,
@@ -73,9 +84,9 @@ class AppSettings extends ChangeNotifier {
   }
 
   Future<void> setColorLimit(int limit) async {
-    _colorLimit = limit.clamp(minColors, maxColors);
+    _customColorLimit = limit.clamp(minColors, maxColors);
     notifyListeners();
-    if (await _store?.setInt(_colorKey, _colorLimit) == false) {
+    if (await _store?.setInt(_colorKey, _customColorLimit!) == false) {
       throw StateError('无法保存默认颜色上限');
     }
   }

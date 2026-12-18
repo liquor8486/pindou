@@ -22,7 +22,8 @@ class PatternPage extends StatefulWidget {
     required this.imageBytes,
     required this.palette,
     required this.initialSize,
-    this.initialMaxColors = 48,
+    this.initialMaxColors,
+    this.automaticColorLimit = true,
     this.mergeStrength = ColorMergeStrength.balanced,
     this.repository,
     super.key,
@@ -31,7 +32,8 @@ class PatternPage extends StatefulWidget {
   final Uint8List imageBytes;
   final BeadPalette palette;
   final int initialSize;
-  final int initialMaxColors;
+  final int? initialMaxColors;
+  final bool automaticColorLimit;
   final ColorMergeStrength mergeStrength;
   final PatternRepository? repository;
 
@@ -42,7 +44,10 @@ class PatternPage extends StatefulWidget {
 class _PatternPageState extends State<PatternPage>
     with SingleTickerProviderStateMixin {
   late int _size = widget.initialSize;
-  late int _maxColors = widget.initialMaxColors;
+  late int _maxColors =
+      widget.initialMaxColors ??
+      AppSettings.defaultColorLimitFor(widget.initialSize);
+  late bool _automaticColorLimit = widget.automaticColorLimit;
   bool _generating = false;
   String? _error;
   PatternSheet? _sheet;
@@ -175,9 +180,16 @@ class _PatternPageState extends State<PatternPage>
                     size: _size,
                     maxColors: _maxColors,
                     generating: _generating,
-                    onSizeChanged: (value) => setState(() => _size = value),
-                    onMaxColorsChanged: (value) =>
-                        setState(() => _maxColors = value),
+                    onSizeChanged: (value) => setState(() {
+                      _size = value;
+                      if (_automaticColorLimit) {
+                        _maxColors = AppSettings.defaultColorLimitFor(value);
+                      }
+                    }),
+                    onMaxColorsChanged: (value) => setState(() {
+                      _maxColors = value;
+                      _automaticColorLimit = false;
+                    }),
                     onGenerate: _generate,
                   ),
                   if (_error != null) ...[

@@ -15,7 +15,8 @@ void main() {
 
       expect(settings.themeMode, ThemeMode.system);
       expect(settings.gridSize, 52);
-      expect(settings.colorLimit, 48);
+      expect(settings.colorLimit, 28);
+      expect(settings.hasCustomColorLimit, isFalse);
       expect(settings.colorMergeStrength, ColorMergeStrength.balanced);
 
       await settings.setThemeMode(ThemeMode.dark);
@@ -27,6 +28,7 @@ void main() {
       expect(restored.themeMode, ThemeMode.dark);
       expect(restored.gridSize, 104);
       expect(restored.colorLimit, 72);
+      expect(restored.hasCustomColorLimit, isTrue);
       expect(restored.colorMergeStrength, ColorMergeStrength.strong);
 
       SharedPreferences.setMockInitialValues({
@@ -38,7 +40,26 @@ void main() {
       expect(recovered.themeMode, ThemeMode.system);
       expect(recovered.gridSize, 52);
       expect(recovered.colorLimit, AppSettings.maxColors);
+      expect(recovered.hasCustomColorLimit, isTrue);
       expect(recovered.colorMergeStrength, ColorMergeStrength.balanced);
+    },
+  );
+
+  test(
+    'automatic MARD color budgets follow grid size until user overrides',
+    () async {
+      SharedPreferences.setMockInitialValues({});
+      final settings = await AppSettings.load();
+      expect(AppSettings.defaultColorLimitFor(29), 20);
+      expect(AppSettings.defaultColorLimitFor(52), 28);
+      expect(AppSettings.defaultColorLimitFor(104), 48);
+      expect(settings.colorLimitFor(29), 20);
+      expect(settings.colorLimitFor(104), 48);
+
+      await settings.setColorLimit(31);
+      expect(settings.colorLimitFor(29), 31);
+      expect(settings.colorLimitFor(52), 31);
+      expect(settings.colorLimitFor(104), 31);
     },
   );
 }
