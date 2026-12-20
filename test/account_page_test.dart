@@ -29,7 +29,7 @@ void main() {
       expect(find.text('设置'), findsOneWidget);
       expect(find.text('主题外观'), findsOneWidget);
       expect(find.text('默认网格尺寸'), findsOneWidget);
-      expect(find.text('默认颜色数上限 · 28 色'), findsOneWidget);
+      expect(find.text('默认颜色数上限 · 24 色'), findsOneWidget);
       expect(find.text('颜色合并强度'), findsOneWidget);
       await tester.drag(find.byType(ListView), const Offset(0, -1200));
       await tester.pumpAndSettle();

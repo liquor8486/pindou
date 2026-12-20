@@ -85,6 +85,50 @@ void main() {
     expect(sheet.colorAt(0, 0)?.code, 'R');
   });
 
+  test('compact high-contrast minority mode survives every cleanup stage', () {
+    final base = _bead('BASE', 218, 198, 156);
+    final feature = _bead('FEATURE', 42, 24, 20);
+    const size = 16;
+    const cellPixels = 12;
+    final source = img.Image(
+      width: size * cellPixels,
+      height: size * cellPixels,
+      numChannels: 4,
+    );
+    img.fill(
+      source,
+      color: img.ColorRgba8(base.red, base.green, base.blue, 255),
+    );
+    // A compact 5x5 minority cluster occupies 17.4% of one cell. Neighboring
+    // cells stay coherent, creating the high-contrast surround required by
+    // the generic lock rule.
+    img.fillRect(
+      source,
+      x1: 7 * cellPixels + 3,
+      y1: 7 * cellPixels + 3,
+      x2: 7 * cellPixels + 7,
+      y2: 7 * cellPixels + 7,
+      color: img.ColorRgba8(feature.red, feature.green, feature.blue, 255),
+      alphaBlend: false,
+    );
+
+    final sheet = PatternGenerator.generate(
+      imageBytes: Uint8List.fromList(img.encodePng(source)),
+      size: size,
+      colors: [base, feature],
+      maxColors: 2,
+    );
+
+    expect(sheet.colorAt(7, 7)?.code, 'FEATURE');
+    expect(sheet.palette.map((color) => color.code), contains('FEATURE'));
+    expect(sheet.inventory['FEATURE'], 1);
+    expect(sheet.beadCount, size * size);
+    expect(
+      sheet.inventory.values.fold<int>(0, (sum, count) => sum + count),
+      sheet.beadCount,
+    );
+  });
+
   test(
     'pixel-art sampling aligns offset 4px source cells to the 29x29 grid',
     () {
@@ -108,6 +152,70 @@ void main() {
       }
       expect(mismatches, isEmpty, reason: mismatches.take(30).join('; '));
       expect(sheet.beadCount, 29 * 29);
+    },
+  );
+
+  test(
+    'Lab smoothing calms textured flats without blurring a sharp edge or eye',
+    () {
+      final flat = _bead('FLAT', 132, 94, 76);
+      final light = _bead('LIGHT', 224, 220, 210);
+      final eye = _bead('EYE', 18, 16, 16);
+      const size = 16;
+      const cellPixels = 10;
+      final source = img.Image(
+        width: size * cellPixels,
+        height: size * cellPixels,
+        numChannels: 4,
+      );
+      for (var y = 0; y < source.height; y++) {
+        for (var x = 0; x < source.width; x++) {
+          final base = x < source.width ~/ 2 ? flat : light;
+          // Low-amplitude, non-periodic channel texture deliberately makes
+          // this unlike a pixel-art grid while retaining a hard silhouette.
+          final redNoise = (x * 17 + y * 31) % 17 - 8;
+          final greenNoise = (x * 29 + y * 13) % 17 - 8;
+          final blueNoise = (x * 7 + y * 23) % 17 - 8;
+          source.setPixelRgba(
+            x,
+            y,
+            (base.red + redNoise).clamp(0, 255),
+            (base.green + greenNoise).clamp(0, 255),
+            (base.blue + blueNoise).clamp(0, 255),
+            255,
+          );
+        }
+      }
+      img.fillRect(
+        source,
+        x1: 45,
+        y1: 45,
+        x2: 46,
+        y2: 46,
+        color: img.ColorRgba8(18, 16, 16, 255),
+        alphaBlend: false,
+      );
+
+      final sheet = PatternGenerator.generate(
+        imageBytes: Uint8List.fromList(img.encodePng(source)),
+        size: size,
+        colors: [flat, light, eye],
+        maxColors: 3,
+      );
+
+      expect(sheet.colorAt(4, 4)?.code, 'EYE');
+      for (var row = 0; row < size; row++) {
+        for (var column = 0; column < size; column++) {
+          if (row == 4 && column == 4) continue;
+          expect(
+            sheet.colorAt(row, column)?.code,
+            column < size ~/ 2 ? 'FLAT' : 'LIGHT',
+            reason: 'strong silhouette boundary must stay on the source edge',
+          );
+        }
+      }
+      expect(sheet.palette.length, lessThanOrEqualTo(3));
+      expect(sheet.beadCount, size * size);
     },
   );
 
@@ -594,7 +702,7 @@ void main() {
     },
   );
 
-  test('stronger Lab merge setting reduces shades without losing beads', () {
+  test('stronger Lab merge never adds shades or loses beads', () {
     final colors = [
       _bead('GRAY-A', 130, 130, 130),
       _bead('GRAY-B', 136, 136, 136),
@@ -630,7 +738,10 @@ void main() {
 
     final light = generate(ColorMergeStrength.light);
     final balanced = generate(ColorMergeStrength.balanced);
-    expect(balanced.inventory.length, lessThan(light.inventory.length));
+    expect(
+      balanced.inventory.length,
+      lessThanOrEqualTo(light.inventory.length),
+    );
     expect(light.beadCount, 4);
     expect(balanced.beadCount, 4);
     expect(

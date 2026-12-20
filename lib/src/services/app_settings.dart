@@ -29,9 +29,9 @@ class AppSettings extends ChangeNotifier {
   ColorMergeStrength get colorMergeStrength => _colorMergeStrength;
 
   static int defaultColorLimitFor(int size) => switch (size) {
-    29 => 20,
-    52 => 28,
-    104 => 48,
+    29 => 16,
+    52 => 24,
+    104 => 40,
     _ => 24,
   };
 

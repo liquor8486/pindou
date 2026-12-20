@@ -15,7 +15,7 @@ void main() {
 
       expect(settings.themeMode, ThemeMode.system);
       expect(settings.gridSize, 52);
-      expect(settings.colorLimit, 28);
+      expect(settings.colorLimit, 24);
       expect(settings.hasCustomColorLimit, isFalse);
       expect(settings.colorMergeStrength, ColorMergeStrength.balanced);
 
@@ -50,11 +50,11 @@ void main() {
     () async {
       SharedPreferences.setMockInitialValues({});
       final settings = await AppSettings.load();
-      expect(AppSettings.defaultColorLimitFor(29), 20);
-      expect(AppSettings.defaultColorLimitFor(52), 28);
-      expect(AppSettings.defaultColorLimitFor(104), 48);
-      expect(settings.colorLimitFor(29), 20);
-      expect(settings.colorLimitFor(104), 48);
+      expect(AppSettings.defaultColorLimitFor(29), 16);
+      expect(AppSettings.defaultColorLimitFor(52), 24);
+      expect(AppSettings.defaultColorLimitFor(104), 40);
+      expect(settings.colorLimitFor(29), 16);
+      expect(settings.colorLimitFor(104), 40);
 
       await settings.setColorLimit(31);
       expect(settings.colorLimitFor(29), 31);

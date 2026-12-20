@@ -6,7 +6,7 @@
 
 # PinDou
 
-**v0.2.8 · Android 优先 / Windows · MIT**
+**v0.2.9 · Android 优先 / Windows · MIT**
 
 把自己的照片变成可数格、可配色的拼豆图纸。原图始终在设备本地处理；登录后仅同步图纸数据。
 
@@ -45,6 +45,12 @@
 | ![The Hunting of the Snark 52格新旧对照](docs/benchmarks/v0.2.8/snark-52-before-after.png) | ![睡眠猫咪 52格新旧对照](docs/benchmarks/v0.2.8/cat-sleeping-52-before-after.png) | ![Zagedan 湖区 52格新旧对照](docs/benchmarks/v0.2.8/landscape-zagedan-52-before-after.png) |
 
 12 张、24 个网格的对照中，平均用色由 28.46 降至 19.58，平坦区邻居异色率由 37.47% 降至 23.79%，孤立非细节格率由 0.82% 降至 0.42%，背景杂点合计由 308 降至 147。高对比细节代理保留率由 75.50% 升至 84.11%。104×104 中位生成时间 451 ms，v0.2.7 基线 248 ms，1.82 倍。逐格数据、阈值定义、差异说明和授权来源见 [`docs/benchmarks/v0.2.8/REPORT.md`](docs/benchmarks/v0.2.8/REPORT.md)。细节保留值是算法代理指标，缺少人工逐格标注参考图，因此人工一致率仍待验证。
+
+### v0.2.9 生成质量收尾
+
+在 v0.2.8 候选基础上保留通用高对比紧凑细节锁定，并移植 Lab 计算缓存、预计算和早停优化。固定 12 张真实图基准的语义细节命中为 29×29 **61/66**、52×52 **64/66**，纹理感知平坦区异色率达到或超过 15% 的网格为 **0/24**，104×104 生成耗时中位数 **650 ms**。这些是本机基准结果，不替代 Android 真机验收。
+
+已知限制：29×29 在个别图片上仍可能合并小面积细节，后续可用图纸编辑功能手动补正；原图和基准标注不随仓库发布。
 
 [下载 Android APK](https://github.com/liquor8486/pindou/releases/latest/download/PinDou-android.apk) · [下载 Windows x64](https://github.com/liquor8486/pindou/releases/latest/download/PinDou-windows-x64.zip) · [所有版本](https://github.com/liquor8486/pindou/releases)
 

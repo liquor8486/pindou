@@ -27,49 +27,85 @@ class PatternGenerator {
     }
     final source = img.decodeImage(imageBytes);
     if (source == null) throw const FormatException('无法识别这张图片');
-    final labs = colors.map((c) => _toLab(c.red, c.green, c.blue)).toList();
+    final sampleLabCache = <int, _Lab>{};
+    final labs = colors
+        .map(
+          (color) => _labForRgbValues(
+            color.red,
+            color.green,
+            color.blue,
+            sampleLabCache,
+          ),
+        )
+        .toList(growable: false);
     final pixelArt = _detectPixelArt(source, size);
+    // Pixel art keeps the exact source-grid alignment path. Other images are
+    // reduced to a small, grid-relative working raster and Lab bilateral
+    // smoothed before any per-cell histogram is measured.
+    final samplingSource = pixelArt == null
+        ? _edgePreservingSmooth(source, size)
+        : source;
     final regions = pixelArt == null
-        ? _sampleRegions(source, size)
+        ? _sampleSmoothedRegionsPreservingDetails(
+            source,
+            samplingSource,
+            size,
+            sampleLabCache,
+          )
         : pixelArt.sample(source, size);
 
     final sourceLabs = regions
         .map(
-          (region) => region == null
-              ? null
-              : _toLab(region.red, region.green, region.blue),
+          (region) =>
+              region == null ? null : _labForRgb(region, sampleLabCache),
         )
         .toList(growable: false);
     final detailLabs = regions
         .map((region) {
           final median = region?.cellMedian ?? region;
-          return median == null
-              ? null
-              : _toLab(median.red, median.green, median.blue);
+          return median == null ? null : _labForRgb(median, sampleLabCache);
         })
         .toList(growable: false);
     final protectedDetails = regions
         .map((region) => region?.protectDetail ?? false)
         .toList(growable: false);
+    final lockedTargets = _detectLockedDetails(
+      regions,
+      sourceLabs,
+      labs,
+      size: size,
+      maxColors: maxColors,
+      labCache: sampleLabCache,
+    );
+    final uniformCells = regions
+        .map((region) => pixelArt != null || (region?.homogeneity ?? 0) >= .82)
+        .toList(growable: false);
     // A coherent surround can also identify details already occupying a
     // whole cell, regardless of whether the source has a pixel-art grid.
     final spatialProtectedDetails = _protectLocalDetails(
+      sourceLabs,
       detailLabs,
       size,
-      protectedDetails,
+      List<bool>.generate(
+        protectedDetails.length,
+        (index) => protectedDetails[index] || lockedTargets[index] != null,
+        growable: false,
+      ),
+      uniformCells,
     );
     final protectedDetailTargets = List<int?>.generate(
       sourceLabs.length,
       (index) => spatialProtectedDetails[index] && sourceLabs[index] != null
-          ? protectedDetails[index]
-                ? _nearest(sourceLabs[index]!, labs)
-                : _detailPaletteTarget(
-                    index,
-                    sourceLabs: detailLabs,
-                    paletteLabs: labs,
-                    size: size,
-                    strength: mergeStrength,
-                  )
+          ? lockedTargets[index] ??
+                (protectedDetails[index]
+                    ? _nearest(sourceLabs[index]!, labs)
+                    : _detailPaletteTarget(
+                        index,
+                        sourceLabs: detailLabs,
+                        paletteLabs: labs,
+                        size: size,
+                        strength: mergeStrength,
+                      ))
           : null,
       growable: false,
     );
@@ -81,6 +117,7 @@ class PatternGenerator {
       maxColors: maxColors,
       protectedDetails: spatialProtectedDetails,
       sampledDetails: protectedDetails,
+      lockedTargets: lockedTargets,
       strength: mergeStrength,
     );
     if (retained.isEmpty) {
@@ -102,6 +139,7 @@ class PatternGenerator {
         .map((target) => target == null ? null : retainedIndexes[target])
         .toList();
     final matched = <int?>[];
+    final retainedNearestCache = <_Lab, int>{};
     for (var index = 0; index < sourceLabs.length; index++) {
       final sourceLab = sourceLabs[index];
       final protectedTarget = protectedDetailTargets[index];
@@ -111,7 +149,7 @@ class PatternGenerator {
             : protectedTarget != null &&
                   retainedIndexes[protectedTarget] != null
             ? retainedIndexes[protectedTarget]
-            : _nearest(sourceLab, retainedLabs),
+            : _nearestCached(sourceLab, retainedLabs, retainedNearestCache),
       );
     }
     for (var index = 0; index < sourceLabs.length; index++) {
@@ -172,14 +210,23 @@ class PatternGenerator {
       strength: mergeStrength,
       protectedDetails: spatialProtectedDetails,
     );
-    cleaned = _spatialOptimize(
+    if (pixelArt == null) {
+      cleaned = _spatialOptimize(
+        cleaned,
+        sourceLabs: sourceLabs,
+        paletteLabs: retainedLabs,
+        protectedDetails: spatialProtectedDetails,
+        protectedTargets: retainedDetailTargets,
+        size: size,
+        strength: mergeStrength,
+      );
+    }
+    cleaned = _fillSupportedSingleCellGaps(
       cleaned,
       sourceLabs: sourceLabs,
       paletteLabs: retainedLabs,
       protectedDetails: spatialProtectedDetails,
-      protectedTargets: retainedDetailTargets,
       size: size,
-      strength: mergeStrength,
     );
     // Re-apply the existing conservative cleanup after the global update so
     // unary source-color costs cannot restore background/compression specks.
@@ -210,6 +257,7 @@ class PatternGenerator {
       cleaned,
       paletteLabs: retainedLabs,
       protectedDetails: spatialProtectedDetails,
+      strength: mergeStrength,
     );
     cleaned = _removeSmallComponents(
       cleaned,
@@ -219,27 +267,254 @@ class PatternGenerator {
       size: size,
       strength: mergeStrength,
     );
-    final used = <int>{for (final index in cleaned) ?index};
     return PatternSheet(
       size: size,
       cells: List.unmodifiable(
         cleaned.map((index) => index == null ? null : retainedColors[index]),
       ),
-      palette: List.unmodifiable(used.map((index) => retainedColors[index])),
+      palette: List.unmodifiable(
+        <int>{for (final index in cleaned) ?index}
+            .map((index) => retainedColors[index]),
+      ),
     );
+  }
+
+  /// Edge-preserving Lab smoothing on a bounded raster. The filter footprint
+  /// scales with one-half of a target cell, so high-resolution photos do not
+  /// incur work proportional to the original image dimensions. Strong Lab
+  /// edges receive exponentially lower weights. Alpha is retained and
+  /// transparent pixels do not contribute to neighbouring samples.
+  static img.Image _edgePreservingSmooth(img.Image source, int gridSize) {
+    if (gridSize < 16) return source;
+    final maxDimension = gridSize * 3;
+    final longest = math.max(source.width, source.height);
+    final working = longest > maxDimension
+        ? img.copyResize(
+            source,
+            width: (source.width * maxDimension / longest)
+                .round()
+                .clamp(1, maxDimension)
+                .toInt(),
+            height: (source.height * maxDimension / longest)
+                .round()
+                .clamp(1, maxDimension)
+                .toInt(),
+            interpolation: img.Interpolation.linear,
+          )
+        : source;
+    final count = working.width * working.height;
+    final sourceLabs = List<_Lab?>.filled(count, null);
+    final alphas = Uint8List(count);
+    for (var y = 0; y < working.height; y++) {
+      for (var x = 0; x < working.width; x++) {
+        final index = y * working.width + x;
+        final pixel = working.getPixel(x, y);
+        final alpha = pixel.a.toInt().clamp(0, 255);
+        alphas[index] = alpha;
+        if (alpha == 0) continue;
+        sourceLabs[index] = _toLab(
+          pixel.r.toInt(),
+          pixel.g.toInt(),
+          pixel.b.toInt(),
+        );
+      }
+    }
+    final cellScale = math.min(
+      working.width / gridSize,
+      working.height / gridSize,
+    );
+    final radius = (cellScale * .55).round().clamp(1, 4).toInt();
+    final sigmaSpace = math.max(1.0, radius * .75);
+    // A narrower range suppresses compression variation within a region but
+    // keeps close, intentional boundaries (e.g. cream foreground against a
+    // warm background) from bleeding into their neighbours.
+    const sigmaColor = 10.0;
+    final spatialWeights = <(int, int, double)>[];
+    for (var dy = -radius; dy <= radius; dy++) {
+      for (var dx = -radius; dx <= radius; dx++) {
+        final distanceSquared = dx * dx + dy * dy;
+        if (distanceSquared > radius * radius) continue;
+        spatialWeights.add((
+          dx,
+          dy,
+          math.exp(-distanceSquared / (2 * sigmaSpace * sigmaSpace)),
+        ));
+      }
+    }
+
+    final smoothed = img.Image(
+      width: working.width,
+      height: working.height,
+      numChannels: 4,
+    );
+    for (var y = 0; y < working.height; y++) {
+      for (var x = 0; x < working.width; x++) {
+        final index = y * working.width + x;
+        final center = sourceLabs[index];
+        final alpha = alphas[index];
+        if (center == null || alpha == 0) {
+          smoothed.setPixelRgba(x, y, 255, 255, 255, 0);
+          continue;
+        }
+        var totalWeight = 0.0;
+        var lightness = 0.0;
+        var a = 0.0;
+        var b = 0.0;
+        for (final (dx, dy, spatialWeight) in spatialWeights) {
+          final nx = x + dx;
+          final ny = y + dy;
+          if (nx < 0 || nx >= working.width || ny < 0 || ny >= working.height) {
+            continue;
+          }
+          final neighbour = sourceLabs[ny * working.width + nx];
+          if (neighbour == null) continue;
+          final distanceSquared = _deltaESquared(center, neighbour);
+          final colorWeight = math.exp(
+            -distanceSquared / (2 * sigmaColor * sigmaColor),
+          );
+          final weight = spatialWeight * colorWeight;
+          totalWeight += weight;
+          lightness += neighbour.l * weight;
+          a += neighbour.a * weight;
+          b += neighbour.b * weight;
+        }
+        final filteredLab = totalWeight <= 0
+            ? center
+            : _Lab(lightness / totalWeight, a / totalWeight, b / totalWeight);
+        final rgb = _fromLab(filteredLab);
+        smoothed.setPixelRgba(x, y, rgb.$1, rgb.$2, rgb.$3, alpha);
+      }
+    }
+    return smoothed;
+  }
+
+  static List<_Rgb?> _sampleSmoothedRegionsPreservingDetails(
+    img.Image original,
+    img.Image smoothed,
+    int size,
+    Map<int, _Lab> labCache,
+  ) {
+    final smoothRegions = _sampleRegions(smoothed, size, labCache: labCache);
+    final originalRegions = _sampleRegions(original, size, labCache: labCache);
+    return List<_Rgb?>.generate(smoothRegions.length, (index) {
+      final originalRegion = originalRegions[index];
+      if (originalRegion == null) return smoothRegions[index];
+      if (originalRegion.protectDetail || _isCompactRawDetail(originalRegion)) {
+        return originalRegion.copyWith(protectDetail: true);
+      }
+      return smoothRegions[index]?.copyWith(
+            secondaryMode: originalRegion.secondaryMode,
+          ) ??
+          originalRegion;
+    }, growable: false);
+  }
+
+  /// Locks only compact, high-contrast secondary modes supported by a
+  /// coherent surrounding grid. The 10–45% minority range, existing ΔE 24
+  /// detail threshold, existing coherence/compactness floors, and four-cell
+  /// neighborhood agreement make the decision independent of any sample or
+  /// palette code. At most 2% of cells and half the requested palette budget
+  /// can be reserved, whichever limit is smaller.
+  static List<int?> _detectLockedDetails(
+    List<_Rgb?> regions,
+    List<_Lab?> sourceLabs,
+    List<_Lab> paletteLabs, {
+    required int size,
+    required int maxColors,
+    required Map<int, _Lab> labCache,
+  }) {
+    final candidates = <_LockedDetailCandidate>[];
+    for (var index = 0; index < regions.length; index++) {
+      final secondary = regions[index]?.secondaryMode;
+      if (secondary == null ||
+          secondary.share < .10 ||
+          secondary.share > .45 ||
+          secondary.contrast < _detailContrastDeltaE ||
+          secondary.coherence < .45 ||
+          secondary.compactness < .35 ||
+          secondary.touchedEdges != 0) {
+        continue;
+      }
+      final row = index ~/ size;
+      final column = index % size;
+      final neighbours = _fourNeighbourIndexes(row, column, size)
+          .map((neighbour) => sourceLabs[neighbour])
+          .whereType<_Lab>()
+          .toList(growable: false);
+      if (neighbours.length < 3) continue;
+      final surround = _medoidLab(neighbours);
+      final agreeing = neighbours
+          .where((neighbour) => _deltaE(neighbour, surround) <= 10)
+          .length;
+      final secondaryLab = _labForRgb(secondary.color, labCache);
+      final edgeContrast = _deltaE(secondaryLab, surround);
+      if (agreeing < 3 || edgeContrast < _detailContrastDeltaE) continue;
+      final target = _nearest(secondaryLab, paletteLabs);
+      if (target == _nearest(surround, paletteLabs)) continue;
+      final score =
+          secondary.contrast *
+          secondary.coherence *
+          secondary.compactness *
+          (1 - (secondary.share - .25).abs());
+      candidates.add(_LockedDetailCandidate(index, target, score));
+    }
+    candidates.sort((first, second) {
+      final byScore = second.score.compareTo(first.score);
+      return byScore != 0 ? byScore : first.index.compareTo(second.index);
+    });
+
+    final cellLimit = math.min(
+      (regions.length * .02).ceil(),
+      math.max(1, maxColors ~/ 2),
+    );
+    final colorLimit = math.max(1, maxColors ~/ 2);
+    final locked = List<int?>.filled(regions.length, null);
+    final targetColors = <int>{};
+    var lockedCount = 0;
+    for (final candidate in candidates) {
+      if (lockedCount >= cellLimit) break;
+      if (!targetColors.contains(candidate.target) &&
+          targetColors.length >= colorLimit) {
+        continue;
+      }
+      locked[candidate.index] = candidate.target;
+      targetColors.add(candidate.target);
+      lockedCount++;
+    }
+    return locked;
+  }
+
+  static bool _isCompactRawDetail(_Rgb region) {
+    final median = region.cellMedian;
+    if (median == null || region.supportPixels < 3) return false;
+    final contrast = _deltaE(
+      _toLab(region.red, region.green, region.blue),
+      _toLab(median.red, median.green, median.blue),
+    );
+    return contrast >= _detailContrastDeltaE &&
+        region.homogeneity >= .12 &&
+        region.homogeneity <= .32 &&
+        region.compactness >= .45 &&
+        region.coherence >= .50 &&
+        region.touchedEdges <= 2;
   }
 
   static List<bool> _protectLocalDetails(
     List<_Lab?> sourceLabs,
+    List<_Lab?> medianLabs,
     int size,
     List<bool> sampledDetails,
+    List<bool> uniformCells,
   ) {
     final protected = List<bool>.from(sampledDetails);
     for (var row = 0; row < size; row++) {
       for (var column = 0; column < size; column++) {
         final index = row * size + column;
         final source = sourceLabs[index];
-        if (source == null || protected[index]) continue;
+        final median = medianLabs[index];
+        if (source == null || protected[index] || !uniformCells[index]) {
+          continue;
+        }
         final neighbours = _fourNeighbourIndexes(row, column, size)
             .map((neighbour) => sourceLabs[neighbour])
             .whereType<_Lab>()
@@ -263,8 +538,11 @@ class PatternGenerator {
         final agreeingNeighbours = neighbours
             .where((neighbour) => _deltaE(neighbour, medoid) <= 10)
             .length;
+        final selectedContrast = _deltaE(source, medoid);
+        final medianContrast = median == null ? 0.0 : _deltaE(median, medoid);
         if (agreeingNeighbours >= 3 &&
-            _deltaE(source, medoid) >= _detailContrastDeltaE) {
+            (selectedContrast >= _detailContrastDeltaE ||
+                medianContrast >= _detailContrastDeltaE)) {
           protected[index] = true;
         }
       }
@@ -283,6 +561,7 @@ class PatternGenerator {
     required int maxColors,
     required List<bool> protectedDetails,
     required List<bool> sampledDetails,
+    required List<int?> lockedTargets,
     required ColorMergeStrength strength,
   }) {
     final points = sourceLabs.whereType<_Lab>().toList(growable: false);
@@ -379,9 +658,24 @@ class PatternGenerator {
     // MARD representative was absent from the first cluster representatives.
     // Keep the deterministic cluster result as the base, then replace the
     // least-covered non-detail representative only when the budget is full.
+    final lockedPaletteTargets = lockedTargets.whereType<int>().toSet();
     final detailCounts = <int, int>{};
     final detailScores = <int, double>{};
     for (var index = 0; index < sourceLabs.length; index++) {
+      final lockedTarget = lockedTargets[index];
+      if (lockedTarget != null) {
+        detailCounts.update(
+          lockedTarget,
+          (count) => count + 1,
+          ifAbsent: () => 1,
+        );
+        detailScores.update(
+          lockedTarget,
+          (score) => score + 1e12,
+          ifAbsent: () => 1e12,
+        );
+        continue;
+      }
       final point = sampledDetails[index]
           ? sourceLabs[index]
           : detailLabs[index] ?? sourceLabs[index];
@@ -433,6 +727,26 @@ class PatternGenerator {
           .reduce((a, b) => a.$2 <= b.$2 ? a : b)
           .$1;
       coverage.update(nearest, (count) => count + 1, ifAbsent: () => 1);
+    }
+    // Reserve locked minority-mode representatives first. They may replace a
+    // regular cluster representative, but never another locked color.
+    for (final target in lockedPaletteTargets.toList()..sort()) {
+      if (representatives.contains(target)) continue;
+      if (representatives.length >= maxColors) {
+        final removable = representatives
+            .where((candidate) => !lockedPaletteTargets.contains(candidate))
+            .toList();
+        if (removable.isEmpty) continue;
+        removable.sort((a, b) {
+          final byCoverage = (coverage[a] ?? 0).compareTo(coverage[b] ?? 0);
+          return byCoverage != 0 ? byCoverage : b.compareTo(a);
+        });
+        final removed = removable.first;
+        representatives.remove(removed);
+        coverage.remove(removed);
+      }
+      representatives.add(target);
+      coverage[target] = 0;
     }
     for (final target in detailTargets) {
       if (representatives.contains(target)) continue;
@@ -517,7 +831,10 @@ class PatternGenerator {
   }) {
     final result = List<int?>.from(cells);
     final penalty = strength.spatialPenalty;
+    final candidateLimit = math.min(6, paletteLabs.length);
     final unaryCosts = List<Float64List?>.filled(result.length, null);
+    final unaryCandidates = Int16List(result.length * candidateLimit)
+      ..fillRange(0, result.length * candidateLimit, -1);
     for (var index = 0; index < result.length; index++) {
       final original = sourceLabs[index];
       if (original == null) continue;
@@ -526,33 +843,99 @@ class PatternGenerator {
         costs[candidate] = _deltaE(original, paletteLabs[candidate]);
       }
       unaryCosts[index] = costs;
+      final offset = index * candidateLimit;
+      for (var candidate = 0; candidate < paletteLabs.length; candidate++) {
+        var position = candidateLimit;
+        for (var slot = 0; slot < candidateLimit; slot++) {
+          final previous = unaryCandidates[offset + slot];
+          if (previous < 0 ||
+              costs[candidate] < costs[previous] ||
+              (costs[candidate] == costs[previous] && candidate < previous)) {
+            position = slot;
+            break;
+          }
+        }
+        if (position == candidateLimit) continue;
+        for (var slot = candidateLimit - 1; slot > position; slot--) {
+          unaryCandidates[offset + slot] = unaryCandidates[offset + slot - 1];
+        }
+        unaryCandidates[offset + position] = candidate;
+      }
     }
     final horizontalScale = Float64List(result.length)
       ..fillRange(0, result.length, 1.0);
     final verticalScale = Float64List(result.length)
       ..fillRange(0, result.length, 1.0);
+    final downRightScale = Float64List(result.length)
+      ..fillRange(0, result.length, 1.0);
+    final downLeftScale = Float64List(result.length)
+      ..fillRange(0, result.length, 1.0);
+
+    double edgeScale(int first, int second) {
+      final firstLab = sourceLabs[first];
+      final secondLab = sourceLabs[second];
+      if (firstLab == null || secondLab == null) return 1;
+      // Very sharp source edges retain their segmentation. Gentle gradients
+      // are smoothed more, so the remaining transition tends to fall near the
+      // midpoint rather than alternate from cell to cell.
+      final contrast = _deltaE(firstLab, secondLab);
+      // Keep the full coherence cost for flat and gently varying regions;
+      // attenuate it only once the source pair is a clear boundary.
+      return math.max(.08, 1 - math.max(0, contrast - 8) / 24);
+    }
+
     for (var row = 0; row < size; row++) {
       for (var column = 0; column < size; column++) {
         final index = row * size + column;
-        final source = sourceLabs[index];
-        if (source == null) continue;
         if (column + 1 < size) {
-          final next = sourceLabs[index + 1];
-          if (next != null && _deltaE(source, next) >= _detailContrastDeltaE) {
-            horizontalScale[index] = .15;
-          }
+          horizontalScale[index] = edgeScale(index, index + 1);
         }
         if (row + 1 < size) {
-          final next = sourceLabs[index + size];
-          if (next != null && _deltaE(source, next) >= _detailContrastDeltaE) {
-            verticalScale[index] = .15;
-          }
+          verticalScale[index] = edgeScale(index, index + size);
+        }
+        if (row + 1 < size && column + 1 < size) {
+          downRightScale[index] = edgeScale(index, index + size + 1);
+        }
+        if (row + 1 < size && column > 0) {
+          downLeftScale[index] = edgeScale(index, index + size - 1);
         }
       }
     }
+    const diagonalWeight = .45;
+    final weightedNeighbourIndexes = Int32List(result.length * 8)
+      ..fillRange(0, result.length * 8, -1);
+    final weightedNeighbourPenalties = Float64List(result.length * 8);
+    final weightedNeighbourCounts = Uint8List(result.length);
+    for (var row = 0; row < size; row++) {
+      for (var column = 0; column < size; column++) {
+        final index = row * size + column;
+        void connect(int other, double scale) {
+          final weight = penalty * scale;
+          final firstSlot = index * 8 + weightedNeighbourCounts[index]++;
+          weightedNeighbourIndexes[firstSlot] = other;
+          weightedNeighbourPenalties[firstSlot] = weight;
+          final secondSlot = other * 8 + weightedNeighbourCounts[other]++;
+          weightedNeighbourIndexes[secondSlot] = index;
+          weightedNeighbourPenalties[secondSlot] = weight;
+        }
+
+        if (column + 1 < size) connect(index + 1, horizontalScale[index]);
+        if (row + 1 < size) connect(index + size, verticalScale[index]);
+        if (row + 1 < size && column + 1 < size) {
+          connect(index + size + 1, diagonalWeight * downRightScale[index]);
+        }
+        if (row + 1 < size && column > 0) {
+          connect(index + size - 1, diagonalWeight * downLeftScale[index]);
+        }
+      }
+    }
+    final candidateFlags = Int32List(paletteLabs.length);
+    final candidateIndexes = Int16List(candidateLimit + 9);
+    var candidateToken = 0;
     for (var sweep = 0; sweep < 16; sweep++) {
       var changed = false;
-      for (var index = 0; index < result.length; index++) {
+      for (var step = 0; step < result.length; step++) {
+        final index = sweep.isEven ? step : result.length - 1 - step;
         final original = sourceLabs[index];
         final current = result[index];
         if (original == null || current == null) continue;
@@ -564,34 +947,52 @@ class PatternGenerator {
           }
           continue;
         }
-        final row = index ~/ size;
-        final column = index % size;
-        final neighbours = _fourNeighbourIndexes(row, column, size);
+        final neighbourOffset = index * 8;
+        final neighbourCount = weightedNeighbourCounts[index];
         final unary = unaryCosts[index]!;
         double energy(int candidate) {
           var total = unary[candidate];
-          for (final neighbour in neighbours) {
+          for (var slot = 0; slot < neighbourCount; slot++) {
+            final edgeIndex = neighbourOffset + slot;
+            final neighbour = weightedNeighbourIndexes[edgeIndex];
             final neighbourColor = result[neighbour];
             if (neighbourColor == null ||
                 neighbourColor == candidate ||
                 protectedDetails[neighbour]) {
               continue;
             }
-            final edgeScale = neighbour == index - size
-                ? verticalScale[neighbour]
-                : neighbour == index + size
-                ? verticalScale[index]
-                : neighbour == index - 1
-                ? horizontalScale[neighbour]
-                : horizontalScale[index];
-            total += penalty * edgeScale;
+            total += weightedNeighbourPenalties[edgeIndex];
           }
           return total;
         }
 
         var best = current;
         var bestEnergy = energy(current);
-        for (var candidate = 0; candidate < paletteLabs.length; candidate++) {
+        final cellToken = ++candidateToken;
+        var candidateCount = 0;
+        void addCandidate(int candidate) {
+          if (candidateFlags[candidate] == cellToken) return;
+          candidateFlags[candidate] = cellToken;
+          candidateIndexes[candidateCount++] = candidate;
+        }
+
+        final candidateOffset = index * candidateLimit;
+        for (var slot = 0; slot < candidateLimit; slot++) {
+          final candidate = unaryCandidates[candidateOffset + slot];
+          if (candidate >= 0) addCandidate(candidate);
+        }
+        addCandidate(current);
+        for (var slot = 0; slot < neighbourCount; slot++) {
+          final neighbourColor =
+              result[weightedNeighbourIndexes[neighbourOffset + slot]];
+          if (neighbourColor != null) addCandidate(neighbourColor);
+        }
+        for (
+          var candidateIndex = 0;
+          candidateIndex < candidateCount;
+          candidateIndex++
+        ) {
+          final candidate = candidateIndexes[candidateIndex];
           if (candidate == current) continue;
           final candidateEnergy = energy(candidate);
           if (candidateEnergy < bestEnergy - 1e-9) {
@@ -615,6 +1016,7 @@ class PatternGenerator {
     List<int?> cells, {
     required List<_Lab> paletteLabs,
     required List<bool> protectedDetails,
+    required ColorMergeStrength strength,
   }) {
     final result = List<int?>.from(cells);
     final counts = List<int>.filled(paletteLabs.length, 0);
@@ -638,6 +1040,7 @@ class PatternGenerator {
       for (var candidate = 0; candidate < counts.length; candidate++) {
         if (candidate == source || counts[candidate] < 3) continue;
         final distance = _deltaE(paletteLabs[source], paletteLabs[candidate]);
+        if (distance > strength.deltaE) continue;
         if (distance < bestDistance ||
             (distance == bestDistance &&
                 (target < 0 || counts[candidate] > counts[target]))) {
@@ -651,6 +1054,52 @@ class PatternGenerator {
       }
       counts[source] -= movable.length;
       counts[target] += movable.length;
+    }
+    return result;
+  }
+
+  /// Repairs a one-cell break or enclosed color hole only when the local
+  /// neighborhood is strongly coherent and the sampled source Lab is a
+  /// materially better match for the surrounding color. This never forces a
+  /// dark outline and does not override salient feature cells.
+  static List<int?> _fillSupportedSingleCellGaps(
+    List<int?> cells, {
+    required List<_Lab?> sourceLabs,
+    required List<_Lab> paletteLabs,
+    required List<bool> protectedDetails,
+    required int size,
+  }) {
+    final snapshot = List<int?>.from(cells);
+    final result = List<int?>.from(cells);
+    for (var row = 0; row < size; row++) {
+      for (var column = 0; column < size; column++) {
+        final index = row * size + column;
+        final current = snapshot[index];
+        final source = sourceLabs[index];
+        if (current == null || source == null || protectedDetails[index]) {
+          continue;
+        }
+        final surrounding = _eightNeighbours(row, column, size)
+            .map((neighbour) => snapshot[neighbour])
+            .whereType<int>()
+            .toList(growable: false);
+        if (surrounding.length < 5) continue;
+        final counts = <int, int>{};
+        for (final value in surrounding) {
+          counts.update(value, (count) => count + 1, ifAbsent: () => 1);
+        }
+        final target = counts.entries.reduce((first, second) {
+          if (second.value > first.value ||
+              (second.value == first.value && second.key < first.key)) {
+            return second;
+          }
+          return first;
+        });
+        if (target.key == current || target.value < 5) continue;
+        final currentError = _deltaE(source, paletteLabs[current]);
+        final targetError = _deltaE(source, paletteLabs[target.key]);
+        if (currentError - targetError >= 4) result[index] = target.key;
+      }
     }
     return result;
   }
@@ -705,6 +1154,28 @@ class PatternGenerator {
         }
         return first;
       }).key;
+      if (component.length == 1 && !protectedDetails[component.single]) {
+        final index = component.single;
+        final row = index ~/ size;
+        final column = index % size;
+        final isBorder =
+            row == 0 || column == 0 || row == size - 1 || column == size - 1;
+        // A lone border fleck with the same color on both available
+        // neighbours is a broken boundary artifact, not an outline segment.
+        if (isBorder && boundaryCounts[target]! >= 2) {
+          result[index] = target;
+          continue;
+        }
+        final sourceLab = sourceLabs[index];
+        if (sourceLab != null) {
+          final currentError = _deltaE(sourceLab, paletteLabs[color]);
+          final targetError = _deltaE(sourceLab, paletteLabs[target]);
+          if (targetError + 2 < currentError) {
+            result[index] = target;
+            continue;
+          }
+        }
+      }
       if (target == color ||
           _deltaE(paletteLabs[color], paletteLabs[target]) >
               strength.deltaE * 1.5) {
@@ -750,15 +1221,32 @@ class PatternGenerator {
     ],
   ];
 
-  static List<_Rgb?> _sampleRegions(img.Image source, int size) {
+  static List<_Rgb?> _sampleRegions(
+    img.Image source,
+    int size, {
+    Map<int, _Lab>? labCache,
+  }) {
     final regions = <_Rgb?>[];
+    final workspace = _SamplingWorkspace((source.width / size).ceil() + 1);
+    final reusablePixel = source.getPixel(0, 0);
     for (var row = 0; row < size; row++) {
       final y0 = row * source.height / size;
       final y1 = (row + 1) * source.height / size;
       for (var column = 0; column < size; column++) {
         final x0 = column * source.width / size;
         final x1 = (column + 1) * source.width / size;
-        regions.add(_sampleArea(source, x0, y0, x1, y1));
+        regions.add(
+          _sampleArea(
+            source,
+            x0,
+            y0,
+            x1,
+            y1,
+            workspace: workspace,
+            reusablePixel: reusablePixel,
+            labCache: labCache,
+          ),
+        );
       }
     }
     return regions;
@@ -768,33 +1256,42 @@ class PatternGenerator {
   /// avoid letting rounded cell boundaries bias thin edges. The dominant
   /// 4-bit RGB bin is represented by per-channel medians. A secondary bin is
   /// retained only when it is high-contrast, coherent, compact, and has at
-  /// least 2 source pixels / 2.5% of cell coverage; this rejects isolated
+  /// at least 4 source pixels / 3.5% of cell coverage; this rejects isolated
   /// compression noise while preserving small supported details.
   static _Rgb? _sampleArea(
     img.Image source,
     double x0,
     double y0,
     double x1,
-    double y1,
-  ) {
+    double y1, {
+    _SamplingWorkspace? workspace,
+    img.Pixel? reusablePixel,
+    Map<int, _Lab>? labCache,
+  }) {
     final startX = math.max(0, x0.floor());
     final endX = math.min(source.width, x1.ceil());
     final startY = math.max(0, y0.floor());
     final endY = math.min(source.height, y1.ceil());
     if (startX >= endX || startY >= endY) return null;
 
-    final bins = <int, _BinStats>{};
-    final channelWeights = Float64List(256 * 3);
-    final previousRow = List<int?>.filled(endX - startX, null);
+    final scratch = workspace ?? _SamplingWorkspace(endX - startX);
+    scratch.prepare(endX - startX);
+    final bins = scratch.bins..clear();
+    final channelWeights = scratch.channelWeights..fillRange(0, 768, 0.0);
+    final previousRow = scratch.previousRow;
+    final rowKeys = scratch.rowKeys;
+    previousRow.fillRange(0, previousRow.length, -1);
+    final samplePixel =
+        reusablePixel ?? (scratch.pixel ??= source.getPixel(startX, startY));
     var totalWeight = 0.0;
     for (var y = startY; y < endY; y++) {
-      final rowKeys = List<int?>.filled(endX - startX, null);
+      rowKeys.fillRange(0, rowKeys.length, -1);
       final overlapY = math.min(y + 1.0, y1) - math.max(y.toDouble(), y0);
       if (overlapY <= 0) continue;
       for (var x = startX; x < endX; x++) {
         final overlapX = math.min(x + 1.0, x1) - math.max(x.toDouble(), x0);
         if (overlapX <= 0) continue;
-        final pixel = source.getPixel(x, y);
+        final pixel = source.getPixel(x, y, samplePixel);
         final alpha = pixel.a.toInt() / 255.0;
         if (alpha <= 0) continue;
         final red = (pixel.r.toInt() * alpha + 255 * (1 - alpha)).round();
@@ -826,9 +1323,7 @@ class PatternGenerator {
         rowKeys[localX] = key;
         totalWeight += weight;
       }
-      for (var i = 0; i < rowKeys.length; i++) {
-        previousRow[i] = rowKeys[i];
-      }
+      previousRow.setRange(0, rowKeys.length, rowKeys);
     }
     if (bins.isEmpty || totalWeight <= 0) return null;
 
@@ -842,29 +1337,51 @@ class PatternGenerator {
       ..sort((a, b) => b.weight.compareTo(a.weight));
     final dominant = ordered.first;
     final dominantColor = dominant.medianColor;
-    final dominantLab = _toLab(
-      dominantColor.red,
-      dominantColor.green,
-      dominantColor.blue,
-    );
-    final minimumDetail = math.max(2.0, totalWeight * .025);
+    final dominantLab = _labForRgb(dominantColor, labCache);
+    final minimumDetail = math.max(2.0, totalWeight * .035);
     final cellArea = math.max(1.0, (x1 - x0) * (y1 - y0));
     _BinStats? detail;
+    _SecondaryMode? secondaryMode;
     var bestDetailScore = 0.0;
+    var bestSecondaryScore = 0.0;
     for (final candidate in ordered.skip(1).take(8)) {
+      final share = candidate.weight / totalWeight;
+      if (candidate.weight >= math.max(4.0, totalWeight * .10) &&
+          share <= .45 &&
+          candidate.coherence >= .45 &&
+          candidate.compactness >= .35 &&
+          candidate.touchedEdges == 0) {
+        final color = candidate.medianColor;
+        final contrast = _deltaE(dominantLab, _labForRgb(color, labCache));
+        if (contrast >= _detailContrastDeltaE) {
+          final score =
+              contrast *
+              candidate.coherence *
+              candidate.compactness *
+              (1 - (share - .25).abs());
+          if (score > bestSecondaryScore) {
+            secondaryMode = _SecondaryMode(
+              color: color,
+              share: share,
+              contrast: contrast,
+              coherence: candidate.coherence,
+              compactness: candidate.compactness,
+              touchedEdges: candidate.touchedEdges,
+            );
+            bestSecondaryScore = score;
+          }
+        }
+      }
       if (candidate.weight < minimumDetail ||
-          candidate.weight / totalWeight > .35) {
+          candidate.weight / totalWeight > .15) {
         continue;
       }
       final color = candidate.medianColor;
-      final contrast = _deltaE(
-        dominantLab,
-        _toLab(color.red, color.green, color.blue),
-      );
-      if (contrast < _detailContrastDeltaE ||
-          candidate.coherence < .20 ||
-          candidate.compactness < .20 ||
-          candidate.touchedEdges > 2) {
+      final contrast = _deltaE(dominantLab, _labForRgb(color, labCache));
+      if (contrast < _detailContrastDeltaE + 3 ||
+          candidate.coherence < .45 ||
+          candidate.compactness < .35 ||
+          candidate.touchedEdges > 0) {
         continue;
       }
       final score =
@@ -883,6 +1400,12 @@ class PatternGenerator {
       selected.blue,
       protectDetail: detail != null,
       cellMedian: cellMedian,
+      homogeneity: detail == null ? dominant.weight / totalWeight : 0,
+      supportPixels: detail?.pixels ?? dominant.pixels,
+      coherence: (detail ?? dominant).coherence,
+      compactness: (detail ?? dominant).compactness,
+      touchedEdges: (detail ?? dominant).touchedEdges,
+      secondaryMode: secondaryMode,
     );
   }
 
@@ -1300,6 +1823,7 @@ class PatternGenerator {
   }
 
   static _PixelArtGrid? _detectPixelArt(img.Image source, int targetSize) {
+    if (targetSize < 16) return null;
     final colorBins = <int>{};
     final sampleStep = math.max(
       1,
@@ -1502,6 +2026,29 @@ class PatternGenerator {
     return bestIndex;
   }
 
+  static int _nearestCached(
+    _Lab target,
+    List<_Lab> candidates,
+    Map<_Lab, int> cache,
+  ) => cache.putIfAbsent(target, () => _nearest(target, candidates));
+
+  static _Lab _labForRgb(_Rgb color, Map<int, _Lab>? cache) =>
+      _labForRgbValues(color.red, color.green, color.blue, cache);
+
+  static _Lab _labForRgbValues(
+    int red,
+    int green,
+    int blue,
+    Map<int, _Lab>? cache,
+  ) {
+    if (cache == null) return _toLab(red, green, blue);
+    final key = _rgbKey(red, green, blue);
+    return cache.putIfAbsent(key, () => _toLab(red, green, blue));
+  }
+
+  static int _rgbKey(int red, int green, int blue) =>
+      (red << 16) | (green << 8) | blue;
+
   static _Lab _medoidLab(List<_Lab> values) {
     var medoid = values.first;
     var bestDistance = double.infinity;
@@ -1556,6 +2103,33 @@ class PatternGenerator {
     final fy = pivot(y);
     final fz = pivot(z);
     return _Lab(116 * fy - 16, 500 * (fx - fy), 200 * (fy - fz));
+  }
+
+  static (int, int, int) _fromLab(_Lab lab) {
+    final fy = (lab.l + 16) / 116;
+    final fx = fy + lab.a / 500;
+    final fz = fy - lab.b / 200;
+    double inversePivot(double value) {
+      final cube = value * value * value;
+      return cube > .008856451679 ? cube : (116 * value - 16) / 903.2962963;
+    }
+
+    final x = .95047 * inversePivot(fx);
+    final y = inversePivot(fy);
+    final z = 1.08883 * inversePivot(fz);
+    int encode(double value) {
+      final bounded = value.clamp(0.0, 1.0);
+      final encoded = bounded <= .0031308
+          ? bounded * 12.92
+          : 1.055 * math.pow(bounded, 1 / 2.4).toDouble() - .055;
+      return (encoded * 255).round().clamp(0, 255).toInt();
+    }
+
+    return (
+      encode(3.2404542 * x - 1.5371385 * y - .4985314 * z),
+      encode(-.9692660 * x + 1.8760108 * y + .0415560 * z),
+      encode(.0556434 * x - .2040259 * y + 1.0572252 * z),
+    );
   }
 }
 
@@ -1627,6 +2201,7 @@ class _PixelArtGrid {
       selected.green,
       selected.blue,
       protectDetail: values.any((value) => value.protectDetail),
+      homogeneity: selected.homogeneity,
     );
   }
 }
@@ -1657,12 +2232,82 @@ class _Rgb {
     this.blue, {
     this.protectDetail = false,
     this.cellMedian,
+    this.homogeneity = 0,
+    this.supportPixels = 0,
+    this.coherence = 0,
+    this.compactness = 0,
+    this.touchedEdges = 0,
+    this.secondaryMode,
   });
+
+  _Rgb copyWith({bool? protectDetail, _SecondaryMode? secondaryMode}) => _Rgb(
+    red,
+    green,
+    blue,
+    protectDetail: protectDetail ?? this.protectDetail,
+    cellMedian: cellMedian,
+    homogeneity: homogeneity,
+    supportPixels: supportPixels,
+    coherence: coherence,
+    compactness: compactness,
+    touchedEdges: touchedEdges,
+    secondaryMode: secondaryMode ?? this.secondaryMode,
+  );
   final int red;
   final int green;
   final int blue;
   final bool protectDetail;
   final _Rgb? cellMedian;
+  final double homogeneity;
+  final int supportPixels;
+  final double coherence;
+  final double compactness;
+  final int touchedEdges;
+  final _SecondaryMode? secondaryMode;
+}
+
+class _SecondaryMode {
+  const _SecondaryMode({
+    required this.color,
+    required this.share,
+    required this.contrast,
+    required this.coherence,
+    required this.compactness,
+    required this.touchedEdges,
+  });
+
+  final _Rgb color;
+  final double share;
+  final double contrast;
+  final double coherence;
+  final double compactness;
+  final int touchedEdges;
+}
+
+class _LockedDetailCandidate {
+  const _LockedDetailCandidate(this.index, this.target, this.score);
+
+  final int index;
+  final int target;
+  final double score;
+}
+
+class _SamplingWorkspace {
+  _SamplingWorkspace(int initialWidth)
+    : previousRow = List<int>.filled(initialWidth, -1),
+      rowKeys = List<int>.filled(initialWidth, -1);
+
+  final Float64List channelWeights = Float64List(768);
+  final Map<int, _BinStats> bins = <int, _BinStats>{};
+  List<int> previousRow;
+  List<int> rowKeys;
+  img.Pixel? pixel;
+
+  void prepare(int width) {
+    if (previousRow.length >= width) return;
+    previousRow = List<int>.filled(width, -1);
+    rowKeys = List<int>.filled(width, -1);
+  }
 }
 
 class _BinStats {
