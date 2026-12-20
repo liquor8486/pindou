@@ -17,7 +17,9 @@
 | Windows Release ZIP | ✅ | 使用同一未跟踪本地配置构建，13,877,425 字节；ZIP 内含 `pindou.exe` 与 `data/app.so`，两项 Supabase define 均在编译负载中；未发现 `service_role` 字符串。 |
 | Android 同签名 | ✅ | APK 使用 Android Debug 签名；证书 SHA-256 `6aa19a71e070c27ea065013e5e8d40aea3477e965018d1b787b53ea30661e3a5`，与 v0.2.8 APK 相同。实际覆盖安装仍待真机验证。 |
 | Release 资产 SHA-256 | ✅ 本地 | APK `eae36bc8e70fcf3151b0af3f197517c60e99ee9f47abd2c6c9c2e33e678a0b31`；Windows ZIP `413c790c33054e467cbd2d71304e2e63a7d7958b44fb0f6580bace324d9cc193`；SHA256SUMS.txt 自身 `d779bd0da54d78aa7faf10e49f916174ae4dcfeed43ea54aa1923f922d2b8f6c`。清单包含并匹配 APK/ZIP 的重算值。 |
-| GitHub CI / Release | ⏳ | 提交推送后验证 CI，再创建 v0.2.9 Latest 非预发布并逐个验证 latest 直链。 |
+| GitHub CI | ✅ | [Flutter CI run 50638738434](https://github.com/liquor8486/pindou/actions/runs/50638738434) 对提交 `56d3d64` 的 analyze 与 test 均通过。 |
+| GitHub Release | ✅ | [v0.2.9](https://github.com/liquor8486/pindou/releases/tag/v0.2.9) 已公开、Latest、非预发布；保留 v0.2.8，APK/Windows ZIP/SHA256SUMS 三资产已上传。GitHub asset digest 与本地 SHA256SUMS/构建资产的三项摘要一致。 |
+| Latest 直链下载复核 | ⚠️ 部分验证 | `SHA256SUMS.txt` latest 直链 GET 返回 HTTP 200，174 字节且哈希匹配。当前执行环境下载 APK/Windows ZIP 时对 github.com 连接重置/超时；GitHub 已确认两项资产 uploaded，记录的大小与 digest 均匹配本地构建值，二进制 latest 直链完整重下尚未由本机复核。 |
 | Android 真机 | ⏳ | **待真机验证**；未把桌面构建或自动化测试当作设备验收。 |
 
 ## v0.2.9 第二阶段三轮 A/B（2026-12-14；停止，未发布）

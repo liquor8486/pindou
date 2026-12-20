@@ -8,7 +8,7 @@
 - 移植确定性 Lab 缓存、预计算与早停性能优化；固定 12 张本机基准的语义细节命中为 29×29 61/66、52×52 64/66，纹理感知平坦区异色率达到或超过 15% 的网格为 0/24，104×104 生成耗时中位数 650 ms。
 - 用户接受当前结果，不再调参或改变架构。已知限制：29×29 个别小细节可能被合并，后续可在图纸中手动补正；基准原图、语义标注和诊断程序不进入公开仓库。
 - Android 真机覆盖安装与真实图片视觉验收标注为**待真机验证**；自动化测试和桌面构建不替代该验收。
-- `flutter analyze --no-pub` 无问题；`flutter test --no-pub --concurrency=1` 全部 62 项通过。Android APK 和 Windows ZIP 均使用未跟踪的本地 Supabase 配置构建，包内配置存在且未发现 `service_role` 字符串；Android 证书与 v0.2.8 相同。资产大小、哈希、CI 和 Release 直链的逐项结果见 `PROGRESS.md`。
+- `flutter analyze --no-pub` 无问题；`flutter test --no-pub --concurrency=1` 全部 62 项通过。Android APK 和 Windows ZIP 均使用未跟踪的本地 Supabase 配置构建，包内配置存在且未发现 `service_role` 字符串；Android 证书与 v0.2.8 相同。[GitHub CI](https://github.com/liquor8486/pindou/actions/runs/50638738434) 通过， [v0.2.9 Release](https://github.com/liquor8486/pindou/releases/tag/v0.2.9) 已发布为 Latest、非预发布。资产大小、哈希及下载验证边界见 `PROGRESS.md`。
 
 ### v0.2.9 第二阶段 A/B（未发布）
 
