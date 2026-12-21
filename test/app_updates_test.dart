@@ -167,50 +167,53 @@ void main() {
     expect(lastProgress.fraction, 1);
   });
 
-  test('installer falls back to mirror but checksum remains on GitHub', () async {
-    final directory = Directory('.tmp/update-mirror-fallback');
-    if (await directory.exists()) await directory.delete(recursive: true);
-    addTearDown(() async {
+  test(
+    'installer falls back to mirror but checksum remains on GitHub',
+    () async {
+      final directory = Directory('.tmp/update-mirror-fallback');
       if (await directory.exists()) await directory.delete(recursive: true);
-    });
-    final bytes = utf8.encode('mirror apk payload');
-    final checksum = sha256.convert(bytes);
-    final requests = <Uri>[];
-    final client = MockClient((request) async {
-      requests.add(request.url);
-      if (request.url.host == 'github.com' &&
-          request.url.path.endsWith('/PinDou-android.apk')) {
-        return http.Response('temporarily unavailable', 503);
-      }
-      if (request.url.host == 'gh-proxy.com') {
-        expect(request.url.path, contains('github.com/liquor8486/pindou'));
-        expect(request.url.path, endsWith('/PinDou-android.apk'));
-        return http.Response.bytes(bytes, 200);
-      }
-      if (request.url.path.endsWith('/SHA256SUMS.txt')) {
-        expect(request.url.host, 'github.com');
-        return http.Response('$checksum  PinDou-android.apk\n', 200);
-      }
-      return http.Response('', 404);
-    });
-    addTearDown(client.close);
+      addTearDown(() async {
+        if (await directory.exists()) await directory.delete(recursive: true);
+      });
+      final bytes = utf8.encode('mirror apk payload');
+      final checksum = sha256.convert(bytes);
+      final requests = <Uri>[];
+      final client = MockClient((request) async {
+        requests.add(request.url);
+        if (request.url.host == 'github.com' &&
+            request.url.path.endsWith('/PinDou-android.apk')) {
+          return http.Response('temporarily unavailable', 503);
+        }
+        if (request.url.host == 'gh-proxy.com') {
+          expect(request.url.path, contains('github.com/liquor8486/pindou'));
+          expect(request.url.path, endsWith('/PinDou-android.apk'));
+          return http.Response.bytes(bytes, 200);
+        }
+        if (request.url.path.endsWith('/SHA256SUMS.txt')) {
+          expect(request.url.host, 'github.com');
+          return http.Response('$checksum  PinDou-android.apk\n', 200);
+        }
+        return http.Response('', 404);
+      });
+      addTearDown(client.close);
 
-    final file = await downloadAndVerifyReleaseAsset(
-      client: client,
-      directory: directory,
-      assetName: 'PinDou-android.apk',
-      cancellation: UpdateCancellationToken(),
-      onProgress: (_) {},
-    );
+      final file = await downloadAndVerifyReleaseAsset(
+        client: client,
+        directory: directory,
+        assetName: 'PinDou-android.apk',
+        cancellation: UpdateCancellationToken(),
+        onProgress: (_) {},
+      );
 
-    expect(await file.readAsBytes(), bytes);
-    expect(requests.map((uri) => uri.host), [
-      'github.com',
-      'gh-proxy.com',
-      'github.com',
-    ]);
-    expect(requests.last.path, endsWith('/SHA256SUMS.txt'));
-  });
+      expect(await file.readAsBytes(), bytes);
+      expect(requests.map((uri) => uri.host), [
+        'github.com',
+        'gh-proxy.com',
+        'github.com',
+      ]);
+      expect(requests.last.path, endsWith('/SHA256SUMS.txt'));
+    },
+  );
 
   test('reports errors from both installer sources', () async {
     final directory = Directory('.tmp/update-mirror-failures');

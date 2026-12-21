@@ -6,7 +6,7 @@ import 'package:crypto/crypto.dart';
 import 'package:http/http.dart' as http;
 import 'package:pub_semver/pub_semver.dart';
 
-const appVersion = '0.2.7';
+const appVersion = '0.3.0';
 const updateTimeout = Duration(seconds: 20);
 const updateDownloadTimeout = Duration(seconds: 45);
 final repositoryUri = Uri.https('github.com', '/liquor8486/pindou');
@@ -196,9 +196,8 @@ Uri latestAssetUri(String assetName) => Uri.https(
   '${repositoryUri.path}/releases/latest/download/$assetName',
 );
 
-Uri mirrorAssetUri(String assetName) => Uri.parse(
-  '$updateMirrorBase${latestAssetUri(assetName)}',
-);
+Uri mirrorAssetUri(String assetName) =>
+    Uri.parse('$updateMirrorBase${latestAssetUri(assetName)}');
 
 String downloadFailureReason(Object error) => switch (error) {
   UpdateDownloadCancelled() => '下载已取消。',

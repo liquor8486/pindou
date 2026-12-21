@@ -266,9 +266,7 @@ class _PatternCard extends StatelessWidget {
             runSpacing: 4,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              Text(
-                '${record.gridSize}×${record.gridSize} · ${record.beadCount} 颗',
-              ),
+              Text('${record.width}×${record.height} · ${record.beadCount} 颗'),
               _StatusChip(label: status.$1, color: status.$2),
             ],
           ),
@@ -351,8 +349,10 @@ class _SavedPatternPageState extends State<SavedPatternPage> {
           if (!snapshot.hasData) {
             return const Center(child: CircularProgressIndicator());
           }
-          final size = widget.record.gridSize;
-          if (size < 1 || widget.record.cells.length != size * size) {
+          if (widget.record.width < 1 ||
+              widget.record.height < 1 ||
+              widget.record.cells.length !=
+                  widget.record.width * widget.record.height) {
             return const Center(child: Text('这张图纸的格子数据不完整。'));
           }
           final sheet = widget.record.toSheet(snapshot.data!);
@@ -365,7 +365,7 @@ class _SavedPatternPageState extends State<SavedPatternPage> {
             padding: const EdgeInsets.fromLTRB(16, 10, 16, 24),
             children: [
               Text(
-                '${sheet.size}×${sheet.size} · ${sheet.beadCount} 颗 · ${sheet.inventory.length} 种颜色',
+                '${sheet.width}×${sheet.height} · ${sheet.beadCount} 颗 · ${sheet.inventory.length} 种颜色',
                 style: const TextStyle(
                   color: Colors.black54,
                   fontWeight: FontWeight.w700,

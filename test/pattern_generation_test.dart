@@ -7,6 +7,7 @@ import 'package:pindou/src/domain/bead_color.dart';
 import 'package:pindou/src/domain/color_merge_strength.dart';
 import 'package:pindou/src/domain/pattern_exporter.dart';
 import 'package:pindou/src/domain/pattern_generator.dart';
+import 'package:pindou/src/domain/pattern_sheet.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -765,6 +766,26 @@ void main() {
     expect(exported, isNotNull);
     expect(exported!.width, 29 * 34);
     expect(exported.height, 29 * 34);
+  });
+
+  test('rectangular PNG exports preserve transparent empty cells', () {
+    final coral = _bead('CORAL', 235, 90, 70);
+    final sheet = PatternSheet(
+      width: 3,
+      height: 2,
+      cells: [coral, null, null, null, coral, null],
+      palette: [coral],
+    );
+    final exported = img.decodeImage(
+      PatternExporter.render(sheet, cellPixels: 4),
+    )!;
+
+    expect(sheet.beadCount, 2);
+    expect(exported.width, 12);
+    expect(exported.height, 8);
+    expect(exported.getPixel(1, 1).a, 255);
+    expect(exported.getPixel(5, 1).a, 0);
+    expect(exported.getPixel(9, 5).a, 0);
   });
 }
 

@@ -10,15 +10,14 @@ class PatternExporter {
 
   static Uint8List render(PatternSheet sheet, {int cellPixels = 34}) {
     final output = img.Image(
-      width: sheet.size * cellPixels,
-      height: sheet.size * cellPixels,
+      width: sheet.width * cellPixels,
+      height: sheet.height * cellPixels,
       numChannels: 4,
     );
-    img.fill(output, color: img.ColorRgb8(255, 255, 255));
     final textColor = img.ColorRgb8(35, 38, 34);
     final gridColor = img.ColorRgb8(205, 209, 197);
-    for (var row = 0; row < sheet.size; row++) {
-      for (var column = 0; column < sheet.size; column++) {
+    for (var row = 0; row < sheet.height; row++) {
+      for (var column = 0; column < sheet.width; column++) {
         final color = sheet.colorAt(row, column);
         final x = column * cellPixels;
         final y = row * cellPixels;
@@ -41,25 +40,19 @@ class PatternExporter {
               color: textColor,
             );
           }
-        } else {
-          img.fillRect(
+        }
+        // Empty cells remain fully transparent in the exported PNG.
+        if (color != null) {
+          img.drawRect(
             output,
             x1: x,
             y1: y,
             x2: x + cellPixels - 1,
             y2: y + cellPixels - 1,
-            color: img.ColorRgb8(246, 246, 239),
+            color: gridColor,
+            thickness: 1,
           );
         }
-        img.drawRect(
-          output,
-          x1: x,
-          y1: y,
-          x2: x + cellPixels - 1,
-          y2: y + cellPixels - 1,
-          color: gridColor,
-          thickness: 1,
-        );
       }
     }
     return Uint8List.fromList(img.encodePng(output));

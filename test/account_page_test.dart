@@ -28,8 +28,9 @@ void main() {
       expect(find.text('退出登录'), findsNothing);
       expect(find.text('设置'), findsOneWidget);
       expect(find.text('主题外观'), findsOneWidget);
-      expect(find.text('默认网格尺寸'), findsOneWidget);
-      expect(find.text('默认颜色数上限 · 24 色'), findsOneWidget);
+      expect(find.text('图纸比例、格数和色数会根据主体自动估算。'), findsOneWidget);
+      expect(find.text('默认网格尺寸'), findsNothing);
+      expect(find.textContaining('默认颜色数上限'), findsNothing);
       expect(find.text('颜色合并强度'), findsOneWidget);
       await tester.drag(find.byType(ListView), const Offset(0, -1200));
       await tester.pumpAndSettle();
@@ -55,7 +56,7 @@ void main() {
           services: AppServices.offlineForTests,
           updateClientFactory: () => MockClient(
             (_) async => http.Response(
-              '{"tag_name":"v0.2.8","body":"- Future update test fixture"}',
+              '{"tag_name":"v0.9.0","body":"- Future update test fixture"}',
               200,
             ),
           ),
@@ -69,7 +70,7 @@ void main() {
     await tester.tap(find.text('检查更新'));
     await tester.pumpAndSettle();
 
-    expect(find.text('发现新版本 v0.2.8'), findsOneWidget);
+    expect(find.text('发现新版本 v0.9.0'), findsOneWidget);
     expect(find.text('- Future update test fixture'), findsOneWidget);
     expect(find.text('立即更新'), findsOneWidget);
     await tester.tap(find.text('立即更新'));

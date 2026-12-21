@@ -1,0 +1,468 @@
+import 'dart:typed_data';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:image/image.dart' as img;
+import 'package:pindou/src/domain/bead_color.dart';
+import 'package:pindou/src/domain/subject_pattern_generator.dart';
+
+const _colors = <BeadColor>[
+  BeadColor(
+    code: 'WHITE',
+    series: 'test',
+    hex: '#FFFFFF',
+    red: 255,
+    green: 255,
+    blue: 255,
+  ),
+  BeadColor(
+    code: 'BLACK',
+    series: 'test',
+    hex: '#000000',
+    red: 0,
+    green: 0,
+    blue: 0,
+  ),
+  BeadColor(
+    code: 'BLUE',
+    series: 'test',
+    hex: '#2868D8',
+    red: 40,
+    green: 104,
+    blue: 216,
+  ),
+  BeadColor(
+    code: 'RED',
+    series: 'test',
+    hex: '#E62828',
+    red: 230,
+    green: 40,
+    blue: 40,
+  ),
+  BeadColor(
+    code: 'GREEN',
+    series: 'test',
+    hex: '#40A850',
+    red: 64,
+    green: 168,
+    blue: 80,
+  ),
+  BeadColor(
+    code: 'YELLOW',
+    series: 'test',
+    hex: '#F0C830',
+    red: 240,
+    green: 200,
+    blue: 48,
+  ),
+];
+
+Uint8List _encode(img.Image source) =>
+    Uint8List.fromList(img.encodePng(source));
+
+void main() {
+  test('white border-connected background is empty; enclosed white stays', () {
+    final source = img.Image(width: 140, height: 190, numChannels: 4);
+    img.fill(source, color: img.ColorRgb8(255, 255, 255));
+    img.fillRect(
+      source,
+      x1: 42,
+      y1: 18,
+      x2: 97,
+      y2: 169,
+      color: img.ColorRgb8(40, 104, 216),
+    );
+    img.fillRect(
+      source,
+      x1: 61,
+      y1: 76,
+      x2: 80,
+      y2: 110,
+      color: img.ColorRgb8(255, 255, 255),
+    );
+
+    final result = SubjectPatternGenerator.generate(
+      imageBytes: _encode(source),
+      colors: _colors,
+    );
+    final sheet = result.sheet;
+
+    expect(result.complexity, SubjectComplexity.simple);
+    expect(sheet.width, 15);
+    expect(sheet.height, 42);
+    expect(sheet.height - sheet.width, greaterThan(1));
+    expect(sheet.inventory.keys, contains('WHITE'));
+    expect(sheet.inventory.keys, contains('BLUE'));
+    expect(sheet.inventory.keys, isNot(contains('BLACK')));
+    expect(result.backgroundRemoved, isTrue);
+    expect(result.backgroundChoiceAvailable, isFalse);
+  });
+
+  test('black border-connected background keeps enclosed black details', () {
+    final source = img.Image(width: 180, height: 120, numChannels: 4);
+    img.fill(source, color: img.ColorRgb8(0, 0, 0));
+    img.fillRect(
+      source,
+      x1: 25,
+      y1: 20,
+      x2: 154,
+      y2: 99,
+      color: img.ColorRgb8(255, 255, 255),
+    );
+    img.fillRect(
+      source,
+      x1: 76,
+      y1: 43,
+      x2: 90,
+      y2: 57,
+      color: img.ColorRgb8(0, 0, 0),
+    );
+
+    final result = SubjectPatternGenerator.generate(
+      imageBytes: _encode(source),
+      colors: _colors,
+    );
+
+    expect(result.sheet.width, 42);
+    expect(result.sheet.height, 26);
+    expect(result.sheet.inventory.keys, contains('WHITE'));
+    expect(result.sheet.inventory.keys, contains('BLACK'));
+    expect(result.backgroundRemoved, isTrue);
+  });
+
+  test(
+    'keeps the largest subject and enclosed details, not corner ornaments',
+    () {
+      final source = img.Image(width: 160, height: 120, numChannels: 4);
+      img.fill(source, color: img.ColorRgb8(255, 255, 255));
+      img.fillRect(
+        source,
+        x1: 45,
+        y1: 18,
+        x2: 112,
+        y2: 103,
+        color: img.ColorRgb8(40, 104, 216),
+      );
+      // A detached feature inside the subject bounds remains part of the body.
+      img.fillRect(
+        source,
+        x1: 70,
+        y1: 43,
+        x2: 75,
+        y2: 48,
+        color: img.ColorRgb8(0, 0, 0),
+      );
+      // A small decoration in the upper-left corner is outside the main body.
+      img.fillRect(
+        source,
+        x1: 4,
+        y1: 4,
+        x2: 11,
+        y2: 11,
+        color: img.ColorRgb8(230, 40, 40),
+      );
+
+      final result = SubjectPatternGenerator.generate(
+        imageBytes: _encode(source),
+        colors: _colors,
+      );
+
+      expect(result.backgroundRemoved, isTrue);
+      expect(result.sheet.width, 33);
+      expect(result.sheet.height, 42);
+      expect(result.sheet.inventory.keys, contains('BLUE'));
+      expect(result.sheet.inventory.keys, contains('BLACK'));
+      expect(result.sheet.inventory.keys, isNot(contains('RED')));
+    },
+  );
+
+  test(
+    'does not mistake a full-frame subject plus corner marks for pixel texture',
+    () {
+      final source = img.Image(width: 100, height: 100, numChannels: 4);
+      img.fill(source, color: img.ColorRgb8(238, 224, 205));
+      img.fillRect(
+        source,
+        x1: 19,
+        y1: 17,
+        x2: 80,
+        y2: 82,
+        color: img.ColorRgb8(40, 104, 216),
+      );
+      img.fillRect(
+        source,
+        x1: 0,
+        y1: 0,
+        x2: 5,
+        y2: 5,
+        color: img.ColorRgb8(0, 0, 0),
+      );
+      img.fillRect(
+        source,
+        x1: 94,
+        y1: 94,
+        x2: 99,
+        y2: 99,
+        color: img.ColorRgb8(0, 0, 0),
+      );
+
+      final result = SubjectPatternGenerator.generate(
+        imageBytes: _encode(source),
+        colors: _colors,
+        includeStageDiagnostics: true,
+      );
+
+      expect(result.backgroundRemoved, isTrue);
+      expect(result.sheet.size, 42);
+      expect(result.sheet.width, 39);
+      expect(result.sheet.height, 42);
+      expect(result.diagnostics['distributedPatternCheck'], isNotNull);
+      expect(
+        (result.diagnostics['distributedPatternCheck'] as Map)['matches'],
+        isFalse,
+      );
+    },
+  );
+
+  test('full-frame sparse pixel texture is not removed as background', () {
+    final source = img.Image(width: 100, height: 100, numChannels: 4);
+    img.fill(source, color: img.ColorRgb8(68, 160, 68));
+    for (var y = 0; y < 100; y += 10) {
+      for (var x = 0; x < 100; x += 10) {
+        final accent = (x + y) % 20 == 0
+            ? img.ColorRgb8(14, 112, 14)
+            : img.ColorRgb8(73, 213, 73);
+        img.fillRect(source, x1: x, y1: y, x2: x + 1, y2: y + 1, color: accent);
+      }
+    }
+    for (var offset = 0; offset < 100; offset += 10) {
+      source.setPixelRgb(99, offset, 14, 112, 14);
+      source.setPixelRgb(offset, 99, 73, 213, 73);
+    }
+
+    final result = SubjectPatternGenerator.generate(
+      imageBytes: _encode(source),
+      colors: _colors,
+      includeStageDiagnostics: true,
+    );
+
+    expect(result.backgroundRemoved, isFalse);
+    expect(result.sheet.beadCount, result.sheet.cells.length);
+    expect(result.backgroundChoiceAvailable, isFalse);
+    final check = result.diagnostics['distributedPatternCheck'] as Map;
+    expect(check['matches'], isTrue);
+    expect(check['foregroundTouchRatio'], greaterThan(0));
+    expect(check['largestConnectedComponentShare'], lessThan(.45));
+    expect(check['foregroundBboxAreaRatio'], greaterThan(.70));
+  });
+
+  test('photographic diffuse border defaults to preserve, not crop', () {
+    final source = img.Image(width: 120, height: 90, numChannels: 4);
+    img.fill(source, color: img.ColorRgb8(100, 80, 60));
+    for (var y = 0; y < source.height; y++) {
+      for (var x = 0; x < source.width; x++) {
+        source.setPixelRgb(
+          x,
+          y,
+          (55 + x).clamp(0, 255),
+          (35 + y).clamp(0, 255),
+          (30 + ((x + y) % 61)).clamp(0, 255),
+        );
+      }
+    }
+    img.fillRect(
+      source,
+      x1: 35,
+      y1: 20,
+      x2: 84,
+      y2: 69,
+      color: img.ColorRgb8(230, 40, 40),
+    );
+
+    final result = SubjectPatternGenerator.generate(
+      imageBytes: _encode(source),
+      colors: _colors,
+      includeStageDiagnostics: true,
+    );
+
+    expect(result.backgroundChoiceAvailable, isTrue);
+    expect(result.preserveBackground, isTrue);
+    expect(result.backgroundRemoved, isFalse);
+    expect(result.sheet.width, 68);
+    expect(result.sheet.height, 51);
+    final border = result.diagnostics['borderDistribution'] as Map;
+    final conditions = border['confidenceConditions'] as Map;
+    expect(conditions['dominantBinAtLeast020'], isFalse);
+    expect(
+      (border['sideDominantBins'] as Map).keys,
+      containsAll(<String>['top', 'bottom', 'left', 'right']),
+    );
+  });
+
+  test('preserve-background choice keeps detached corner decorations', () {
+    final source = img.Image(width: 120, height: 100, numChannels: 4);
+    img.fill(source, color: img.ColorRgb8(255, 255, 255));
+    img.fillRect(
+      source,
+      x1: 35,
+      y1: 20,
+      x2: 84,
+      y2: 79,
+      color: img.ColorRgb8(40, 104, 216),
+    );
+    img.fillRect(
+      source,
+      x1: 4,
+      y1: 4,
+      x2: 12,
+      y2: 12,
+      color: img.ColorRgb8(230, 40, 40),
+    );
+
+    final result = SubjectPatternGenerator.generate(
+      imageBytes: _encode(source),
+      colors: _colors,
+      preserveBackground: true,
+    );
+
+    expect(result.preserveBackground, isTrue);
+    expect(result.sheet.inventory.keys, contains('RED'));
+  });
+
+  test(
+    'transparent source preserves aspect and transparent holes as empty',
+    () {
+      final source = img.Image(width: 120, height: 80, numChannels: 4);
+      img.fill(source, color: img.ColorRgba8(0, 0, 0, 0));
+      img.fillRect(
+        source,
+        x1: 20,
+        y1: 10,
+        x2: 100,
+        y2: 70,
+        color: img.ColorRgb8(230, 40, 40),
+      );
+      for (var y = 31; y <= 47; y++) {
+        for (var x = 55; x <= 68; x++) {
+          source.setPixelRgba(x, y, 0, 0, 0, 0);
+        }
+      }
+
+      final result = SubjectPatternGenerator.generate(
+        imageBytes: _encode(source),
+        colors: _colors,
+      );
+
+      expect(result.sheet.width, 42);
+      expect(result.sheet.height, 32);
+      expect(result.sheet.cells.any((color) => color == null), isTrue);
+      expect(result.sheet.inventory.keys, contains('RED'));
+      expect(result.backgroundChoiceAvailable, isFalse);
+    },
+  );
+
+  test('simple image uses about 42 cells; simpler/finer preserves ratio', () {
+    final source = img.Image(width: 160, height: 100, numChannels: 4);
+    img.fill(source, color: img.ColorRgb8(255, 255, 255));
+    img.fillRect(
+      source,
+      x1: 20,
+      y1: 20,
+      x2: 139,
+      y2: 79,
+      color: img.ColorRgb8(230, 40, 40),
+    );
+    final bytes = _encode(source);
+
+    final simple = SubjectPatternGenerator.generate(
+      imageBytes: bytes,
+      colors: _colors,
+    );
+    final simpler = SubjectPatternGenerator.generate(
+      imageBytes: bytes,
+      colors: _colors,
+      detailAdjustment: -6,
+    );
+    final finer = SubjectPatternGenerator.generate(
+      imageBytes: bytes,
+      colors: _colors,
+      detailAdjustment: 6,
+    );
+
+    expect(simple.complexity, SubjectComplexity.simple);
+    expect(simple.sheet.size, 42);
+    expect(simple.sheet.inventory.length, lessThanOrEqualTo(12));
+    expect(simpler.sheet.size, 36);
+    expect(finer.sheet.size, 48);
+    final originalRatio = simple.sheet.width / simple.sheet.height;
+    expect(
+      simpler.sheet.width / simpler.sheet.height,
+      closeTo(originalRatio, .03),
+    );
+    expect(finer.sheet.width / finer.sheet.height, closeTo(originalRatio, .03));
+  });
+
+  test('complexity estimate is content-based and caps the long edge at 84', () {
+    final source = img.Image(width: 80, height: 120, numChannels: 4);
+    img.fill(source, color: img.ColorRgb8(20, 30, 40));
+    for (var y = 0; y < source.height; y++) {
+      for (var x = 0; x < source.width; x++) {
+        source.setPixelRgb(
+          x,
+          y,
+          (x * 37 + y * 19) % 256,
+          (x * 11 + y * 43) % 256,
+          (x * 53 + y * 7) % 256,
+        );
+      }
+    }
+    final palette = [
+      ..._colors,
+      for (var index = 0; index < 30; index++)
+        BeadColor(
+          code: 'C$index',
+          series: 'test',
+          hex: '#000000',
+          red: (index * 71) % 256,
+          green: (index * 113) % 256,
+          blue: (index * 37) % 256,
+        ),
+    ];
+    final result = SubjectPatternGenerator.generate(
+      imageBytes: _encode(source),
+      colors: palette,
+      detailAdjustment: 100,
+    );
+
+    expect(result.complexity, SubjectComplexity.complex);
+    expect(result.sheet.size, 84);
+    expect(result.sheet.inventory.length, lessThanOrEqualTo(24));
+    expect(result.sheet.width, lessThan(result.sheet.height));
+  });
+
+  test(
+    'uncertain photographic border defaults to preserve-background choice',
+    () {
+      final source = img.Image(width: 80, height: 60, numChannels: 4);
+      img.fill(source, color: img.ColorRgb8(20, 30, 40));
+      for (var y = 0; y < source.height; y++) {
+        for (var x = 0; x < source.width; x++) {
+          source.setPixelRgb(
+            x,
+            y,
+            80 + (x * 2) % 90,
+            100 + (y * 2) % 90,
+            110 + (x + y) % 80,
+          );
+        }
+      }
+      final result = SubjectPatternGenerator.generate(
+        imageBytes: _encode(source),
+        colors: _colors,
+      );
+
+      expect(result.backgroundChoiceAvailable, isTrue);
+      expect(result.preserveBackground, isTrue);
+      expect(result.backgroundRemoved, isFalse);
+    },
+  );
+}

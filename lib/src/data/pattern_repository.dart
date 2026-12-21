@@ -59,7 +59,7 @@ class PatternRepository extends ChangeNotifier {
     final record = PatternRecord.fromSheet(
       id: _uuid.v4(),
       userId: userId,
-      name: name ?? '${sheet.size}×${sheet.size} 图纸',
+      name: name ?? '${sheet.width}×${sheet.height} 图纸',
       sheet: sheet,
       now: now,
       syncStatus: userId != null && _remote != null
@@ -67,6 +67,38 @@ class PatternRepository extends ChangeNotifier {
           : PatternSyncStatus.localOnly,
     );
     _records.add(record);
+    await _persist();
+    notifyListeners();
+    if (userId != null && _remote != null) unawaited(_syncIgnoringFailure());
+    return record;
+  }
+
+  Future<PatternRecord> updateGeneratedSheet(
+    String id,
+    PatternSheet sheet,
+  ) async {
+    await load();
+    final index = _records.indexWhere((record) => record.id == id);
+    if (index < 0) return saveGeneratedSheet(sheet);
+    final old = _records[index];
+    final now = DateTime.now().toUtc();
+    final userId = _currentUserId() ?? old.userId;
+    final record = old.copyWith(
+      userId: userId,
+      name: '${sheet.width}×${sheet.height} 图纸',
+      gridSize: sheet.width,
+      width: sheet.width,
+      height: sheet.height,
+      cells: sheet.cells.map((color) => color?.code).toList(growable: false),
+      colorCounts: Map<String, int>.from(sheet.inventory),
+      updatedAt: now,
+      clearDeletedAt: true,
+      syncStatus: _remote != null && userId != null
+          ? PatternSyncStatus.pending
+          : PatternSyncStatus.localOnly,
+      clearLastSyncError: true,
+    );
+    _records[index] = record;
     await _persist();
     notifyListeners();
     if (userId != null && _remote != null) unawaited(_syncIgnoringFailure());

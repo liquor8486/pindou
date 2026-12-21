@@ -8,7 +8,9 @@ class PatternRecord {
     required this.id,
     required this.userId,
     required this.name,
-    required this.gridSize,
+    int? gridSize,
+    int? width,
+    int? height,
     required this.cells,
     required this.colorCounts,
     required this.createdAt,
@@ -16,7 +18,9 @@ class PatternRecord {
     required this.deletedAt,
     required this.syncStatus,
     required this.lastSyncError,
-  });
+  }) : gridSize = gridSize ?? width ?? 0,
+       width = width ?? gridSize ?? 0,
+       height = height ?? gridSize ?? 0;
 
   final String id;
 
@@ -24,7 +28,11 @@ class PatternRecord {
   /// has not yet been claimed by an account.
   final String? userId;
   final String name;
+
+  /// Legacy field retained for older local/remote records and app builds.
   final int gridSize;
+  final int width;
+  final int height;
   final List<String?> cells;
   final Map<String, int> colorCounts;
   final DateTime createdAt;
@@ -40,6 +48,8 @@ class PatternRecord {
     bool clearUserId = false,
     String? name,
     int? gridSize,
+    int? width,
+    int? height,
     List<String?>? cells,
     Map<String, int>? colorCounts,
     DateTime? createdAt,
@@ -55,6 +65,8 @@ class PatternRecord {
       userId: clearUserId ? null : userId ?? this.userId,
       name: name ?? this.name,
       gridSize: gridSize ?? this.gridSize,
+      width: width ?? this.width,
+      height: height ?? this.height,
       cells: cells ?? this.cells,
       colorCounts: colorCounts ?? this.colorCounts,
       createdAt: createdAt ?? this.createdAt,
@@ -73,6 +85,8 @@ class PatternRecord {
       'user_id': userId,
       'name': name,
       'grid_size': gridSize,
+      'width': width,
+      'height': height,
       'cells': cells,
       'color_counts': colorCounts,
       'created_at': createdAt.toUtc().toIso8601String(),
@@ -89,6 +103,8 @@ class PatternRecord {
       'user_id': remoteUserId,
       'name': name,
       'grid_size': gridSize,
+      'width': width,
+      'height': height,
       'cells': cells,
       'color_counts': colorCounts,
       'created_at': createdAt.toUtc().toIso8601String(),
@@ -102,7 +118,10 @@ class PatternRecord {
       id: _requiredString(json['id']),
       userId: _optionalString(json['user_id']),
       name: _requiredString(json['name']),
-      gridSize: _requiredInt(json['grid_size']),
+      gridSize:
+          _optionalInt(json['grid_size']) ?? _optionalInt(json['width']) ?? 0,
+      width: _optionalInt(json['width']) ?? _requiredInt(json['grid_size']),
+      height: _optionalInt(json['height']) ?? _requiredInt(json['grid_size']),
       cells: _cells(json['cells']),
       colorCounts: _colorCounts(json['color_counts']),
       createdAt: _date(json['created_at']),
@@ -118,7 +137,10 @@ class PatternRecord {
       id: _requiredString(json['id']),
       userId: _optionalString(json['user_id']),
       name: _requiredString(json['name']),
-      gridSize: _requiredInt(json['grid_size']),
+      gridSize:
+          _optionalInt(json['grid_size']) ?? _optionalInt(json['width']) ?? 0,
+      width: _optionalInt(json['width']) ?? _requiredInt(json['grid_size']),
+      height: _optionalInt(json['height']) ?? _requiredInt(json['grid_size']),
       cells: _cells(json['cells']),
       colorCounts: _colorCounts(json['color_counts']),
       createdAt: _date(json['created_at']),
@@ -141,7 +163,9 @@ class PatternRecord {
       id: id,
       userId: userId,
       name: name,
-      gridSize: sheet.size,
+      gridSize: sheet.width,
+      width: sheet.width,
+      height: sheet.height,
       cells: sheet.cells.map((color) => color?.code).toList(growable: false),
       colorCounts: Map<String, int>.from(sheet.inventory),
       createdAt: now,
@@ -162,7 +186,8 @@ class PatternRecord {
         .where((color) => usedCodes.contains(color.code))
         .toList(growable: false);
     return PatternSheet(
-      size: gridSize,
+      width: width,
+      height: height,
       cells: mappedCells,
       palette: usedPalette,
     );
@@ -183,6 +208,12 @@ class PatternRecord {
     final parsed = int.tryParse(value?.toString() ?? '');
     if (parsed == null) throw const FormatException('图纸记录缺少数字字段');
     return parsed;
+  }
+
+  static int? _optionalInt(Object? value) {
+    if (value == null) return null;
+    if (value is int) return value;
+    return int.tryParse(value.toString());
   }
 
   static List<String?> _cells(Object? value) {

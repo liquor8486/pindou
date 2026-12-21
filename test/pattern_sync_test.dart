@@ -65,6 +65,8 @@ void main() {
           'user_id',
           'name',
           'grid_size',
+          'width',
+          'height',
           'cells',
           'color_counts',
           'created_at',
@@ -74,6 +76,46 @@ void main() {
       );
       expect(saved.toLocalJson().keys, isNot(contains('image')));
       expect((await local.readAll()).single.id, saved.id);
+      repo.dispose();
+    },
+  );
+
+  test(
+    'simpler/finer replacement updates one rectangular local record',
+    () async {
+      final local = MemoryPatternLocalDataSource();
+      final repo = PatternRepository(local: local, currentUserId: () => null);
+      final initial = await repo.saveGeneratedSheet(
+        PatternSheet(
+          width: 4,
+          height: 3,
+          cells: List<BeadColor?>.generate(
+            12,
+            (index) => index % 3 == 0 ? bead : null,
+          ),
+          palette: const [bead],
+        ),
+      );
+      final updated = await repo.updateGeneratedSheet(
+        initial.id,
+        PatternSheet(
+          width: 6,
+          height: 4,
+          cells: List<BeadColor?>.generate(
+            24,
+            (index) => index % 6 == 0 ? bead : null,
+          ),
+          palette: const [bead],
+        ),
+      );
+
+      expect(updated.id, initial.id);
+      expect(updated.name, '6×4 图纸');
+      expect(updated.width, 6);
+      expect(updated.height, 4);
+      expect(updated.cells, hasLength(24));
+      expect(updated.beadCount, 4);
+      expect(await local.readAll(), hasLength(1));
       repo.dispose();
     },
   );
@@ -100,6 +142,60 @@ void main() {
     expect(repo.visibleRecords.single.name, 'cloud');
     expect(remote.upserts, isEmpty);
     repo.dispose();
+  });
+
+  test('rectangular dimensions and empty cells survive local/remote JSON', () {
+    final now = DateTime.utc(2026, 12, 14);
+    final record = PatternRecord(
+      id: 'rectangular',
+      userId: userId,
+      name: '42×28 图纸',
+      width: 42,
+      height: 28,
+      cells: List<String?>.filled(42 * 28, null)
+        ..[0] = 'A01'
+        ..[41] = 'A01',
+      colorCounts: const {'A01': 2},
+      createdAt: now,
+      updatedAt: now,
+      deletedAt: null,
+      syncStatus: PatternSyncStatus.synced,
+      lastSyncError: null,
+    );
+
+    final local = PatternRecord.fromLocalJson(record.toLocalJson());
+    final remote = PatternRecord.fromRemoteJson(
+      record.toRemoteJson(remoteUserId: userId),
+    );
+
+    expect(local.width, 42);
+    expect(local.height, 28);
+    expect(local.cells, hasLength(42 * 28));
+    expect(local.cells.where((cell) => cell == null), hasLength(42 * 28 - 2));
+    expect(local.beadCount, 2);
+    expect(remote.width, 42);
+    expect(remote.height, 28);
+    expect(remote.toSheet(BeadPalette([bead])).colorAt(0, 1), isNull);
+  });
+
+  test('legacy grid_size records open as square records', () {
+    final now = baseTime.toIso8601String();
+    final record = PatternRecord.fromLocalJson({
+      'id': 'legacy',
+      'name': '29×29 图纸',
+      'grid_size': 29,
+      'cells': List<String?>.filled(29 * 29, null),
+      'color_counts': <String, int>{},
+      'created_at': now,
+      'updated_at': now,
+      'deleted_at': null,
+      'sync_status': 'localOnly',
+    });
+
+    expect(record.width, 29);
+    expect(record.height, 29);
+    expect(record.cells, hasLength(29 * 29));
+    expect(record.toSheet(BeadPalette([])).width, 29);
   });
 
   test('newer local update uploads and syncs to cloud', () async {

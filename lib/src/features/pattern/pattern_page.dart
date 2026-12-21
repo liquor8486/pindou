@@ -10,20 +10,18 @@ import '../../data/pattern_repository.dart';
 import '../../domain/bead_color.dart';
 import '../../domain/color_merge_strength.dart';
 import '../../domain/pattern_exporter.dart';
-import '../../domain/pattern_generator.dart';
 import '../../domain/pattern_preview.dart';
 import '../../domain/pattern_sheet.dart';
-import '../../services/app_settings.dart';
+import '../../domain/subject_pattern_generator.dart';
 import '../../theme.dart';
 import '../../widgets/app_notice.dart';
+import '../../widgets/transparency_checkerboard.dart';
+import '../crop/crop_page.dart';
 
 class PatternPage extends StatefulWidget {
   const PatternPage({
     required this.imageBytes,
     required this.palette,
-    required this.initialSize,
-    this.initialMaxColors,
-    this.automaticColorLimit = true,
     this.mergeStrength = ColorMergeStrength.balanced,
     this.repository,
     super.key,
@@ -31,9 +29,6 @@ class PatternPage extends StatefulWidget {
 
   final Uint8List imageBytes;
   final BeadPalette palette;
-  final int initialSize;
-  final int? initialMaxColors;
-  final bool automaticColorLimit;
   final ColorMergeStrength mergeStrength;
   final PatternRepository? repository;
 
@@ -43,16 +38,38 @@ class PatternPage extends StatefulWidget {
 
 class _PatternPageState extends State<PatternPage>
     with SingleTickerProviderStateMixin {
-  late int _size = widget.initialSize;
-  late int _maxColors =
-      widget.initialMaxColors ??
-      AppSettings.defaultColorLimitFor(widget.initialSize);
-  late bool _automaticColorLimit = widget.automaticColorLimit;
+  late Uint8List _imageBytes = widget.imageBytes;
+  int _detailAdjustment = 0;
   bool _generating = false;
+  bool _backgroundChoiceAvailable = false;
+  bool _preserveBackground = false;
+  int _referenceLongEdge = 42;
+  SubjectComplexity _complexity = SubjectComplexity.simple;
   String? _error;
   PatternSheet? _sheet;
   String? _savedMessage;
+  String? _savedRecordId;
   late final TabController _tabs = TabController(length: 2, vsync: this);
+
+  int get _minimumLongEdge => switch (_complexity) {
+    SubjectComplexity.simple => 36,
+    SubjectComplexity.medium => 48,
+    SubjectComplexity.complex => 60,
+  };
+
+  int get _maximumLongEdge => switch (_complexity) {
+    SubjectComplexity.simple => 48,
+    SubjectComplexity.medium => 60,
+    SubjectComplexity.complex => 84,
+  };
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _generate();
+    });
+  }
 
   Future<void> _generate() async {
     setState(() {
@@ -63,9 +80,11 @@ class _PatternPageState extends State<PatternPage>
       final result = await compute<Map<String, Object?>, Map<String, Object?>>(
         _generateInBackground,
         <String, Object?>{
-          'bytes': widget.imageBytes,
-          'size': _size,
-          'maxColors': _maxColors,
+          'bytes': _imageBytes,
+          'detailAdjustment': _detailAdjustment,
+          'preserveBackground': _backgroundChoiceAvailable
+              ? _preserveBackground
+              : null,
           'mergeStrength': widget.mergeStrength.name,
           'colors': widget.palette.colors
               .map(
@@ -92,18 +111,35 @@ class _PatternPageState extends State<PatternPage>
           .toList(growable: false);
       if (!mounted) return;
       final generatedSheet = PatternSheet(
-        size: _size,
+        width: result['width']! as int,
+        height: result['height']! as int,
         cells: cells,
         palette: colors,
       );
       setState(() {
         _sheet = generatedSheet;
         _savedMessage = null;
+        _complexity = SubjectComplexity.values.firstWhere(
+          (value) => value.name == result['complexity'],
+          orElse: () => SubjectComplexity.medium,
+        );
+        _referenceLongEdge = result['referenceLongEdge']! as int;
+        _backgroundChoiceAvailable =
+            result['backgroundChoiceAvailable']! as bool;
+        if (result['backgroundPreferenceRecommended']! as bool) {
+          _preserveBackground = result['preserveBackground']! as bool;
+        }
       });
       final repository = widget.repository;
       if (repository != null) {
         try {
-          final saved = await repository.saveGeneratedSheet(generatedSheet);
+          final saved = _savedRecordId == null
+              ? await repository.saveGeneratedSheet(generatedSheet)
+              : await repository.updateGeneratedSheet(
+                  _savedRecordId!,
+                  generatedSheet,
+                );
+          _savedRecordId = saved.id;
           if (mounted) {
             setState(() => _savedMessage = _statusLabel(saved.syncStatus));
           }
@@ -118,26 +154,54 @@ class _PatternPageState extends State<PatternPage>
     }
   }
 
+  Future<void> _adjustDetail(int delta) async {
+    if (_generating) return;
+    setState(() {
+      _detailAdjustment = (_detailAdjustment + delta).clamp(-12, 16).toInt();
+    });
+    await _generate();
+  }
+
+  Future<void> _setPreserveBackground(bool value) async {
+    if (_generating) return;
+    setState(() => _preserveBackground = value);
+    await _generate();
+  }
+
+  Future<void> _adjustRange() async {
+    final cropped = await Navigator.of(context).push<Uint8List>(
+      MaterialPageRoute(builder: (_) => CropPage(imageBytes: _imageBytes)),
+    );
+    if (cropped == null || !mounted) return;
+    setState(() {
+      _imageBytes = cropped;
+      _detailAdjustment = 0;
+      _backgroundChoiceAvailable = false;
+      _preserveBackground = false;
+    });
+    await _generate();
+  }
+
   Future<void> _sharePattern() async {
     final sheet = _sheet;
     if (sheet == null) return;
     try {
-      final cellPixels = sheet.size >= 104
+      final cellPixels = sheet.size >= 68
           ? 24
-          : sheet.size >= 52
+          : sheet.size >= 42
           ? 34
           : 44;
       final bytes = PatternExporter.render(sheet, cellPixels: cellPixels);
       final file = File(
-        '${Directory.systemTemp.path}${Platform.pathSeparator}PinDou-${sheet.size}x${sheet.size}-${DateTime.now().millisecondsSinceEpoch}.png',
+        '${Directory.systemTemp.path}${Platform.pathSeparator}PinDou-${sheet.width}x${sheet.height}-${DateTime.now().millisecondsSinceEpoch}.png',
       );
       await file.writeAsBytes(bytes, flush: true);
       await SharePlus.instance.share(
         ShareParams(
-          title: 'PinDou ${sheet.size}×${sheet.size} 图纸',
+          title: 'PinDou ${sheet.width}×${sheet.height} 图纸',
           text: '由 PinDou 本地生成 · ${sheet.beadCount} 颗豆',
           files: [XFile(file.path, mimeType: 'image/png')],
-          fileNameOverrides: ['PinDou-${sheet.size}x${sheet.size}.png'],
+          fileNameOverrides: ['PinDou-${sheet.width}x${sheet.height}.png'],
         ),
       );
     } catch (error) {
@@ -160,6 +224,11 @@ class _PatternPageState extends State<PatternPage>
       appBar: AppBar(
         title: const Text('图纸生成'),
         actions: [
+          IconButton(
+            tooltip: '调整范围',
+            onPressed: _adjustRange,
+            icon: const Icon(Icons.crop_free_rounded),
+          ),
           if (sheet != null)
             IconButton(
               tooltip: '分享图纸图片',
@@ -176,22 +245,6 @@ class _PatternPageState extends State<PatternPage>
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(20, 4, 20, 22),
                 children: [
-                  _ConfigurationCard(
-                    size: _size,
-                    maxColors: _maxColors,
-                    generating: _generating,
-                    onSizeChanged: (value) => setState(() {
-                      _size = value;
-                      if (_automaticColorLimit) {
-                        _maxColors = AppSettings.defaultColorLimitFor(value);
-                      }
-                    }),
-                    onMaxColorsChanged: (value) => setState(() {
-                      _maxColors = value;
-                      _automaticColorLimit = false;
-                    }),
-                    onGenerate: _generate,
-                  ),
                   if (_error != null) ...[
                     const SizedBox(height: 12),
                     Text(
@@ -205,14 +258,55 @@ class _PatternPageState extends State<PatternPage>
                     const SizedBox(height: 8),
                     const Center(
                       child: Text(
-                        '正在提取主色并匹配 Lab 色差…',
+                        '正在识别主体并生成比例图纸…',
                         style: TextStyle(color: Colors.black54),
                       ),
                     ),
                   ],
                   if (sheet != null && !_generating) ...[
                     const SizedBox(height: 18),
-                    _SummaryCard(sheet: sheet),
+                    _SummaryCard(
+                      sheet: sheet,
+                      complexity: _complexity,
+                      referenceLongEdge: _referenceLongEdge,
+                    ),
+                    const SizedBox(height: 10),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: OutlinedButton.icon(
+                            onPressed:
+                                _generating || sheet.size <= _minimumLongEdge
+                                ? null
+                                : () => _adjustDetail(-6),
+                            icon: const Icon(Icons.remove_rounded),
+                            label: const Text('更简单'),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: OutlinedButton.icon(
+                            onPressed:
+                                _generating ||
+                                    sheet.size >= _maximumLongEdge ||
+                                    _detailAdjustment >= 16
+                                ? null
+                                : () => _adjustDetail(6),
+                            icon: const Icon(Icons.add_rounded),
+                            label: const Text('更精细'),
+                          ),
+                        ),
+                      ],
+                    ),
+                    if (_backgroundChoiceAvailable) ...[
+                      const SizedBox(height: 4),
+                      SwitchListTile.adaptive(
+                        contentPadding: EdgeInsets.zero,
+                        title: const Text('保留背景'),
+                        value: _preserveBackground,
+                        onChanged: _generating ? null : _setPreserveBackground,
+                      ),
+                    ],
                     if (_savedMessage != null) ...[
                       const SizedBox(height: 8),
                       Text(
@@ -273,120 +367,41 @@ Map<String, Object?> _generateInBackground(Map<String, Object?> message) {
         );
       })
       .toList(growable: false);
-  final sheet = PatternGenerator.generate(
+  final result = SubjectPatternGenerator.generate(
     imageBytes: message['bytes']! as Uint8List,
-    size: message['size']! as int,
-    maxColors: message['maxColors']! as int,
     colors: colors,
+    detailAdjustment: message['detailAdjustment']! as int,
+    preserveBackground: message['preserveBackground'] as bool?,
     mergeStrength: ColorMergeStrength.values.firstWhere(
       (strength) => strength.name == message['mergeStrength'],
       orElse: () => ColorMergeStrength.balanced,
     ),
   );
+  final sheet = result.sheet;
   return <String, Object?>{
+    'width': sheet.width,
+    'height': sheet.height,
     'cells': sheet.cells.map((color) => color?.code).toList(growable: false),
     'palette': sheet.palette.map((color) => color.code).toList(growable: false),
+    'complexity': result.complexity.name,
+    'referenceLongEdge': result.referenceLongEdge,
+    'backgroundChoiceAvailable': result.backgroundChoiceAvailable,
+    'backgroundPreferenceRecommended': true,
+    'preserveBackground': result.preserveBackground,
+    'imageType': result.imageType.name,
+    'diagnostics': result.diagnostics,
   };
 }
 
-class _ConfigurationCard extends StatelessWidget {
-  const _ConfigurationCard({
-    required this.size,
-    required this.maxColors,
-    required this.generating,
-    required this.onSizeChanged,
-    required this.onMaxColorsChanged,
-    required this.onGenerate,
-  });
-
-  final int size;
-  final int maxColors;
-  final bool generating;
-  final ValueChanged<int> onSizeChanged;
-  final ValueChanged<int> onMaxColorsChanged;
-  final VoidCallback onGenerate;
-
-  @override
-  Widget build(BuildContext context) {
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(18),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              '图纸设置',
-              style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                fontWeight: FontWeight.w800,
-                color: PinDouTheme.ink,
-              ),
-            ),
-            const SizedBox(height: 14),
-            Wrap(
-              spacing: 8,
-              children: [
-                for (final option in AppSettings.gridSizes)
-                  ChoiceChip(
-                    label: Text('$option × $option'),
-                    selected: size == option,
-                    onSelected: (_) => onSizeChanged(option),
-                    selectedColor: const Color(0xFFE5EFE1),
-                  ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            Row(
-              children: [
-                const Icon(
-                  Icons.palette_outlined,
-                  size: 19,
-                  color: PinDouTheme.forest,
-                ),
-                const SizedBox(width: 8),
-                const Expanded(
-                  child: Text(
-                    '颜色上限',
-                    style: TextStyle(fontWeight: FontWeight.w700),
-                  ),
-                ),
-                Text(
-                  '$maxColors 色',
-                  style: const TextStyle(
-                    color: PinDouTheme.forest,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-              ],
-            ),
-            Slider(
-              value: maxColors.toDouble(),
-              min: AppSettings.minColors.toDouble(),
-              max: AppSettings.maxColors.toDouble(),
-              divisions: AppSettings.maxColors - AppSettings.minColors,
-              onChanged: (value) => onMaxColorsChanged(value.round()),
-            ),
-            SizedBox(
-              width: double.infinity,
-              child: FilledButton.icon(
-                onPressed: generating ? null : onGenerate,
-                icon: Icon(
-                  generating
-                      ? Icons.hourglass_top_rounded
-                      : Icons.auto_awesome_rounded,
-                ),
-                label: Text(generating ? '正在生成…' : '生成拼豆图纸'),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
 class _SummaryCard extends StatelessWidget {
-  const _SummaryCard({required this.sheet});
+  const _SummaryCard({
+    required this.sheet,
+    required this.complexity,
+    required this.referenceLongEdge,
+  });
   final PatternSheet sheet;
+  final SubjectComplexity complexity;
+  final int referenceLongEdge;
 
   @override
   Widget build(BuildContext context) {
@@ -401,20 +416,26 @@ class _SummaryCard extends StatelessWidget {
           const Icon(Icons.check_circle_rounded, color: PinDouTheme.forest),
           const SizedBox(width: 10),
           Expanded(
-            child: Text(
-              '${sheet.size} × ${sheet.size} 图纸已就绪',
-              style: const TextStyle(
-                fontWeight: FontWeight.w800,
-                color: PinDouTheme.ink,
-              ),
-            ),
-          ),
-          Text(
-            '${sheet.inventory.length} 色 · ${sheet.beadCount} 颗',
-            style: const TextStyle(
-              fontSize: 12,
-              color: PinDouTheme.forest,
-              fontWeight: FontWeight.w700,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  '${sheet.width}×${sheet.height} · ${sheet.inventory.length} 色 · ${sheet.beadCount} 颗',
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w800,
+                    color: PinDouTheme.ink,
+                  ),
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  '${switch (complexity) {
+                    SubjectComplexity.simple => '简单',
+                    SubjectComplexity.medium => '中等',
+                    SubjectComplexity.complex => '复杂',
+                  }}图 · 自动参考长边 $referenceLongEdge 格',
+                  style: const TextStyle(fontSize: 11, color: Colors.black54),
+                ),
+              ],
             ),
           ),
         ],
@@ -534,10 +555,12 @@ class _PatternPreviewImageState extends State<_PatternPreviewImage> {
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) {
-        final side = math
-            .min(constraints.maxWidth, constraints.maxHeight)
-            .clamp(1.0, 720.0)
-            .toDouble();
+        final fit = math.min(
+          constraints.maxWidth / widget.sheet.width,
+          constraints.maxHeight / widget.sheet.height,
+        );
+        final previewWidth = widget.sheet.width * fit;
+        final previewHeight = widget.sheet.height * fit;
         return FutureBuilder<Uint8List>(
           future: _previewFuture,
           builder: (context, snapshot) {
@@ -567,14 +590,17 @@ class _PatternPreviewImageState extends State<_PatternPreviewImage> {
                 maxScale: 5,
                 boundaryMargin: EdgeInsets.zero,
                 clipBehavior: Clip.hardEdge,
-                child: SizedBox.square(
-                  dimension: side,
-                  child: Image.memory(
-                    bytes,
-                    key: const Key('pattern-preview-image'),
-                    fit: BoxFit.fill,
-                    gaplessPlayback: true,
-                    filterQuality: FilterQuality.medium,
+                child: TransparencyCheckerboard(
+                  child: SizedBox(
+                    width: previewWidth,
+                    height: previewHeight,
+                    child: Image.memory(
+                      bytes,
+                      key: const Key('pattern-preview-image'),
+                      fit: BoxFit.fill,
+                      gaplessPlayback: true,
+                      filterQuality: FilterQuality.medium,
+                    ),
                   ),
                 ),
               ),

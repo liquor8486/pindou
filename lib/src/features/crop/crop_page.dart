@@ -25,9 +25,8 @@ class _CropPageState extends State<CropPage> {
   late final int _sourceWidth;
   late final int _sourceHeight;
   late final ImageProvider<Object> _previewProvider;
-  double _cropScale = .82;
   double _imageZoom = _minImageZoom;
-  Offset? _cropCenter;
+  Rect? _selectionRect;
   Offset _imageOffset = Offset.zero;
   double _gestureStartZoom = _minImageZoom;
   Offset _gestureStartImageOffset = Offset.zero;
@@ -35,6 +34,7 @@ class _CropPageState extends State<CropPage> {
   Offset _gestureStartImagePoint = Offset.zero;
   Rect? _gestureStartCrop;
   bool _gestureMovesCrop = false;
+  String? _activeCropHandle;
   bool _cropping = false;
 
   @override
@@ -80,13 +80,12 @@ class _CropPageState extends State<CropPage> {
 
   Rect _cropRect(Rect imageRect, Rect base, Size viewport) {
     final visible = imageRect.intersect(Offset.zero & viewport);
-    final side = math.min(base.shortestSide * _cropScale, visible.shortestSide);
-    final desired = _cropCenter ?? visible.center;
-    final center = Offset(
-      desired.dx.clamp(visible.left + side / 2, visible.right - side / 2),
-      desired.dy.clamp(visible.top + side / 2, visible.bottom - side / 2),
-    );
-    return Rect.fromCenter(center: center, width: side, height: side);
+    final selected = _selectionRect;
+    if (selected == null) return visible;
+    final intersection = selected.intersect(visible);
+    return intersection.width < 2 || intersection.height < 2
+        ? visible
+        : intersection;
   }
 
   Offset _clampImageOffset({
@@ -142,20 +141,70 @@ class _CropPageState extends State<CropPage> {
         visible.bottom - current.height / 2,
       ),
     );
-    final nextCrop = Rect.fromCenter(
-      center: nextCenter,
-      width: current.width,
-      height: current.height,
-    );
     setState(() {
-      _cropCenter = nextCenter;
-      _imageOffset = _clampImageOffset(
-        offset: _imageOffset,
-        zoom: _imageZoom,
-        base: base,
-        crop: nextCrop,
+      _selectionRect = Rect.fromCenter(
+        center: nextCenter,
+        width: current.width,
+        height: current.height,
       );
     });
+  }
+
+  void _resizeCrop(String handle, Offset delta, Rect imageRect, Size viewport) {
+    final visible = imageRect.intersect(Offset.zero & viewport);
+    final current = _cropRect(imageRect, _baseImageRect(viewport), viewport);
+    var left = current.left;
+    var top = current.top;
+    var right = current.right;
+    var bottom = current.bottom;
+    const minimum = 24.0;
+    if (handle.contains('l')) {
+      left = (left + delta.dx).clamp(visible.left, right - minimum);
+    }
+    if (handle.contains('r')) {
+      right = (right + delta.dx).clamp(left + minimum, visible.right);
+    }
+    if (handle.contains('t')) {
+      top = (top + delta.dy).clamp(visible.top, bottom - minimum);
+    }
+    if (handle.contains('b')) {
+      bottom = (bottom + delta.dy).clamp(top + minimum, visible.bottom);
+    }
+    setState(() => _selectionRect = Rect.fromLTRB(left, top, right, bottom));
+  }
+
+  Widget _handle(String id, Rect crop, Rect imageRect, Size viewport) {
+    final center = switch (id) {
+      'tl' => crop.topLeft,
+      't' => Offset(crop.center.dx, crop.top),
+      'tr' => crop.topRight,
+      'r' => Offset(crop.right, crop.center.dy),
+      'br' => crop.bottomRight,
+      'b' => Offset(crop.center.dx, crop.bottom),
+      'bl' => crop.bottomLeft,
+      _ => Offset(crop.left, crop.center.dy),
+    };
+    return Positioned(
+      left: (center.dx - 8).clamp(0.0, math.max(0, viewport.width - 16)),
+      top: (center.dy - 8).clamp(0.0, math.max(0, viewport.height - 16)),
+      child: Listener(
+        key: Key('crop-handle-$id'),
+        behavior: HitTestBehavior.opaque,
+        onPointerDown: (_) => _activeCropHandle = id,
+        onPointerMove: (event) =>
+            _resizeCrop(id, event.delta, imageRect, viewport),
+        onPointerUp: (_) => _activeCropHandle = null,
+        child: Container(
+          width: 16,
+          height: 16,
+          decoration: BoxDecoration(
+            color: Colors.white,
+            border: Border.all(color: const Color(0xFF56745F), width: 2),
+            borderRadius: BorderRadius.circular(5),
+          ),
+        ),
+      ),
+    );
   }
 
   void _handleScaleStart(ScaleStartDetails details, Rect crop, Rect base) {
@@ -165,7 +214,25 @@ class _CropPageState extends State<CropPage> {
     _gestureStartImagePoint =
         (details.localFocalPoint - base.center - _imageOffset) / _imageZoom;
     _gestureStartCrop = crop;
-    _gestureMovesCrop = crop.contains(details.localFocalPoint);
+    const edgeDistance = 24.0;
+    final point = details.localFocalPoint;
+    final horizontal = (point.dx - crop.left).abs() <= edgeDistance
+        ? 'l'
+        : (point.dx - crop.right).abs() <= edgeDistance
+        ? 'r'
+        : '';
+    final vertical = (point.dy - crop.top).abs() <= edgeDistance
+        ? 't'
+        : (point.dy - crop.bottom).abs() <= edgeDistance
+        ? 'b'
+        : '';
+    _activeCropHandle =
+        details.pointerCount == 1 &&
+            (horizontal.isNotEmpty || vertical.isNotEmpty)
+        ? '$vertical$horizontal'
+        : null;
+    _gestureMovesCrop =
+        _activeCropHandle == null && crop.contains(details.localFocalPoint);
   }
 
   void _handleScaleUpdate(
@@ -175,6 +242,7 @@ class _CropPageState extends State<CropPage> {
   ) {
     final base = _baseImageRect(viewport);
     if (details.pointerCount > 1 || (details.scale - 1).abs() > .005) {
+      _activeCropHandle = null;
       final nextZoom = (_gestureStartZoom * details.scale)
           .clamp(_minImageZoom, _maxImageZoom)
           .toDouble();
@@ -189,11 +257,10 @@ class _CropPageState extends State<CropPage> {
       );
       final visible = newImageRect.intersect(Offset.zero & viewport);
       final targetCrop = _gestureStartCrop ?? crop;
-      final safeCrop = Rect.fromCenter(
-        center: targetCrop.center,
-        width: math.min(targetCrop.width, visible.width),
-        height: math.min(targetCrop.height, visible.height),
-      );
+      final intersection = targetCrop.intersect(visible);
+      final safeCrop = intersection.width > 2 && intersection.height > 2
+          ? intersection
+          : visible;
       final safeOffset = _clampImageOffset(
         offset: proposed,
         zoom: nextZoom,
@@ -203,8 +270,21 @@ class _CropPageState extends State<CropPage> {
       setState(() {
         _imageZoom = nextZoom;
         _imageOffset = safeOffset;
-        _cropCenter = targetCrop.center;
+        _selectionRect = safeCrop.width > 2 && safeCrop.height > 2
+            ? safeCrop
+            : visible;
       });
+      return;
+    }
+
+    final activeHandle = _activeCropHandle;
+    if (activeHandle != null) {
+      _resizeCrop(
+        activeHandle,
+        details.focalPointDelta,
+        _imageRect(base),
+        viewport,
+      );
       return;
     }
 
@@ -229,6 +309,7 @@ class _CropPageState extends State<CropPage> {
         base: base,
         crop: crop.intersect(visible),
       );
+      _selectionRect = crop.intersect(visible);
     });
   }
 
@@ -247,14 +328,14 @@ class _CropPageState extends State<CropPage> {
         .round();
     final height = (crop.height / displayedImageRect.height * _sourceHeight)
         .round();
-    final side = math.max(1, math.min(width, height));
     return compute<Map<String, Object?>, Uint8List>(
       _cropOriginalInBackground,
       <String, Object?>{
         'bytes': widget.imageBytes,
         'x': x,
         'y': y,
-        'side': side,
+        'width': width,
+        'height': height,
       },
     );
   }
@@ -293,7 +374,7 @@ class _CropPageState extends State<CropPage> {
               padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
               children: [
                 Text(
-                  '拖动取景框选择区域；双指缩放或拖动图片查看细节。',
+                  '默认使用整张图；拖动取景框或边缘手柄，可自由调整宽高比例。',
                   style: Theme.of(context).textTheme.bodyMedium
                       ?.copyWith(color: Colors.black54),
                 ),
@@ -323,6 +404,7 @@ class _CropPageState extends State<CropPage> {
                           _handleScaleStart(details, crop, base),
                       onScaleUpdate: (details) =>
                           _handleScaleUpdate(details, crop, viewport),
+                      onScaleEnd: (_) => _activeCropHandle = null,
                       child: Stack(
                         clipBehavior: Clip.hardEdge,
                         fit: StackFit.expand,
@@ -382,45 +464,21 @@ class _CropPageState extends State<CropPage> {
                               ),
                             ),
                           ),
+                          for (final handle in const [
+                            'tl',
+                            't',
+                            'tr',
+                            'r',
+                            'br',
+                            'b',
+                            'bl',
+                            'l',
+                          ])
+                            _handle(handle, crop, imageRect, viewport),
                         ],
                       ),
                     ),
                   ),
-                ),
-                const SizedBox(height: 12),
-                Row(
-                  children: [
-                    const Icon(Icons.zoom_out_rounded),
-                    Expanded(
-                      child: Slider(
-                        key: const Key('crop-image-zoom'),
-                        value: _imageZoom,
-                        min: _minImageZoom,
-                        max: _maxImageZoom,
-                        divisions: 16,
-                        label: '${_imageZoom.toStringAsFixed(1)}×',
-                        onChanged: (value) => _setImageZoom(value, viewport),
-                      ),
-                    ),
-                    Text('${_imageZoom.toStringAsFixed(1)}×'),
-                  ],
-                ),
-                Row(
-                  children: [
-                    const Icon(Icons.crop_free_rounded),
-                    Expanded(
-                      child: Slider(
-                        key: const Key('crop-window-size'),
-                        value: _cropScale,
-                        min: .35,
-                        max: 1,
-                        divisions: 13,
-                        label: '${(_cropScale * 100).round()}%',
-                        onChanged: (value) =>
-                            setState(() => _cropScale = value),
-                      ),
-                    ),
-                  ],
                 ),
                 const SizedBox(height: 10),
                 FilledButton.icon(
@@ -449,10 +507,17 @@ Uint8List _cropOriginalInBackground(Map<String, Object?> message) {
   if (source == null) throw const FormatException('无法解码原图');
   final x = (message['x']! as int).clamp(0, source.width - 1).toInt();
   final y = (message['y']! as int).clamp(0, source.height - 1).toInt();
-  final side = (message['side']! as int)
-      .clamp(1, math.min(source.width - x, source.height - y))
+  final width = (message['width']! as int).clamp(1, source.width - x).toInt();
+  final height = (message['height']! as int)
+      .clamp(1, source.height - y)
       .toInt();
-  final cropped = img.copyCrop(source, x: x, y: y, width: side, height: side);
+  final cropped = img.copyCrop(
+    source,
+    x: x,
+    y: y,
+    width: width,
+    height: height,
+  );
   return Uint8List.fromList(img.encodePng(cropped));
 }
 

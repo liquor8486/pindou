@@ -19,15 +19,16 @@ Future<Uint8List> renderPatternPreview(PatternSheet sheet) async {
     return cached;
   }
 
-  final pixelsPerCell = sheet.size >= 104
+  final pixelsPerCell = sheet.size >= 68
       ? 24
-      : sheet.size >= 52
+      : sheet.size >= 42
       ? 34
       : 44;
   final bytes = await compute<Map<String, Object?>, Uint8List>(
     _renderPreviewInBackground,
     <String, Object?>{
-      'size': sheet.size,
+      'width': sheet.width,
+      'height': sheet.height,
       'cellPixels': pixelsPerCell,
       'cells': sheet.cells.map((color) => color?.code).toList(growable: false),
       'palette': sheet.palette.map(_colorToValues).toList(growable: false),
@@ -42,7 +43,7 @@ Future<Uint8List> renderPatternPreview(PatternSheet sheet) async {
 
 String _previewKey(PatternSheet sheet) {
   final values = <String>[
-    '${sheet.size}x${sheet.size}',
+    '${sheet.width}x${sheet.height}',
     ...sheet.cells.map((color) => color?.code ?? '-'),
     ...sheet.palette.map((color) => '${color.code}:${color.hex}'),
   ];
@@ -75,7 +76,8 @@ Uint8List _renderPreviewInBackground(Map<String, Object?> message) {
   final byCode = {for (final color in colors) color.code: color};
   final codes = message['cells']! as List<Object?>;
   final sheet = PatternSheet(
-    size: message['size']! as int,
+    width: message['width']! as int,
+    height: message['height']! as int,
     cells: codes
         .map((code) => code == null ? null : byCode[code as String])
         .toList(growable: false),

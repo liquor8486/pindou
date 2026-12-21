@@ -484,12 +484,9 @@ class _PreferencesCard extends StatefulWidget {
 }
 
 class _PreferencesCardState extends State<_PreferencesCard> {
-  int? _draftLimit;
-
   @override
   Widget build(BuildContext context) {
     final settings = widget.settings;
-    final limit = _draftLimit ?? settings.colorLimit;
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(16),
@@ -519,40 +516,10 @@ class _PreferencesCardState extends State<_PreferencesCard> {
               ),
             ),
             const SizedBox(height: 12),
-            InputDecorator(
-              decoration: const InputDecoration(labelText: '默认网格尺寸'),
-              child: DropdownButtonHideUnderline(
-                child: DropdownButton<int>(
-                  isExpanded: true,
-                  value: settings.gridSize,
-                  items: [
-                    for (final size in AppSettings.gridSizes)
-                      DropdownMenuItem(
-                        value: size,
-                        child: Text('$size × $size'),
-                      ),
-                  ],
-                  onChanged: (value) {
-                    if (value != null) {
-                      widget.onSave(settings.setGridSize(value));
-                    }
-                  },
-                ),
-              ),
-            ),
-            const SizedBox(height: 16),
-            Text('默认颜色数上限 · $limit 色'),
-            Slider(
-              value: limit.toDouble(),
-              label: '$limit 色',
-              min: AppSettings.minColors.toDouble(),
-              max: AppSettings.maxColors.toDouble(),
-              divisions: AppSettings.maxColors - AppSettings.minColors,
-              onChanged: (value) => setState(() => _draftLimit = value.round()),
-              onChangeEnd: (value) {
-                widget.onSave(settings.setColorLimit(value.round()));
-                setState(() => _draftLimit = null);
-              },
+            const SizedBox(height: 12),
+            const Text(
+              '图纸比例、格数和色数会根据主体自动估算。',
+              style: TextStyle(color: Colors.black54),
             ),
             const SizedBox(height: 8),
             InputDecorator(

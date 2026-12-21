@@ -6,13 +6,11 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../domain/bead_color.dart';
 import '../../services/app_services.dart';
-import '../../services/app_settings.dart';
 import '../../services/app_updates.dart';
 import '../../widgets/app_notice.dart';
 import '../../theme.dart';
 import '../account/account_page.dart';
 import '../library/pattern_library_page.dart';
-import '../crop/crop_page.dart';
 import '../pattern/pattern_page.dart';
 
 class HomePage extends StatefulWidget {
@@ -28,8 +26,6 @@ class _HomePageState extends State<HomePage> {
   AppServices get _services => widget.services ?? AppServices.offlineForTests;
   final Future<BeadPalette> _paletteFuture = BeadPalette.load();
   final ImagePicker _picker = ImagePicker();
-  int? _selectedSize;
-  int get _size => _selectedSize ?? _services.settings.gridSize;
   bool _busy = false;
 
   Future<void> _chooseImage(ImageSource source) async {
@@ -63,23 +59,13 @@ class _HomePageState extends State<HomePage> {
       if (imageDecodeError != null) {
         throw FormatException('无法解码图片：$imageDecodeError');
       }
-      final cropped = await Navigator.of(context).push<Uint8List>(
-        MaterialPageRoute(
-          builder: (_) =>
-              CropPage(imageBytes: bytes, imageProvider: imageProvider),
-        ),
-      );
-      if (cropped == null || !mounted) return;
       final palette = await _paletteFuture;
       if (!mounted) return;
       await Navigator.of(context).push<void>(
         MaterialPageRoute(
           builder: (_) => PatternPage(
-            imageBytes: cropped,
+            imageBytes: bytes,
             palette: palette,
-            initialSize: _size,
-            initialMaxColors: _services.settings.colorLimitFor(_size),
-            automaticColorLimit: !_services.settings.hasCustomColorLimit,
             mergeStrength: _services.settings.colorMergeStrength,
             repository: _services.patterns,
           ),
@@ -160,19 +146,12 @@ class _HomePageState extends State<HomePage> {
                                             ),
                                     ),
                               onTap: () async {
-                                final previousDefault =
-                                    _services.settings.gridSize;
                                 await Navigator.of(context).push<void>(
                                   MaterialPageRoute(
                                     builder: (_) =>
                                         AccountPage(services: _services),
                                   ),
                                 );
-                                if (mounted &&
-                                    previousDefault !=
-                                        _services.settings.gridSize) {
-                                  setState(() => _selectedSize = null);
-                                }
                               },
                             ),
                           ],
@@ -191,27 +170,11 @@ class _HomePageState extends State<HomePage> {
                     ),
                     const SizedBox(height: 7),
                     Text(
-                      '先选图纸尺寸，再从相册选图或直接拍照。',
+                      '选图后自动识别主体、比例和图纸复杂度。',
                       style: Theme.of(context).textTheme.bodyMedium
                           ?.copyWith(color: Colors.black54),
                     ),
                     const SizedBox(height: 16),
-                    Row(
-                      children: [
-                        for (final dimension in AppSettings.gridSizes) ...[
-                          Expanded(
-                            child: _SizeChoice(
-                              size: dimension,
-                              selected: _size == dimension,
-                              onTap: () =>
-                                  setState(() => _selectedSize = dimension),
-                            ),
-                          ),
-                          if (dimension != 104) const SizedBox(width: 10),
-                        ],
-                      ],
-                    ),
-                    const SizedBox(height: 18),
                     FilledButton.icon(
                       onPressed: _busy
                           ? null
@@ -424,53 +387,6 @@ class _BeadArt extends StatelessWidget {
                     ),
                 ],
               ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _SizeChoice extends StatelessWidget {
-  const _SizeChoice({
-    required this.size,
-    required this.selected,
-    required this.onTap,
-  });
-  final int size;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(18),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 160),
-        padding: const EdgeInsets.symmetric(vertical: 14),
-        decoration: BoxDecoration(
-          color: selected ? const Color(0xFFE5EFE1) : Colors.white,
-          borderRadius: BorderRadius.circular(18),
-          border: Border.all(
-            color: selected ? PinDouTheme.forest : const Color(0xFFE8E7DF),
-            width: selected ? 1.5 : 1,
-          ),
-        ),
-        child: Column(
-          children: [
-            Text(
-              '$size × $size',
-              style: TextStyle(
-                fontWeight: FontWeight.w800,
-                color: selected ? PinDouTheme.forest : PinDouTheme.ink,
-              ),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              '$size 格',
-              style: const TextStyle(fontSize: 11, color: Colors.black54),
-            ),
           ],
         ),
       ),

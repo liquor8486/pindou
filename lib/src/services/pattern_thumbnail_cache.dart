@@ -46,9 +46,13 @@ class PatternThumbnailCache {
   }
 
   Future<Uint8List?> _load(PatternRecord record, ThumbnailKey key) async {
-    final size = record.gridSize;
-    // The current record format stores square grids up to 104 × 104.
-    if (size < 1 || size > 104 || record.cells.length != size * size) {
+    final width = record.width;
+    final height = record.height;
+    if (width < 1 ||
+        height < 1 ||
+        width > 104 ||
+        height > 104 ||
+        record.cells.length != width * height) {
       return null;
     }
     try {
@@ -69,7 +73,8 @@ class PatternThumbnailCache {
         },
       ));
       final bytes = await compute(_encodeThumbnail, (
-        size: size,
+        width: width,
+        height: height,
         cells: record.cells,
         colors: colors,
       ), debugLabel: 'Encode pattern thumbnail');
@@ -116,11 +121,17 @@ class PatternThumbnailCache {
 }
 
 Uint8List? _encodeThumbnail(
-  ({int size, List<String?> cells, Map<String, (int, int, int)> colors}) job,
+  ({
+    int width,
+    int height,
+    List<String?> cells,
+    Map<String, (int, int, int)> colors,
+  })
+  job,
 ) {
   final preview = image.Image(
-    width: job.size,
-    height: job.size,
+    width: job.width,
+    height: job.height,
     numChannels: 4,
   );
   var hasColor = false;
@@ -130,8 +141,8 @@ Uint8List? _encodeThumbnail(
     final rgb = job.colors[code];
     if (rgb == null) return null;
     preview.setPixelRgba(
-      index % job.size,
-      index ~/ job.size,
+      index % job.width,
+      index ~/ job.width,
       rgb.$1,
       rgb.$2,
       rgb.$3,

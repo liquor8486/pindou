@@ -2,7 +2,35 @@
 
 更新时间：2026-12-14（Asia/Shanghai）
 
-当前源码版本：0.2.9+11。
+当前源码版本：0.3.0+12。
+
+## v0.3.0 自适应主体图纸收尾
+
+默认生成改为识别主体并依据主体宽高比输出矩形网格；alpha 空格与可靠识别的边框背景保持透明，不计入用量；旧正方形图纸继续兼容。本轮背景决策以边界颜色及前景空间分布综合判断，并写入本地诊断；满幅纹理不会因某个边界主色占比高而误删。仅当置信度足够时执行背景去除和最大连通主体保留；不确定的实物照片保留整图。
+
+核心五图结果（本地真实图集；基准原图、诊断 JSON 和生成对照图均保留在仓库外 `D:\T3code\pindou-tools\benchmark-v030\results-core5-spatial-20261214-02`）：
+
+| 样例 | 尺寸 | 色数 | 豆数 | 耗时 | 去背景 | 四项空间诊断：边界主色占比 / 前景触边率 / 最大连通块占比 / 前景包围盒面积比 |
+| :--- | :---: | ---: | ---: | ---: | :---: | :--- |
+| 熊抱兔子 | 44×54 | 14 | 2,376 | 707 ms | 是 | 0.529 / 0.053 / 0.909 / 0.963 |
+| pixel_grass | 42×42 | 2 | 1,764 | 551 ms | 否 | 0.922 / 0.063 / 0.003 / 1.000 |
+| pixel_jenny | 68×17 | 16 | 1,156 | 84 ms | 否 | 0.466 / 0.238 / 0.213 / 0.994 |
+| pizza | 51×68 | 16 | 3,468 | 745 ms | 否 | 0.119 / 0.415 / 0.943 / 1.000 |
+| coffee | 68×54 | 13 | 3,672 | 597 ms | 否 | 0.093 / 0.265 / 0.976 / 1.000 |
+
+熊兔边界四侧与背景色近似覆盖率为 top 0.949、right 0.888、bottom 0.949、left 1.000；主体前景不触边，主连通块占比 0.909；最终去除了边框背景和两个与主体分离的底角花朵。pixel_grass 虽然边界主色占比 0.922，但前景不成单一连通块（0.003），因此判为满幅纹理并完整保留。coffee / pizza 边界色分散、背景置信度不足，保留整图避免误挖主体；杯碟和披萨仍完整可辨。五张对照已逐图检查，满幅绿色纹理可见、横幅比例保留。逐图数值见上述本地 metrics 文件。
+
+| 项目 | 状态 | 结果 |
+| :--- | :---: | :--- |
+| 主体 / 满幅纹理回归测试 | ✅ | 熊兔走去背景路径，pixel_grass 走整图保留路径；含四项空间诊断字段断言。 |
+| `flutter analyze --no-pub` | ✅ | `No issues found!`。 |
+| `flutter test --no-pub --concurrency=1` | ✅ | 80 项通过。 |
+| 核心五张视觉门禁 | ✅ | 熊兔、pixel_grass、pixel_jenny、pizza、coffee 均复核；真实照片与线稿等非阻断类型限制不宣传成插画级干净。 |
+| Android APK | ✅ | `build/release-v0.3.0/PinDou-android.apk`，61,427,030 字节；`com.liquor8486.pindou` / `0.3.0` / versionCode `12`；本地 Supabase URL 与 publishable key 均在负载中，未发现 `service_role`。 |
+| Windows ZIP | ✅ | `build/release-v0.3.0/PinDou-windows-x64.zip`，13,842,497 字节；含 `pindou.exe`、Flutter runtime 与资源；本地 Supabase define 已核验。 |
+| Android 签名 | ✅ | Android Debug 签名证书 SHA-256 `6aa19a71e070c27ea065013e5e8d40aea3477e965018d1b787b53ea30661e3a5`，与 v0.2.9 相同。 |
+| SHA-256 | ✅ 本地 | APK `3930202a281a88b054d6e601197c5cc73731a2c3162e2c8bbbc834c7fc2b8915`；Windows ZIP `12b4ac6175ec28b3dd549144a5ba3c8372cced9cbb178360afc56bb4486bb3fe`；SHA256SUMS.txt 自身 `8d1fddce3ac62cc85742c00500ca330624736c05583599fece7cf887b25bc2b8`。清单已重算验证前两项。 |
+| Release / CI / 真机 | ⏳ | 本地构建完成；commit/push、CI、公开 Release 与 latest 直链验证待完成。Android 真机**待真机验证**。 |
 
 ## v0.2.9 最终候选发布收尾
 

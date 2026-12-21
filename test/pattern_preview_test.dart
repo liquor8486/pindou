@@ -1,10 +1,12 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:image/image.dart' as img;
 import 'package:material_ui/material_ui.dart';
 import 'package:pindou/src/domain/bead_color.dart';
 import 'package:pindou/src/domain/pattern_exporter.dart';
 import 'package:pindou/src/domain/pattern_preview.dart';
 import 'package:pindou/src/domain/pattern_sheet.dart';
 import 'package:pindou/src/features/pattern/pattern_page.dart';
+import 'package:pindou/src/widgets/transparency_checkerboard.dart';
 
 BeadColor _color(String code, int red, int green, int blue) => BeadColor(
   code: code,
@@ -27,12 +29,38 @@ PatternSheet _sheet() {
 }
 
 void main() {
+  test('transparent export remains clear while previews use neutral gray', () {
+    final decoded = img.decodePng(PatternExporter.render(_sheet()))!;
+    expect(decoded.getPixel(10, 60).a, 0);
+    expect(TransparencyCheckerboard.lightCell, const Color(0xFFC9CCD1));
+    expect(TransparencyCheckerboard.darkCell, const Color(0xFFB8BCC2));
+  });
+
   test('preview PNG matches the existing labeled export raster', () async {
     final sheet = _sheet();
     final preview = await renderPatternPreview(sheet);
     final exported = PatternExporter.render(sheet, cellPixels: 44);
     expect(preview, orderedEquals(exported));
   });
+
+  test(
+    'rectangular preview renders actual width and transparent cells',
+    () async {
+      final coral = _color('A1', 235, 90, 70);
+      final sheet = PatternSheet(
+        width: 3,
+        height: 2,
+        cells: [coral, null, coral, coral, coral, null],
+        palette: [coral],
+      );
+      final preview = await renderPatternPreview(sheet);
+      final decoded = img.decodePng(preview)!;
+
+      expect(decoded.width / decoded.height, 1.5);
+      expect(decoded.getPixel(50, 20).a, 0);
+      expect(decoded.getPixel(50, 60).a, 255);
+    },
+  );
 
   testWidgets(
     'pattern preview remains an image through max zoom and resets on double tap',
@@ -59,6 +87,7 @@ void main() {
       await tester.pumpAndSettle();
       final imageFinder = find.byKey(const Key('pattern-preview-image'));
       expect(imageFinder, findsOneWidget);
+      expect(find.byType(TransparencyCheckerboard), findsOneWidget);
 
       final center = tester.getCenter(imageFinder);
       await tester.tapAt(center);

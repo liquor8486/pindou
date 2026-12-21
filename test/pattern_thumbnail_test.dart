@@ -7,6 +7,7 @@ import 'package:pindou/src/data/pattern_record.dart';
 import 'package:pindou/src/domain/bead_color.dart';
 import 'package:pindou/src/features/library/pattern_thumbnail.dart';
 import 'package:pindou/src/services/pattern_thumbnail_cache.dart';
+import 'package:pindou/src/widgets/transparency_checkerboard.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -95,6 +96,32 @@ void main() {
     },
   );
 
+  test('rectangular thumbnail keeps aspect and transparent cells', () async {
+    final palette = await BeadPalette.load();
+    final first = palette.colors.first;
+    final cache = PatternThumbnailCache(cacheDirectory: () async => root);
+    final now = DateTime.utc(2026, 12, 15);
+    final record = PatternRecord(
+      id: 'rect-thumbnail',
+      userId: null,
+      name: '3×2 图纸',
+      width: 3,
+      height: 2,
+      cells: [first.code, null, null, null, first.code, null],
+      colorCounts: {first.code: 2},
+      createdAt: now,
+      updatedAt: now,
+      deletedAt: null,
+      syncStatus: PatternSyncStatus.localOnly,
+      lastSyncError: null,
+    );
+
+    final preview = image.decodePng((await cache.load(record))!)!;
+    expect((preview.width, preview.height), (3, 2));
+    expect(preview.getPixel(1, 0).a, 0);
+    expect(preview.getPixel(1, 1).a, 255);
+  });
+
   test('unavailable disk cache still permits a preview', () async {
     final palette = await BeadPalette.load();
     final record = _record(
@@ -128,6 +155,7 @@ void main() {
           ),
         ),
       );
+      expect(find.byType(TransparencyCheckerboard), findsOneWidget);
       final fallback = find.byIcon(Icons.grid_4x4_rounded);
       expect(fallback, findsOneWidget);
       expect(tester.getSize(fallback), const Size(50, 50));

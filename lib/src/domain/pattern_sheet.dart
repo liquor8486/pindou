@@ -2,14 +2,24 @@ import 'bead_color.dart';
 
 class PatternSheet {
   const PatternSheet({
-    required this.size,
+    int? size,
+    int? width,
+    int? height,
     required this.cells,
     required this.palette,
-  });
+  }) : width = width ?? size ?? 0,
+       height = height ?? size ?? 0;
 
-  final int size;
+  /// Number of columns. Older callers can continue to pass [size] for a
+  /// square sheet; new sheets store independent dimensions.
+  final int width;
+  final int height;
   final List<BeadColor?> cells;
   final List<BeadColor> palette;
+
+  /// Compatibility alias for code which only needs the grid's long edge.
+  /// Cell indexing and persistence must use [width] and [height].
+  int get size => width > height ? width : height;
 
   int get beadCount => cells.whereType<BeadColor>().length;
 
@@ -21,5 +31,5 @@ class PatternSheet {
     return counts;
   }
 
-  BeadColor? colorAt(int row, int column) => cells[row * size + column];
+  BeadColor? colorAt(int row, int column) => cells[row * width + column];
 }

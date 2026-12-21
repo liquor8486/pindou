@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../data/pattern_record.dart';
 import '../../services/pattern_thumbnail_cache.dart';
 import '../../theme.dart';
+import '../../widgets/transparency_checkerboard.dart';
 
 class PatternThumbnail extends StatefulWidget {
   const PatternThumbnail({required this.record, this.cache, super.key});
@@ -39,8 +40,7 @@ class _PatternThumbnailState extends State<PatternThumbnail> {
       borderRadius: BorderRadius.circular(16),
       child: SizedBox.square(
         dimension: 50,
-        child: ColoredBox(
-          color: const Color(0xFFE5EFE1),
+        child: TransparencyCheckerboard(
           child: FutureBuilder<Uint8List?>(
             future: _thumbnail,
             builder: (context, snapshot) {
