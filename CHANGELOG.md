@@ -8,7 +8,7 @@
 - 支持透明空格以及宽高独立保存；透明格不参与色号或豆数统计。图纸预览和缩略图使用中灰棋盘衬底，PNG 空格仍为透明；旧正方形图纸保持打开、导出与同步兼容。
 - 背景识别结合四边颜色分布、前景触边比例、最大连通块占比与前景包围盒占比。核心五图复核：熊兔 44×54/14 色、pixel_grass 42×42/2 色、pixel_jenny 68×17/16 色、pizza 51×68/16 色、coffee 68×54/13 色；熊兔去背景并移除分离底角装饰，满幅草地整图保留，边界不确定的咖啡/披萨整图保留以免误挖主体。
 - 已知限制：线稿、真人/宠物照片与风景不保证达到平涂插画的色块整洁度；自动基准和桌面视觉复核不代替 Android 真机验收。
-- 固定五图本地对照、`flutter analyze --no-pub` 与 80 项 `flutter test --no-pub --concurrency=1` 已通过。Release APK / Windows ZIP 已构建并完成 SHA-256 本地核对，APK 证书与 v0.2.9 一致；CI 与公开 Release 状态以 `PROGRESS.md` 收尾记录为准；Android 真机**待真机验证**。
+- 固定五图本地对照、`flutter analyze --no-pub` 与 80 项 `flutter test --no-pub --concurrency=1` 已通过；[GitHub CI](https://github.com/liquor8486/pindou/actions/runs/50788051797) 通过。[v0.3.0 Release](https://github.com/liquor8486/pindou/releases/tag/v0.3.0) 为 Latest、非预发布，三资产的 latest 直链均完整下载并按 SHA-256 核验；APK 证书与 v0.2.9 一致。Android 真机**待真机验证**。
 
 ## [0.2.9] — 发布验收
 

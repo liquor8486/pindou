@@ -30,7 +30,11 @@
 | Windows ZIP | ✅ | `build/release-v0.3.0/PinDou-windows-x64.zip`，13,842,497 字节；含 `pindou.exe`、Flutter runtime 与资源；本地 Supabase define 已核验。 |
 | Android 签名 | ✅ | Android Debug 签名证书 SHA-256 `6aa19a71e070c27ea065013e5e8d40aea3477e965018d1b787b53ea30661e3a5`，与 v0.2.9 相同。 |
 | SHA-256 | ✅ 本地 | APK `3930202a281a88b054d6e601197c5cc73731a2c3162e2c8bbbc834c7fc2b8915`；Windows ZIP `12b4ac6175ec28b3dd549144a5ba3c8372cced9cbb178360afc56bb4486bb3fe`；SHA256SUMS.txt 自身 `8d1fddce3ac62cc85742c00500ca330624736c05583599fece7cf887b25bc2b8`。清单已重算验证前两项。 |
-| Release / CI / 真机 | ⏳ | 本地构建完成；commit/push、CI、公开 Release 与 latest 直链验证待完成。Android 真机**待真机验证**。 |
+| Commit / push | ✅ | `7b2ca26` 已推送至 `main`；本地配置文件不在 Git 跟踪列表。 |
+| GitHub CI | ✅ | [Flutter CI run 50788051797](https://github.com/liquor8486/pindou/actions/runs/50788051797) 的 Analyze 与 Test 均通过。 |
+| GitHub Release | ✅ | [v0.3.0](https://github.com/liquor8486/pindou/releases/tag/v0.3.0) 已公开、Latest、非预发布；APK / Windows ZIP / SHA256SUMS 三资产已上传。 |
+| Latest 直链 | ✅ | 三项均完整 GET 成功；下载副本大小分别为 61,427,030 / 13,842,497 / 174 字节。下载 APK 与 ZIP SHA-256 均匹配 SHA256SUMS，发布资产与本地构建哈希一致。 |
+| Android 真机 | ⏳ | **待真机验证**；未把桌面图像基准或自动化测试当作设备验收。 |
 
 ## v0.2.9 最终候选发布收尾
 
