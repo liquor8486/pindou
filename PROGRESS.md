@@ -36,7 +36,7 @@
 | Windows Release ZIP | ✅ | `build/release-v0.3.1/PinDou-windows-x64.zip`；包含 Windows Release runner |
 | 本地资产校验 | ✅ | APK `55e32f7d557983f13ddba0ac0583e2bc3341aedbb7313dab987cde71b46dd65b`；ZIP `ee952ad5f1726d4e04150a95f190c0e0ba94441d6cdbb276770cc969b654b252`；清单自身 `7e557adff7cd83e86fbd599cf870e31b6c918b406271840a0328fd28861ce4d0` |
 | 真机同路径验证 | ⏳ | Windows/widget 选择器模拟已完成；Android 真机录屏待验证 |
-| CI | ⏳ | 提交后等待 GitHub Actions |
+| CI | ✅ | [Flutter CI run 51087213366](https://github.com/liquor8486/pindou/actions/runs/51087213366)：Analyze 与 Test 通过 |
 | Release v0.3.1 | ⏳ | 通过最终全量测试和 CI 后构建/发布；三资产待生成 |
 
 ## v0.3.0 自适应主体图纸收尾
