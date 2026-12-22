@@ -152,7 +152,7 @@ class SubjectPatternGenerator {
       );
     }
 
-    final cropped = img.copyCrop(
+    var cropped = img.copyCrop(
       source,
       x: bounds.$1,
       y: bounds.$2,
@@ -160,6 +160,12 @@ class SubjectPatternGenerator {
       height: bounds.$4 - bounds.$2 + 1,
     );
     if (retainedSubjectMask != null) {
+      // Ensure the final quantizer receives a real alpha channel for holes.
+      cropped = cropped.convert(
+        format: img.Format.uint8,
+        numChannels: 4,
+        withPalette: false,
+      );
       for (var y = bounds.$2; y <= bounds.$4; y++) {
         for (var x = bounds.$1; x <= bounds.$3; x++) {
           if (retainedSubjectMask[y * source.width + x] != 0) continue;
@@ -168,7 +174,31 @@ class SubjectPatternGenerator {
       }
     }
 
-    final complexity = _estimateComplexity(cropped);
+    // Estimate complexity from the retained subject, not from the removed
+    // border/background. Otherwise a large flat background can make a simple
+    // illustration look like a complex photo and inflate the grid.
+    img.Image complexitySource = cropped;
+    if (retainedSubjectMask != null) {
+      complexitySource = cropped.convert(
+        format: img.Format.uint8,
+        numChannels: 4,
+        withPalette: false,
+      );
+      for (var y = bounds.$2; y <= bounds.$4; y++) {
+        for (var x = bounds.$1; x <= bounds.$3; x++) {
+          if (retainedSubjectMask[y * source.width + x] != 0) continue;
+          complexitySource.setPixelRgba(
+            x - bounds.$1,
+            y - bounds.$2,
+            255,
+            255,
+            255,
+            0,
+          );
+        }
+      }
+    }
+    final complexity = _estimateComplexity(complexitySource);
     final referenceLongEdge = _referenceLongEdge(
       analysis.type,
       complexity,
@@ -190,12 +220,17 @@ class SubjectPatternGenerator {
         ? math.max(1, (longEdge / aspect).round())
         : longEdge;
 
+    final isolated = retainedSubjectMask != null;
+    final colorBudget = isolated && complexity != SubjectComplexity.complex
+        ? math.min(14, _maxColors(analysis.type, complexity))
+        : _maxColors(analysis.type, complexity);
     final quantized = RegionPatternQuantizer.generate(
       source: cropped,
       width: width,
       height: height,
       palette: colors,
-      maxColors: _maxColors(analysis.type, complexity),
+      maxColors: colorBudget,
+      alignContours: isolated && analysis.type != SubjectImageType.pixelArt,
       analysis: analysis,
     );
     final cells = quantized.cells;
@@ -219,7 +254,7 @@ class SubjectPatternGenerator {
       'outputWidth': width,
       'outputHeight': height,
       'referenceLongEdge': referenceLongEdge,
-      'maxColors': _maxColors(analysis.type, complexity),
+      'maxColors': colorBudget,
       'segmentationRegions': quantized.segmentationRegions,
       'backgroundRemoved': actualBackgroundRemoved,
     };
@@ -319,7 +354,11 @@ class SubjectPatternGenerator {
         SubjectComplexity.medium => 18,
         SubjectComplexity.complex => 24,
       },
-      SubjectImageType.photograph => 24,
+      SubjectImageType.photograph => switch (complexity) {
+        SubjectComplexity.simple => 12,
+        SubjectComplexity.medium => 18,
+        SubjectComplexity.complex => 24,
+      },
     };
   }
 
@@ -1058,8 +1097,10 @@ class SubjectPatternGenerator {
     }
     final foregroundCount = pixels.where((pixel) => pixel.$4).length;
     if (foregroundCount == 0) return SubjectComplexity.simple;
-    final supportedColors = bins.values
-        .where((count) => count / foregroundCount >= .004)
+    // Anti-aliased edges create many tiny bins after resizing. Complexity is
+    // based on durable colors, while the fine-bin count remains diagnostic.
+    final coreColors = bins.values
+        .where((count) => count / foregroundCount >= .01)
         .length;
     var edgeCount = 0;
     var edgePairs = 0;
@@ -1093,10 +1134,10 @@ class SubjectPatternGenerator {
     final featureDensity = foregroundPixels == 0
         ? 0.0
         : compactFeatureCount / foregroundPixels;
-    if (supportedColors <= 14 && edgeDensity <= .25 && featureDensity <= .38) {
+    if (coreColors <= 14 && edgeDensity <= .25 && featureDensity <= .38) {
       return SubjectComplexity.simple;
     }
-    if (supportedColors <= 32 && edgeDensity <= .43) {
+    if (coreColors <= 32 && edgeDensity <= .43) {
       return SubjectComplexity.medium;
     }
     return SubjectComplexity.complex;

@@ -143,6 +143,53 @@ void main() {
     },
   );
 
+  testWidgets('15 inventory rows and export share one vertical scroll', (
+    tester,
+  ) async {
+    final colors = List.generate(15, (i) => _color('A$i', i, 100, 20));
+    final sheet = PatternSheet(
+      width: 3,
+      height: 5,
+      cells: colors,
+      palette: colors,
+    );
+    final controller = TabController(
+      length: 2,
+      initialIndex: 1,
+      vsync: const TestVSync(),
+    );
+    addTearDown(controller.dispose);
+    var tapped = false;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SafeArea(
+            child: ListView(
+              children: [
+                PatternResultTabs(
+                  sheet: sheet,
+                  controller: controller,
+                  onShare: () => tapped = true,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    final scroll = find.byWidgetPredicate(
+      (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
+    );
+    expect(scroll, findsOneWidget);
+    final button = find.text('导出并分享图纸图片');
+    expect(button.hitTestable(), findsNothing);
+    await tester.scrollUntilVisible(button, 200, scrollable: scroll);
+    await tester.pumpAndSettle();
+    expect(find.text('MARD A14').hitTestable(), findsOneWidget);
+    await tester.tap(button);
+    expect(tapped, isTrue);
+  });
+
   testWidgets('result tabs switch only by tapping, not by horizontal swipes', (
     tester,
   ) async {
@@ -167,7 +214,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.drag(find.byType(IndexedStack), const Offset(-240, 0));
+    await tester.drag(find.byType(PatternViewer), const Offset(-240, 0));
     await tester.pumpAndSettle();
     expect(controller.index, 0);
 
@@ -176,7 +223,7 @@ void main() {
     expect(controller.index, 1);
     expect(find.text('共 2 种颜色 · 3 颗拼豆'), findsOneWidget);
 
-    await tester.drag(find.byType(IndexedStack), const Offset(240, 0));
+    await tester.drag(find.text('MARD A1'), const Offset(240, 0));
     await tester.pumpAndSettle();
     expect(controller.index, 1);
   });

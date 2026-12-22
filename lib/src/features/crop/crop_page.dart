@@ -328,6 +328,10 @@ class _CropPageState extends State<CropPage> {
         .round();
     final height = (crop.height / displayedImageRect.height * _sourceHeight)
         .round();
+    // Full-frame confirmation and automatic generation use identical bytes.
+    if (x == 0 && y == 0 && width == _sourceWidth && height == _sourceHeight) {
+      return widget.imageBytes;
+    }
     return compute<Map<String, Object?>, Uint8List>(
       _cropOriginalInBackground,
       <String, Object?>{

@@ -1,8 +1,43 @@
 # 当前进度
 
-更新时间：2026-12-14（Asia/Shanghai）
+更新时间：2026-12-22（Asia/Shanghai）
 
-当前源码版本：0.3.0+12。
+当前源码版本：0.3.1+13。
+
+## v0.3.1 真机验收修复
+
+本轮从已发布 v0.3.0 开始，只修复背景空格、人物对齐/轮廓和用量清单滚动；未重做自适应尺寸、数据结构、导出、同步或更新链路。
+
+### 变更
+
+1. **真机路径与基准路径一致**：`image_picker` 不再传入会触发压缩的 `imageQuality`；默认“使用此裁剪”若覆盖整张图直接返回原始字节，与首页自动生成使用同一输入。
+2. **背景空格保真**：主体裁图先转换成 RGBA 再写掩膜；量化时透明采样保持空格，不会回填 H2。主体内部白色仍是有色格。空格语义沿用现有 `PatternSheet`、用量、PNG 和本地/云端 JSON。
+3. **人物对齐**：主体场景启用确定性小范围网格相位搜索；以源图边缘/细节覆盖评分选择偏移，区域色块使用一致的候选中心并保留连续轮廓。复杂度从已保留主体估算，并按耐久主色忽略抗锯齿低频颜色。
+4. **用量滚动**：`PatternResultTabs` 不再嵌套 `ListView`；用量清单完整展开，由结果页外层唯一纵向 `ListView` 负责滚动，导出按钮位于同一滚动流中。
+
+### 真机同路径（Windows/widget 模拟选择器）验收
+
+输入：`D:\T3code\pindou-tools\real-corpus\illustration-bear.png`，通过 `HomePage → ImagePicker fake → PatternPage → CropPage 默认确认 → 生成`，不是 Android 真机。
+
+| 档位 | 尺寸 | 色数 | 豆数 | 透明空格 | H2 是否出现 | 视觉复核 |
+| :--- | :---: | ---: | ---: | ---: | :--- | :--- |
+| 默认 | 44×54 | 14 | 1,731 | 645 | 否 | 熊/兔主体居中，兔白区与空格可区分，眼鼻/耳朵可见，棕色成片，角落花朵未保留 |
+| 更精细 | 48×60 | 14 | 2,099 | 781 | 否 | 比例保持，细节更密，透明空格仍可见 |
+
+对照图、原图并排图和 metrics 只保存于仓库外 `D:\T3code\pindou-tools\accept031\`，没有提交基准原图或诊断文件。默认裁剪输出与首页自动生成逐格一致；RGB 无 alpha 回归同时断言：空格不计 inventory、PNG 透明、PatternRecord 同步往返保留 `null` 空格。桌面核心五图复核结果（仓库外）为熊兔 44×54/14 色/1,731 颗、pixel_grass 42×42/2 色、pixel_jenny 68×17/10 色、pizza 51×68/14 色、coffee 68×54/12 色；原图不上传。
+
+### 验收状态
+
+| 项目 | 状态 | 结果 |
+| :--- | :---: | :--- |
+| `flutter analyze --no-pub` | ✅ | `No issues found!` |
+| `flutter test --no-pub --concurrency=1` | ✅ | 83 项通过 |
+| Android Release APK | ✅ | `build/release-v0.3.1/PinDou-android.apk`；`0.3.1` / versionCode `13`；APK 证书 SHA-256 `6aa19a71e070c27ea065013e5e8d40aea3477e965018d1b787b53ea30661e3a5`，与 v0.3.0 一致 |
+| Windows Release ZIP | ✅ | `build/release-v0.3.1/PinDou-windows-x64.zip`；包含 Windows Release runner |
+| 本地资产校验 | ✅ | APK `55e32f7d557983f13ddba0ac0583e2bc3341aedbb7313dab987cde71b46dd65b`；ZIP `ee952ad5f1726d4e04150a95f190c0e0ba94441d6cdbb276770cc969b654b252`；清单自身 `7e557adff7cd83e86fbd599cf870e31b6c918b406271840a0328fd28861ce4d0` |
+| 真机同路径验证 | ⏳ | Windows/widget 选择器模拟已完成；Android 真机录屏待验证 |
+| CI | ⏳ | 提交后等待 GitHub Actions |
+| Release v0.3.1 | ⏳ | 通过最终全量测试和 CI 后构建/发布；三资产待生成 |
 
 ## v0.3.0 自适应主体图纸收尾
 

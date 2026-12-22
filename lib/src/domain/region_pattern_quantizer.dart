@@ -83,7 +83,15 @@ class RegionPatternQuantizer {
           final next = probe.getPixel(x + 1, y, reusable);
           if (next.a.toInt() > 8) {
             edgePairs++;
-            if (_deltaRgb(r, g, b, next.r.toInt(), next.g.toInt(), next.b.toInt()) >= 28) {
+            if (_deltaRgb(
+                  r,
+                  g,
+                  b,
+                  next.r.toInt(),
+                  next.g.toInt(),
+                  next.b.toInt(),
+                ) >=
+                28) {
               edgeCount++;
             }
           }
@@ -92,7 +100,15 @@ class RegionPatternQuantizer {
           final next = probe.getPixel(x, y + 1, reusable);
           if (next.a.toInt() > 8) {
             edgePairs++;
-            if (_deltaRgb(r, g, b, next.r.toInt(), next.g.toInt(), next.b.toInt()) >= 28) {
+            if (_deltaRgb(
+                  r,
+                  g,
+                  b,
+                  next.r.toInt(),
+                  next.g.toInt(),
+                  next.b.toInt(),
+                ) >=
+                28) {
               edgeCount++;
             }
           }
@@ -131,6 +147,7 @@ class RegionPatternQuantizer {
     required List<BeadColor> palette,
     required int maxColors,
     required SubjectImageAnalysis analysis,
+    bool alignContours = false,
   }) {
     if (palette.isEmpty || width <= 0 || height <= 0) {
       throw ArgumentError('图纸尺寸和色卡必须有效');
@@ -140,7 +157,8 @@ class RegionPatternQuantizer {
       source,
       width: width * samplesPerCell,
       height: height * samplesPerCell,
-      interpolation: analysis.type == SubjectImageType.pixelArt
+      interpolation:
+          (alignContours || analysis.type == SubjectImageType.pixelArt)
           ? img.Interpolation.nearest
           : img.Interpolation.linear,
     );
@@ -167,7 +185,9 @@ class RegionPatternQuantizer {
         .map((entry) => _Point.fromMass(entry.key, entry.value))
         .toList(growable: false);
     final regionBudget = math.min(maxColors, points.length);
-    final centers = _medianCut(points, regionBudget);
+    final centers = alignContours
+        ? _subjectCenters(points, regionBudget)
+        : _medianCut(points, regionBudget);
     final pixelRegions = List<int>.filled(work.width * work.height, -1);
     final regionWeights = List<int>.filled(centers.length, 0);
     final regionSums = List<_Lab>.generate(
@@ -199,7 +219,8 @@ class RegionPatternQuantizer {
       for (var x = 0; x < work.width; x++) {
         final pixel = work.getPixel(x, y, reusable);
         if (pixel.a.toInt() <= 1) continue;
-        final key = ((pixel.r.toInt() >> 3) << 10) |
+        final key =
+            ((pixel.r.toInt() >> 3) << 10) |
             ((pixel.g.toInt() >> 3) << 5) |
             (pixel.b.toInt() >> 3);
         pixelRegions[y * work.width + x] = colorToRegion[key]!;
@@ -227,12 +248,13 @@ class RegionPatternQuantizer {
     final mergedLabs = List<_Lab>.from(regionLabs);
     final links = adjacency.keys.toList()
       ..sort((a, b) {
-        final byDistance = _distanceSquared(
-          regionLabs[a >> 16],
-          regionLabs[a & 0xffff],
-        ).compareTo(
-          _distanceSquared(regionLabs[b >> 16], regionLabs[b & 0xffff]),
-        );
+        final byDistance =
+            _distanceSquared(
+              regionLabs[a >> 16],
+              regionLabs[a & 0xffff],
+            ).compareTo(
+              _distanceSquared(regionLabs[b >> 16], regionLabs[b & 0xffff]),
+            );
         return byDistance != 0 ? byDistance : a.compareTo(b);
       });
     final mergeLimit = switch (analysis.type) {
@@ -245,7 +267,9 @@ class RegionPatternQuantizer {
       var first = _find(parent, link >> 16);
       var second = _find(parent, link & 0xffff);
       if (first == second) continue;
-      final distance = math.sqrt(_distanceSquared(mergedLabs[first], mergedLabs[second]));
+      final distance = math.sqrt(
+        _distanceSquared(mergedLabs[first], mergedLabs[second]),
+      );
       if (distance > mergeLimit) continue;
       if (mergedWeights[first] < mergedWeights[second]) {
         final swap = first;
@@ -270,14 +294,24 @@ class RegionPatternQuantizer {
       (_) => <int, int>{},
       growable: false,
     );
+    final phase = alignContours
+        ? _choosePhase(
+            pixelRegions,
+            regionLabs,
+            work.width,
+            work.height,
+            samplesPerCell,
+          )
+        : (0, 0);
+    final totalCounts = List<int>.filled(width * height, 0);
     final opaqueCounts = List<int>.filled(width * height, 0);
     for (var y = 0; y < work.height; y++) {
       for (var x = 0; x < work.width; x++) {
-        final pixel = work.getPixel(x, y, reusable);
-        if (pixel.a.toInt() <= 1) continue;
-        final row = y ~/ samplesPerCell;
-        final column = x ~/ samplesPerCell;
+        // Edge cells absorb the partial strip; never crop off a feature.
+        final row = ((y + phase.$2) ~/ samplesPerCell).clamp(0, height - 1);
+        final column = ((x + phase.$1) ~/ samplesPerCell).clamp(0, width - 1);
         final cell = row * width + column;
+        totalCounts[cell]++;
         final region = pixelRegions[y * work.width + x];
         if (region < 0) continue;
         final root = _find(parent, region);
@@ -287,17 +321,22 @@ class RegionPatternQuantizer {
     }
     final output = List<BeadColor?>.filled(width * height, null);
     for (var cell = 0; cell < output.length; cell++) {
-      if (opaqueCounts[cell] == 0) continue;
+      if (opaqueCounts[cell] * 2 < totalCounts[cell] ||
+          opaqueCounts[cell] == 0) {
+        continue;
+      }
       final counts = cellCounts[cell];
       if (counts.isEmpty) continue;
-      final selected = counts.entries.reduce((a, b) => a.value >= b.value ? a : b).key;
+      final selected = counts.entries
+          .reduce((a, b) => a.value >= b.value ? a : b)
+          .key;
       output[cell] = regionColors[selected];
     }
 
     // A continuous high-contrast source region that crosses a cell boundary
     // may occupy less than half a cell. Preserve that line/detail only when a
     // neighboring cell independently supports the same segmented region.
-    if (analysis.type != SubjectImageType.photograph) {
+    if (alignContours || analysis.type != SubjectImageType.photograph) {
       _preserveSupportedContours(
         output,
         cellCounts,
@@ -309,11 +348,88 @@ class RegionPatternQuantizer {
         analysis.type == SubjectImageType.lineArt ? .075 : .11,
       );
     }
-    final roots = <int>{for (var i = 0; i < centers.length; i++) _find(parent, i)};
+    final roots = <int>{
+      for (var i = 0; i < centers.length; i++) _find(parent, i),
+    };
     return RegionQuantizationResult(
       cells: List<BeadColor?>.unmodifiable(output),
       segmentationRegions: roots.length,
     );
+  }
+
+  // Seed with the most frequent source bin, then prioritize colors which
+  // represent real area and are poorly explained by the current palette.
+  // This avoids spending median-cut boxes on subtle shades of the same fill.
+  static List<_Lab> _subjectCenters(List<_Point> points, int budget) {
+    final centers = [points.reduce((a, b) => a.weight >= b.weight ? a : b).lab];
+    final distances = List.filled(points.length, double.infinity);
+    while (centers.length < budget) {
+      var best = -1.0, selected = 0;
+      for (var i = 0; i < points.length; i++) {
+        distances[i] = math.min(
+          distances[i],
+          _distanceSquared(points[i].lab, centers.last),
+        );
+        final score = distances[i] * math.sqrt(points[i].weight);
+        if (score > best) {
+          best = score;
+          selected = i;
+        }
+      }
+      if (best <= 0) break;
+      centers.add(points[selected].lab);
+    }
+    return centers;
+  }
+
+  // Score nine phases on the same segmented samples. A thin dark stroke or
+  // compact feature with lighter neighbors on opposing sides contributes most
+  // when centred across its narrow axis. Silhouette boundaries also favor
+  // phases that put a boundary between cells rather than through a cell.
+  static (int, int) _choosePhase(
+    List<int> regions,
+    List<_Lab> labs,
+    int width,
+    int height,
+    int step,
+  ) {
+    final xScores = List.filled(3, 0.0), yScores = List.filled(3, 0.0);
+    for (var y = 0; y < height; y++) {
+      for (var x = 0; x < width; x++) {
+        final i = y * width + x, region = regions[i];
+        if (region < 0) continue;
+        for (var axis = 0; axis < 2; axis++) {
+          final p = axis == 0 ? x : y;
+          final n = axis == 0 ? width : height;
+          final stride = axis == 0 ? 1 : width;
+          final scores = axis == 0 ? xScores : yScores;
+          if (p < 2 || p >= n - 2) continue;
+          final a = regions[i - 2 * stride], b = regions[i + 2 * stride];
+          final l = labs[region].l;
+          final contrast = math.min(
+            a < 0 ? 100 - l : (labs[a].l - l).abs(),
+            b < 0 ? 100 - l : (labs[b].l - l).abs(),
+          );
+          final boundary = regions[i + stride] < 0;
+          if (contrast < 15 && !boundary) continue;
+          for (var k = -1; k <= 1; k++) {
+            final offset = ((p + k) % step + step) % step;
+            final centerWeight = 1 - ((offset + .5) / step - .5).abs() * 2;
+            if (contrast >= 15) scores[k + 1] += contrast * centerWeight;
+            if (boundary && offset == step - 1) scores[k + 1] += 10;
+          }
+        }
+      }
+    }
+    int best(List<double> scores) {
+      var index = 1;
+      for (final k in [0, 2]) {
+        if (scores[k] > scores[index]) index = k;
+      }
+      return index - 1;
+    }
+
+    return (best(xScores), best(yScores));
   }
 
   static void _preserveSupportedContours(
@@ -326,11 +442,17 @@ class RegionPatternQuantizer {
     int height,
     double minimumCoverage,
   ) {
-    final dominantLab = output.map((color) => color == null ? null : _labRgb(color.red, color.green, color.blue)).toList(growable: false);
+    final dominantLab = output
+        .map(
+          (color) => color == null
+              ? null
+              : _labRgb(color.red, color.green, color.blue),
+        )
+        .toList(growable: false);
     for (var row = 0; row < height; row++) {
       for (var column = 0; column < width; column++) {
         final cell = row * width + column;
-        if (opaqueCounts[cell] == 0) continue;
+        if (output[cell] == null) continue;
         var bestCode = -1;
         var bestShare = 0.0;
         for (final entry in counts[cell].entries) {
@@ -338,7 +460,10 @@ class RegionPatternQuantizer {
           if (share < minimumCoverage) continue;
           final bead = regionColors[entry.key];
           final lab = _labRgb(bead.red, bead.green, bead.blue);
-          if (dominantLab[cell] != null && _distanceSquared(lab, dominantLab[cell]!) < 22 * 22) continue;
+          if (dominantLab[cell] != null &&
+              _distanceSquared(lab, dominantLab[cell]!) < 22 * 22) {
+            continue;
+          }
           if (bead.red + bead.green + bead.blue > 315) continue;
           var supported = false;
           for (final next in <int>[
@@ -348,7 +473,8 @@ class RegionPatternQuantizer {
             if (column + 1 < width) cell + 1,
           ]) {
             if (counts[next].containsKey(entry.key) &&
-                counts[next][entry.key]! / math.max(1, opaqueCounts[next]) >= minimumCoverage) {
+                counts[next][entry.key]! / math.max(1, opaqueCounts[next]) >=
+                    minimumCoverage) {
               supported = true;
               break;
             }
@@ -394,7 +520,8 @@ class RegionPatternQuantizer {
             : ranges.$2 >= ranges.$3
             ? 1
             : 2;
-        final score = <double>[ranges.$1, ranges.$2, ranges.$3][axis] *
+        final score =
+            <double>[ranges.$1, ranges.$2, ranges.$3][axis] *
             math.sqrt(box.fold<int>(0, (sum, point) => sum + point.weight));
         if (score > selectedScore) {
           selectedScore = score;
@@ -405,7 +532,9 @@ class RegionPatternQuantizer {
       if (selectedBox < 0) break;
       final box = boxes.removeAt(selectedBox)
         ..sort((a, b) {
-          final value = a.lab.axis(selectedAxis).compareTo(b.lab.axis(selectedAxis));
+          final value = a.lab
+              .axis(selectedAxis)
+              .compareTo(b.lab.axis(selectedAxis));
           return value != 0 ? value : a.key.compareTo(b.key);
         });
       final total = box.fold<int>(0, (sum, point) => sum + point.weight);
@@ -419,20 +548,24 @@ class RegionPatternQuantizer {
       boxes.add(box.sublist(0, split));
       boxes.add(box.sublist(split));
     }
-    return boxes.map((box) {
-      var sum = const _Lab(0, 0, 0);
-      var weight = 0;
-      for (final point in box) {
-        sum = sum + point.lab * point.weight;
-        weight += point.weight;
-      }
-      return sum / math.max(1, weight);
-    }).toList(growable: false);
+    return boxes
+        .map((box) {
+          var sum = const _Lab(0, 0, 0);
+          var weight = 0;
+          for (final point in box) {
+            sum = sum + point.lab * point.weight;
+            weight += point.weight;
+          }
+          return sum / math.max(1, weight);
+        })
+        .toList(growable: false);
   }
 
   static (double, double, double) _ranges(List<_Point> points) {
     var minL = double.infinity, minA = double.infinity, minB = double.infinity;
-    var maxL = -double.infinity, maxA = -double.infinity, maxB = -double.infinity;
+    var maxL = -double.infinity,
+        maxA = -double.infinity,
+        maxB = -double.infinity;
     for (final point in points) {
       minL = math.min(minL, point.lab.l);
       maxL = math.max(maxL, point.lab.l);
@@ -489,9 +622,13 @@ class RegionPatternQuantizer {
               final counts = <int, int>{};
               for (var dy = 0; dy < block; dy++) {
                 for (var dx = 0; dx < block; dx++) {
-                  final pixel = source.getPixel(offsetX + column * block + dx, offsetY + row * block + dy);
+                  final pixel = source.getPixel(
+                    offsetX + column * block + dx,
+                    offsetY + row * block + dy,
+                  );
                   if (pixel.a.toInt() <= 1) continue;
-                  final key = ((pixel.r.toInt() >> 4) << 8) |
+                  final key =
+                      ((pixel.r.toInt() >> 4) << 8) |
                       ((pixel.g.toInt() >> 4) << 4) |
                       (pixel.b.toInt() >> 4);
                   counts.update(key, (count) => count + 1, ifAbsent: () => 1);
@@ -500,7 +637,9 @@ class RegionPatternQuantizer {
               }
               final mode = counts.entries.isEmpty
                   ? 0
-                  : counts.entries.reduce((a, b) => a.value >= b.value ? a : b).key;
+                  : counts.entries
+                        .reduce((a, b) => a.value >= b.value ? a : b)
+                        .key;
               matching += counts[mode] ?? 0;
               modes.add(mode);
               if (column > 0) {
@@ -513,7 +652,9 @@ class RegionPatternQuantizer {
           for (var row = 1; row < modeRows.length; row++) {
             for (var column = 0; column < columns; column++) {
               comparisons++;
-              if (modeRows[row][column] != modeRows[row - 1][column]) transitions++;
+              if (modeRows[row][column] != modeRows[row - 1][column]) {
+                transitions++;
+              }
             }
           }
           if (sampled == 0 || comparisons == 0) continue;
@@ -530,20 +671,28 @@ class RegionPatternQuantizer {
     return (bestScore, bestBlock);
   }
 
-  static int _chroma(int r, int g, int b) => math.max(r, math.max(g, b)) - math.min(r, math.min(g, b));
+  static int _chroma(int r, int g, int b) =>
+      math.max(r, math.max(g, b)) - math.min(r, math.min(g, b));
   static double _deltaRgb(int r1, int g1, int b1, int r2, int g2, int b2) =>
-      math.sqrt((r1 - r2) * (r1 - r2) + (g1 - g2) * (g1 - g2) + (b1 - b2) * (b1 - b2));
+      math.sqrt(
+        (r1 - r2) * (r1 - r2) + (g1 - g2) * (g1 - g2) + (b1 - b2) * (b1 - b2),
+      );
 
   static _Lab _labRgb(int red, int green, int blue) {
     double linear(int value) {
       final channel = value / 255;
-      return channel <= .04045 ? channel / 12.92 : math.pow((channel + .055) / 1.055, 2.4).toDouble();
+      return channel <= .04045
+          ? channel / 12.92
+          : math.pow((channel + .055) / 1.055, 2.4).toDouble();
     }
+
     final r = linear(red), g = linear(green), b = linear(blue);
     final x = (r * .4124564 + g * .3575761 + b * .1804375) / .95047;
     final y = r * .2126729 + g * .7151522 + b * .072175;
     final z = (r * .0193339 + g * .119192 + b * .9503041) / 1.08883;
-    double f(double value) => value > .008856451679 ? math.pow(value, 1 / 3).toDouble() : 7.787037 * value + 16 / 116;
+    double f(double value) => value > .008856451679
+        ? math.pow(value, 1 / 3).toDouble()
+        : 7.787037 * value + 16 / 116;
     final fx = f(x), fy = f(y), fz = f(z);
     return _Lab(116 * fy - 16, 500 * (fx - fy), 200 * (fy - fz));
   }
@@ -586,8 +735,12 @@ class _Point {
 class _Lab {
   const _Lab(this.l, this.a, this.b);
   final double l, a, b;
-  double axis(int index) => index == 0 ? l : index == 1 ? a : b;
-  _Lab operator +( _Lab other) => _Lab(l + other.l, a + other.a, b + other.b);
+  double axis(int index) => index == 0
+      ? l
+      : index == 1
+      ? a
+      : b;
+  _Lab operator +(_Lab other) => _Lab(l + other.l, a + other.a, b + other.b);
   _Lab operator *(int weight) => _Lab(l * weight, a * weight, b * weight);
   _Lab operator /(int weight) => _Lab(l / weight, a / weight, b / weight);
 }

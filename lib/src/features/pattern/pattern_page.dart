@@ -318,19 +318,10 @@ class _PatternPageState extends State<PatternPage>
                       ),
                     ],
                     const SizedBox(height: 16),
-                    PatternResultTabs(controller: _tabs, sheet: sheet),
-                    const SizedBox(height: 12),
-                    OutlinedButton.icon(
-                      onPressed: _sharePattern,
-                      icon: const Icon(Icons.ios_share_rounded),
-                      label: const Text('导出并分享图纸图片'),
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: PinDouTheme.forest,
-                        padding: const EdgeInsets.symmetric(vertical: 15),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(16),
-                        ),
-                      ),
+                    PatternResultTabs(
+                      controller: _tabs,
+                      sheet: sheet,
+                      onShare: _sharePattern,
                     ),
                   ],
                 ],
@@ -445,7 +436,9 @@ class _SummaryCard extends StatelessWidget {
 }
 
 class PatternResultTabs extends StatelessWidget {
+  final VoidCallback? onShare;
   const PatternResultTabs({
+    this.onShare,
     required this.controller,
     required this.sheet,
     super.key,
@@ -457,6 +450,7 @@ class PatternResultTabs extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Container(
           decoration: BoxDecoration(
@@ -477,17 +471,28 @@ class PatternResultTabs extends StatelessWidget {
         const SizedBox(height: 12),
         AnimatedBuilder(
           animation: controller,
-          builder: (context, _) => SizedBox(
-            height: 510,
-            child: IndexedStack(
-              index: controller.index,
-              children: [
-                PatternViewer(sheet: sheet),
-                _InventoryList(sheet: sheet),
-              ],
+          builder: (context, _) => controller.index == 0
+              ? SizedBox(
+                  height: 510,
+                  child: Center(child: PatternViewer(sheet: sheet)),
+                )
+              : _InventoryList(sheet: sheet),
+        ),
+        if (onShare != null) ...[
+          const SizedBox(height: 12),
+          OutlinedButton.icon(
+            onPressed: onShare,
+            icon: const Icon(Icons.ios_share_rounded),
+            label: const Text('导出并分享图纸图片'),
+            style: OutlinedButton.styleFrom(
+              foregroundColor: PinDouTheme.forest,
+              padding: const EdgeInsets.symmetric(vertical: 15),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+              ),
             ),
           ),
-        ),
+        ],
       ],
     );
   }
@@ -621,64 +626,63 @@ class _InventoryList extends StatelessWidget {
     final colorsByCode = {for (final color in sheet.palette) color.code: color};
     final entries = sheet.inventory.entries.toList()
       ..sort((a, b) => b.value.compareTo(a.value));
-    return ListView.separated(
-      padding: const EdgeInsets.only(bottom: 6),
-      itemCount: entries.length + 1,
-      separatorBuilder: (_, _) => const SizedBox(height: 7),
-      itemBuilder: (context, index) {
-        if (index == 0) {
-          return Padding(
-            padding: const EdgeInsets.fromLTRB(4, 2, 4, 8),
-            child: Text(
-              '共 ${sheet.inventory.length} 种颜色 · ${sheet.beadCount} 颗拼豆',
-              style: const TextStyle(
-                color: Colors.black54,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-          );
-        }
-        final entry = entries[index - 1];
-        final color = colorsByCode[entry.key]!;
-        return Card(
-          margin: EdgeInsets.zero,
-          child: ListTile(
-            leading: Container(
-              width: 42,
-              height: 42,
-              decoration: BoxDecoration(
-                color: color.color,
-                borderRadius: BorderRadius.circular(13),
-                border: Border.all(color: const Color(0x20000000)),
-              ),
-              child: Center(
-                child: Text(
-                  color.code,
-                  style: TextStyle(
-                    fontSize: 10,
-                    fontWeight: FontWeight.w800,
-                    color: color.color.computeLuminance() > .42
-                        ? PinDouTheme.ink
-                        : Colors.white,
-                  ),
-                ),
-              ),
-            ),
-            title: Text(
-              'MARD ${color.code}',
-              style: const TextStyle(fontWeight: FontWeight.w800),
-            ),
-            subtitle: Text('${color.series} 系 · ${color.hex}'),
-            trailing: Text(
-              '${entry.value} 颗',
-              style: const TextStyle(
-                fontWeight: FontWeight.w800,
-                color: PinDouTheme.forest,
-              ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(4, 2, 4, 8),
+          child: Text(
+            '共 ${sheet.inventory.length} 种颜色 · ${sheet.beadCount} 颗拼豆',
+            style: const TextStyle(
+              color: Colors.black54,
+              fontWeight: FontWeight.w700,
             ),
           ),
-        );
-      },
+        ),
+        for (final entry in entries) ...[
+          _tile(colorsByCode[entry.key]!, entry.value),
+          const SizedBox(height: 7),
+        ],
+      ],
     );
   }
+
+  Widget _tile(BeadColor color, int count) => Card(
+    margin: EdgeInsets.zero,
+    child: ListTile(
+      leading: Container(
+        width: 42,
+        height: 42,
+        decoration: BoxDecoration(
+          color: color.color,
+          borderRadius: BorderRadius.circular(13),
+          border: Border.all(color: const Color(0x20000000)),
+        ),
+        child: Center(
+          child: Text(
+            color.code,
+            style: TextStyle(
+              fontSize: 10,
+              fontWeight: FontWeight.w800,
+              color: color.color.computeLuminance() > .42
+                  ? PinDouTheme.ink
+                  : Colors.white,
+            ),
+          ),
+        ),
+      ),
+      title: Text(
+        'MARD ${color.code}',
+        style: const TextStyle(fontWeight: FontWeight.w800),
+      ),
+      subtitle: Text('${color.series} 系 · ${color.hex}'),
+      trailing: Text(
+        '$count 颗',
+        style: const TextStyle(
+          fontWeight: FontWeight.w800,
+          color: PinDouTheme.forest,
+        ),
+      ),
+    ),
+  );
 }

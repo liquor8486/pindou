@@ -3,6 +3,8 @@ import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 import 'package:pindou/src/domain/bead_color.dart';
+import 'package:pindou/src/data/pattern_record.dart';
+import 'package:pindou/src/domain/pattern_exporter.dart';
 import 'package:pindou/src/domain/subject_pattern_generator.dart';
 
 const _colors = <BeadColor>[
@@ -60,6 +62,50 @@ Uint8List _encode(img.Image source) =>
     Uint8List.fromList(img.encodePng(source));
 
 void main() {
+  test('masked RGB input keeps nulls through inventory, PNG and sync without erasing enclosed white', () {
+    final source = img.Image(width: 128, height: 128, numChannels: 3);
+    img.fill(source, color: img.ColorRgb8(255, 255, 255));
+    img.fillCircle(
+      source,
+      x: 64,
+      y: 64,
+      radius: 42,
+      color: img.ColorRgb8(40, 104, 216),
+    );
+    img.fillCircle(
+      source,
+      x: 64,
+      y: 64,
+      radius: 14,
+      color: img.ColorRgb8(255, 255, 255),
+    );
+    final sheet = SubjectPatternGenerator.generate(
+      imageBytes: _encode(source),
+      colors: _colors,
+    ).sheet;
+    expect(sheet.cells.first, isNull);
+    expect(sheet.colorAt(sheet.height ~/ 2, sheet.width ~/ 2)?.code, 'WHITE');
+    expect(sheet.beadCount, lessThan(sheet.cells.length * .85));
+    expect(sheet.inventory.values.reduce((a, b) => a + b), sheet.beadCount);
+    final png = img.decodePng(PatternExporter.render(sheet, cellPixels: 16))!;
+    expect(png.getPixel(8, 8).a, 0);
+    final record = PatternRecord.fromSheet(
+      id: 'test',
+      userId: 'u',
+      name: 'circle',
+      sheet: sheet,
+      now: DateTime.utc(2026),
+      syncStatus: PatternSyncStatus.synced,
+    );
+    final restored = PatternRecord.fromRemoteJson(
+      record.toRemoteJson(remoteUserId: 'u'),
+    ).toSheet(BeadPalette(_colors));
+    expect(
+      restored.cells.map((c) => c?.code),
+      orderedEquals(sheet.cells.map((c) => c?.code)),
+    );
+    expect(restored.inventory, sheet.inventory);
+  });
   test('white border-connected background is empty; enclosed white stays', () {
     final source = img.Image(width: 140, height: 190, numChannels: 4);
     img.fill(source, color: img.ColorRgb8(255, 255, 255));

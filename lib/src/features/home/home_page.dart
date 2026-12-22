@@ -34,7 +34,6 @@ class _HomePageState extends State<HomePage> {
     try {
       final file = await _picker.pickImage(
         source: source,
-        imageQuality: 100,
         requestFullMetadata: false,
       );
       if (file == null || !mounted) return;
