@@ -15,7 +15,8 @@
 - 自动化验证：`flutter analyze --no-pub` 无问题；全量测试 88 项通过。Release 将标注待真机验证，不把桌面/合成检查写成真机通过。
 - Release 构建：Android APK 与 Windows x64 ZIP 均成功；APK 包名 `com.liquor8486.pindou`、versionName `0.3.2`、versionCode `14`。APK Android Debug 证书 SHA-256 `6aa19a71e070c27ea065013e5e8d40aea3477e965018d1b787b53ea30661e3a5`，与 v0.3.1 相同。
 - 发布资产（本地构建 SHA-256）：APK `df33132984ad6e63f26fe8287c93f9320663540c1631022fbd29d6665c1f7208`；Windows ZIP `40afad083444d3ef11fabb18d72cca8b7e1ef0f04a12a20d96cafc152d654acc`。`build/release-v0.3.2/SHA256SUMS.txt` 与两项资产匹配；校验文件自身 SHA-256 `ac07313d3daedff22657f9388c605cd856be13c00102dc98794668b8606182ad`。
-- GitHub CI 与 v0.3.2 Release 发布状态待 push 后核验；本地原图、基准诊断未纳入资产。
+- GitHub CI：Analyze 与 Test 均通过（[run 51549612770](https://github.com/liquor8486/pindou/actions/runs/51549612770)）。[v0.3.2 Release](https://github.com/liquor8486/pindou/releases/tag/v0.3.2) 已发布为 Latest、非预发布；含 APK、Windows ZIP、SHA256SUMS.txt 三资产。Release API digest 与本地 SHA-256SUMS 逐项一致；三个 `/releases/latest/download/` 直链均跟随跳转成功，APK/ZIP Range 返回 HTTP 206，校验文件返回完整 176 字节。
+- 本地原图、基准诊断未纳入公开提交或 Release 资产；Android 真机与白色/浅色主体细节仍由用户验收，**待真机验证**。
 
 ## v0.3.1 真机验收修复
 
