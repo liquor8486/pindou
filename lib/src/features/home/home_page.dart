@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../domain/bead_color.dart';
 import '../../services/app_services.dart';
 import '../../services/app_updates.dart';
+import '../../services/user_facing_error.dart';
 import '../../widgets/app_notice.dart';
 import '../../theme.dart';
 import '../account/account_page.dart';
@@ -56,7 +57,7 @@ class _HomePageState extends State<HomePage> {
       );
       if (!mounted) return;
       if (imageDecodeError != null) {
-        throw FormatException('无法解码图片：$imageDecodeError');
+        throw const FormatException('图片无法解码，请尝试使用其他图片。');
       }
       final palette = await _paletteFuture;
       if (!mounted) return;
@@ -72,7 +73,11 @@ class _HomePageState extends State<HomePage> {
       );
     } catch (error) {
       if (mounted) {
-        showAppNotice(context, '图片处理失败：$error', kind: NoticeKind.error);
+        showAppNotice(
+          context,
+          '图片处理失败：${userFacingError(error, fallback: '请检查图片后重试。')}',
+          kind: NoticeKind.error,
+        );
       }
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -87,7 +92,11 @@ class _HomePageState extends State<HomePage> {
           future: _paletteFuture,
           builder: (context, snapshot) {
             if (snapshot.hasError) {
-              return Center(child: Text('色卡载入失败：${snapshot.error}'));
+              return Center(
+                child: Text(
+                  '色卡载入失败：${userFacingError(snapshot.error!, fallback: '请重启应用后重试。')}',
+                ),
+              );
             }
             if (!snapshot.hasData) {
               return const Center(child: CircularProgressIndicator());

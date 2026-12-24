@@ -5,6 +5,7 @@ import 'package:uuid/uuid.dart';
 
 import '../domain/pattern_sheet.dart';
 import '../services/pattern_remote_data_source.dart';
+import '../services/user_facing_error.dart';
 import 'local_pattern_store.dart';
 import 'pattern_record.dart';
 
@@ -308,7 +309,10 @@ class PatternRepository extends ChangeNotifier {
       if (changed) await _persist();
       notifyListeners();
     } catch (error) {
-      final message = '$error';
+      final message = userFacingError(
+        error,
+        fallback: '图纸同步失败，请检查网络后重试。',
+      );
       _lastSyncError = message;
       var changed = false;
       final userIdNow = _currentUserId();

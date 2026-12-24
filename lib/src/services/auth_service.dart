@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'user_facing_error.dart';
+
 class AuthService extends ChangeNotifier {
   AuthService({SupabaseClient? client}) : _client = client {
     _user = client?.auth.currentUser;
@@ -77,7 +79,5 @@ class AuthService extends ChangeNotifier {
 }
 
 String readableAuthError(Object error) {
-  if (error is AuthException) return error.message;
-  if (error is StateError) return error.message;
-  return '$error';
+  return userFacingError(error, fallback: '账号操作失败，请检查网络后重试。');
 }

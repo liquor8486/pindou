@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 
 import 'app_updates.dart';
+import 'user_facing_error.dart';
 
 class UpdateInstallException implements Exception {
   const UpdateInstallException(this.message);
@@ -90,15 +91,17 @@ class PlatformUpdateInstallService implements UpdateInstallService {
 
       try {
         await Process.start('explorer.exe', [file.parent.path]);
-      } on ProcessException catch (error) {
+      } on ProcessException {
         throw UpdateInstallException(
-          '已下载并校验通过，但无法打开文件夹：${file.parent.path}（$error）',
+          '已下载并校验通过，但无法打开下载文件夹：${file.parent.path}。',
         );
       }
       return 'SHA-256 校验通过，已打开下载文件夹。请解压 '
           'PinDou-windows-x64.zip；请先退出旧版，再覆盖并启动。';
     } on PlatformException catch (error) {
-      throw UpdateInstallException(error.message ?? '无法启动系统安装器。');
+      throw UpdateInstallException(
+        userFacingError(error, fallback: '无法启动系统安装器，请检查应用权限。'),
+      );
     } finally {
       client.close();
     }

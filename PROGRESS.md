@@ -1,8 +1,15 @@
 # 当前进度
 
-更新时间：2026-12-22（Asia/Shanghai）
+更新时间：2026-12-14（Asia/Shanghai）
 
 当前源码版本：0.3.2+14。
+
+## v0.3.2 补充修复（本次发布内容）
+
+- 压缩后仍保留明显色块边界的插画，分类时结合 95% 主色覆盖数量与边缘密度，避免走照片量化路径；平滑低纹理渐变继续归照片，像素画仍走逻辑网格。使用用户所附熊兔原图本机复核：分类为插画、背景移除，39×48、12 色、1,360 颗；用户所附像素图仍分类为像素画，25×32、7 色、478 颗。原图未复制进仓库。
+- 图纸查看器使用不受视口约束的原始矩形画布，并按比例包含显示；图纸库缩略图继续 `BoxFit.contain`。矩形预览 widget test 覆盖 3×2 画布比例，避免图纸本身被压成视口的正方形。
+- 同步及其他面向用户的异常不再输出原始英文 SDK 文本；更新状态码也用中文说明。用户已确认在 Supabase SQL Editor 执行矩形字段迁移 `supabase/migrations/202612140002_ensure_rectangular_pattern_columns.sql`；本机匿名 REST 复核仍返回 `patterns.height` 缺失，故当前配置对应项目的 schema/cache 尚未可见，云同步恢复与 Android/Windows 端到端仍标为**待验证**，不宣称已验证。
+- `flutter analyze --no-pub`：通过。`flutter test --no-pub --concurrency=1`：93 项全部通过。Android 真机未验证。
 
 ## v0.3.2 发布验收
 

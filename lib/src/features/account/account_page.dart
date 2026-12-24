@@ -117,7 +117,7 @@ class _AccountPageState extends State<AccountPage> {
       if (!mounted) return;
       showAppNotice(
         context,
-        '检查更新失败：$error',
+        '检查更新失败：${error.reason}',
         kind: NoticeKind.error,
         action: (label: '重试', onPressed: _checkUpdates),
       );

@@ -63,6 +63,38 @@ void main() {
   );
 
   testWidgets(
+    'rectangular preview keeps the original width-to-height ratio',
+    (tester) async {
+      final coral = _color('A1', 235, 90, 70);
+      final sheet = PatternSheet(
+        width: 3,
+        height: 2,
+        cells: [coral, coral, null, coral, null, coral],
+        palette: [coral],
+      );
+      await tester.runAsync(() => renderPatternPreview(sheet));
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Center(
+              child: SizedBox(
+                width: 300,
+                height: 300,
+                child: PatternViewer(sheet: sheet),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final image = tester.widget<Image>(find.byKey(const Key('pattern-preview-image')));
+      expect(image.fit, BoxFit.contain);
+      final size = tester.getSize(find.byKey(const Key('pattern-preview-canvas')));
+      expect(size.width / size.height, closeTo(1.5, .001));
+    },
+  );
+
+  testWidgets(
     'pattern preview remains an image through max zoom and resets on double tap',
     (tester) async {
       final controller = TransformationController();

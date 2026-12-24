@@ -5,6 +5,7 @@ import 'package:flutter/gestures.dart';
 import 'package:image/image.dart' as img;
 import 'package:material_ui/material_ui.dart';
 
+import '../../services/user_facing_error.dart';
 import '../../widgets/app_notice.dart';
 
 class CropPage extends StatefulWidget {
@@ -351,7 +352,11 @@ class _CropPageState extends State<CropPage> {
       if (mounted) Navigator.of(context).pop(bytes);
     } catch (error) {
       if (mounted) {
-        showAppNotice(context, '裁剪失败：$error', kind: NoticeKind.error);
+        showAppNotice(
+          context,
+          '裁剪失败：${userFacingError(error, fallback: '请重新选择图片后重试。')}',
+          kind: NoticeKind.error,
+        );
       }
     } finally {
       if (mounted) setState(() => _cropping = false);

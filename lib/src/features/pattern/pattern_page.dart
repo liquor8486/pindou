@@ -13,6 +13,7 @@ import '../../domain/pattern_exporter.dart';
 import '../../domain/pattern_preview.dart';
 import '../../domain/pattern_sheet.dart';
 import '../../domain/subject_pattern_generator.dart';
+import '../../services/user_facing_error.dart';
 import '../../theme.dart';
 import '../../widgets/app_notice.dart';
 import '../../widgets/transparency_checkerboard.dart';
@@ -144,11 +145,23 @@ class _PatternPageState extends State<PatternPage>
             setState(() => _savedMessage = _statusLabel(saved.syncStatus));
           }
         } catch (error) {
-          if (mounted) setState(() => _savedMessage = '本机保存失败：$error');
+          if (mounted) {
+            setState(
+              () => _savedMessage =
+                  '本机保存失败：${userFacingError(error, fallback: '请检查存储空间和权限。')}',
+            );
+          }
         }
       }
     } catch (error) {
-      if (mounted) setState(() => _error = '$error');
+      if (mounted) {
+        setState(
+          () => _error = userFacingError(
+            error,
+            fallback: '图纸生成失败，请重新选择图片后重试。',
+          ),
+        );
+      }
     } finally {
       if (mounted) setState(() => _generating = false);
     }
@@ -206,7 +219,11 @@ class _PatternPageState extends State<PatternPage>
       );
     } catch (error) {
       if (mounted) {
-        showAppNotice(context, '导出失败：$error', kind: NoticeKind.error);
+        showAppNotice(
+          context,
+          '导出失败：${userFacingError(error, fallback: '请检查存储权限后重试。')}',
+          kind: NoticeKind.error,
+        );
       }
     }
   }
@@ -590,6 +607,7 @@ class _PatternPreviewImageState extends State<_PatternPreviewImage> {
               onDoubleTap: () => _transform.value = Matrix4.identity(),
               child: InteractiveViewer(
                 transformationController: _transform,
+                constrained: false,
                 alignment: Alignment.center,
                 minScale: 1,
                 maxScale: 5,
@@ -597,12 +615,13 @@ class _PatternPreviewImageState extends State<_PatternPreviewImage> {
                 clipBehavior: Clip.hardEdge,
                 child: TransparencyCheckerboard(
                   child: SizedBox(
+                    key: const Key('pattern-preview-canvas'),
                     width: previewWidth,
                     height: previewHeight,
                     child: Image.memory(
                       bytes,
                       key: const Key('pattern-preview-image'),
-                      fit: BoxFit.fill,
+                      fit: BoxFit.contain,
                       gaplessPlayback: true,
                       filterQuality: FilterQuality.medium,
                     ),

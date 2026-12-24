@@ -324,7 +324,6 @@ void main() {
       y2: 69,
       color: img.ColorRgb8(230, 40, 40),
     );
-
     final result = SubjectPatternGenerator.generate(
       imageBytes: _encode(source),
       colors: _colors,

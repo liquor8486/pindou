@@ -41,7 +41,7 @@ void main() {
   });
 
   test(
-    'retries once and preserves HTTP status when both sources fail',
+    'retries once and preserves HTTP status in Chinese when both sources fail',
     () async {
       var calls = 0;
       final client = MockClient((_) async {
@@ -53,8 +53,8 @@ void main() {
         fetchLatestVersion(client),
         throwsA(
           isA<UpdateCheckException>()
-              .having((error) => error.reason, 'reason', contains('HTTP 503'))
-              .having((error) => error.reason, 'reason', contains('HTTP 404')),
+              .having((error) => error.reason, 'reason', contains('状态码 503'))
+              .having((error) => error.reason, 'reason', contains('状态码 404')),
         ),
       );
       expect(calls, 4);
@@ -239,8 +239,8 @@ void main() {
       ),
       throwsA(
         isA<UpdateDownloadException>()
-            .having((error) => error.reason, 'reason', contains('HTTP 502'))
-            .having((error) => error.reason, 'reason', contains('HTTP 504')),
+            .having((error) => error.reason, 'reason', contains('状态码 502'))
+            .having((error) => error.reason, 'reason', contains('状态码 504')),
       ),
     );
     expect(await directory.list().toList(), isEmpty);

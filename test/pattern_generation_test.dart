@@ -476,6 +476,53 @@ void main() {
     expect(analysis.effectiveColorBins, lessThan(72));
   });
 
+  test('JPEG-compressed flat art uses robust color coverage for classification', () {
+    final source = img.Image(width: 192, height: 144, numChannels: 3);
+    img.fill(source, color: img.ColorRgb8(250, 236, 214));
+    img.fillCircle(
+      source,
+      x: 94,
+      y: 78,
+      radius: 54,
+      color: img.ColorRgb8(190, 116, 66),
+    );
+    img.fillCircle(
+      source,
+      x: 73,
+      y: 78,
+      radius: 6,
+      color: img.ColorRgb8(50, 32, 28),
+    );
+    img.fillCircle(
+      source,
+      x: 116,
+      y: 78,
+      radius: 6,
+      color: img.ColorRgb8(50, 32, 28),
+    );
+    img.fillCircle(
+      source,
+      x: 94,
+      y: 93,
+      radius: 9,
+      color: img.ColorRgb8(238, 143, 145),
+    );
+    final compressed = img.decodeJpg(img.encodeJpg(source, quality: 78))!;
+    final analysis = RegionPatternQuantizer.analyze(compressed);
+
+    expect(analysis.uniqueColorBins, greaterThan(72));
+    expect(analysis.effectiveColorBins, lessThanOrEqualTo(32));
+    expect(analysis.type, SubjectImageType.flatIllustration);
+  });
+
+  test('smooth natural photo remains on the photo path', () {
+    final samples = <img.Image>[_photoLikeSample(0), _photoLikeSample(1)];
+    for (final sample in samples) {
+      final analysis = RegionPatternQuantizer.analyze(sample);
+      expect(analysis.type, SubjectImageType.photograph);
+    }
+  });
+
   test(
     'Lab smoothing calms textured flats without blurring a sharp edge or eye',
     () {

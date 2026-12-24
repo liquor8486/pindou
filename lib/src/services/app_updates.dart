@@ -6,7 +6,9 @@ import 'package:crypto/crypto.dart';
 import 'package:http/http.dart' as http;
 import 'package:pub_semver/pub_semver.dart';
 
-const appVersion = '0.3.1';
+import 'user_facing_error.dart';
+
+const appVersion = '0.3.2';
 const updateTimeout = Duration(seconds: 20);
 const updateDownloadTimeout = Duration(seconds: 45);
 final repositoryUri = Uri.https('github.com', '/liquor8486/pindou');
@@ -113,7 +115,7 @@ Future<LatestRelease> _api(
 }) async {
   final response = await _request(client, _apiUri, timeout: timeout);
   if (response.statusCode != 200) {
-    throw UpdateCheckException('HTTP ${response.statusCode}');
+    throw UpdateCheckException('状态码 ${response.statusCode}');
   }
   final data = jsonDecode(response.body);
   if (data is! Map) throw const FormatException();
@@ -135,7 +137,7 @@ Future<Version> _redirect(
   for (var hop = 0; hop < 3; hop++) {
     final response = await _request(client, uri, head: true, timeout: timeout);
     if (!const {301, 302, 303, 307, 308}.contains(response.statusCode)) {
-      throw UpdateCheckException('HTTP ${response.statusCode}（发布页没有版本跳转）');
+      throw UpdateCheckException('状态码 ${response.statusCode}（发布页没有版本跳转）');
     }
     final location = response.headers['location'];
     if (location == null || location.isEmpty) {
@@ -156,11 +158,11 @@ Future<Version> _redirect(
 
 String _reason(Exception error) => switch (error) {
   TimeoutException() => '请求超时（20 秒）',
-  TlsException() => '安全连接失败（TLS）',
+  TlsException() => '安全连接失败',
   SocketException() || http.ClientException() => '网络不可达',
   FormatException() => '版本信息格式无效',
   UpdateCheckException(:final reason) => reason,
-  _ => '请求异常：$error',
+  _ => userFacingError(error, fallback: '请求失败，请检查网络后重试。'),
 };
 
 /// Tries the API, falls back to the canonical latest-release redirect, and
@@ -179,7 +181,7 @@ Future<LatestRelease> fetchLatestRelease(
       } on Exception catch (pageError) {
         if (attempt == 0) continue;
         throw UpdateCheckException(
-          'API：${_reason(apiError)}；发布页：${_reason(pageError)}',
+          '接口请求：${_reason(apiError)}；发布页：${_reason(pageError)}',
         );
       }
     }
@@ -204,7 +206,7 @@ String downloadFailureReason(Object error) => switch (error) {
   UpdateDownloadException(:final reason) => reason,
   TimeoutException() => '下载超时，请检查网络后重试。',
   SocketException() || http.ClientException() => '网络不可达，请检查网络后重试。',
-  _ => '下载失败：$error',
+  _ => '下载失败：${userFacingError(error, fallback: '请检查网络后重试。')}',
 };
 
 Future<void> _downloadAssetFromSource({
@@ -227,7 +229,7 @@ Future<void> _downloadAssetFromSource({
   if (cancellation.isCancelled) throw const UpdateDownloadCancelled();
   if (response.statusCode != 200) {
     await response.stream.drain<void>();
-    throw UpdateDownloadException('HTTP ${response.statusCode}');
+    throw UpdateDownloadException('状态码 ${response.statusCode}');
   }
 
   final sink = partialFile.openWrite();
@@ -253,7 +255,7 @@ String _downloadSourceFailure(Object error) => switch (error) {
   UpdateDownloadException(:final reason) => reason,
   TimeoutException() => '请求超时',
   SocketException() || http.ClientException() => '网络不可达',
-  _ => '请求异常：$error',
+  _ => userFacingError(error, fallback: '请求失败，请检查网络后重试。'),
 };
 
 Future<void> _downloadInstallerWithFallback({
@@ -333,7 +335,7 @@ Future<File> downloadAndVerifyReleaseAsset({
     if (cancellation.isCancelled) throw const UpdateDownloadCancelled();
     if (sumsResponse.statusCode != 200) {
       throw UpdateDownloadException(
-        '无法读取 SHA256SUMS.txt：HTTP ${sumsResponse.statusCode}。',
+        '无法读取校验文件：状态码 ${sumsResponse.statusCode}。',
       );
     }
     final expected = _expectedSha256(sumsResponse.body, assetName);

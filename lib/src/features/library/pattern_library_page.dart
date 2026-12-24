@@ -4,6 +4,7 @@ import '../../data/pattern_record.dart';
 import '../../data/pattern_repository.dart';
 import '../../domain/bead_color.dart';
 import '../../services/app_services.dart';
+import '../../services/user_facing_error.dart';
 import '../../theme.dart';
 import '../../widgets/app_notice.dart';
 import '../pattern/pattern_page.dart';
@@ -38,7 +39,7 @@ class _PatternLibraryPageState extends State<PatternLibraryPage> {
       if (mounted) {
         showAppNotice(
           context,
-          '同步失败，可稍后重试：$error',
+          '同步失败，可稍后重试：${userFacingError(error, fallback: '请检查网络连接。')}',
           kind: NoticeKind.error,
           action: (label: '重试', onPressed: _refresh),
         );
@@ -192,7 +193,7 @@ class _SyncBanner extends StatelessWidget {
     final Color color;
     final IconData icon;
     if (error != null) {
-      text = '同步失败，作品仍保存在本地。';
+      text = error!;
       color = PinDouTheme.coral;
       icon = Icons.cloud_off_rounded;
     } else if (signedIn && configured) {
@@ -344,7 +345,11 @@ class _SavedPatternPageState extends State<SavedPatternPage> {
         future: _paletteFuture,
         builder: (context, snapshot) {
           if (snapshot.hasError) {
-            return Center(child: Text('色卡载入失败：${snapshot.error}'));
+            return Center(
+              child: Text(
+                '色卡载入失败：${userFacingError(snapshot.error!, fallback: '请重启应用后重试。')}',
+              ),
+            );
           }
           if (!snapshot.hasData) {
             return const Center(child: CircularProgressIndicator());

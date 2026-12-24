@@ -150,13 +150,27 @@ class RegionPatternQuantizer {
     // JPEG compression and overlaid watermarks create many rare colors and
     // prevent exact block purity. Use regularity plus robust color coverage.
     if ((grid.$1 >= .38 && effectiveColorBins <= 72 && edgeDensity >= .045) ||
-        (grid.$1 >= .18 && effectiveColorBins <= 8 && bins.length <= 120)) {
+        (grid.$1 >= .30 && effectiveColorBins <= 8 && bins.length <= 120)) {
       type = SubjectImageType.pixelArt;
     } else if (grayscaleFraction >= .78 &&
         bins.length <= 52 &&
         edgeDensity >= .12) {
       type = SubjectImageType.lineArt;
+    } else if (edgeDensity < .015 && effectiveColorBins > 8) {
+      // A smooth, broad color ramp is a common photographic signal. The
+      // raw-bin fallback below is reserved for edge-bearing compressed art.
+      type = SubjectImageType.photograph;
     } else if (bins.length <= 72 && edgeDensity <= .48) {
+      type = SubjectImageType.flatIllustration;
+    } else if (effectiveColorBins <= 32 &&
+        edgeDensity >= .015 &&
+        edgeDensity <= .48 &&
+        grid.$1 < .45) {
+      // JPEG/re-encoded flat art can contain hundreds of rare 4-bit RGB
+      // bins around antialiased edges even when a few colors cover nearly all
+      // pixels. Use the robust 95%-coverage count here so these images still
+      // receive the illustration contour/coherent-region pipeline instead
+      // of the photo path. Natural photos retain a much broader color mass.
       type = SubjectImageType.flatIllustration;
     } else {
       type = SubjectImageType.photograph;

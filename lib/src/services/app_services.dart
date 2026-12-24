@@ -8,6 +8,7 @@ import '../data/pattern_repository.dart';
 import 'app_settings.dart';
 import 'auth_service.dart';
 import 'pattern_remote_data_source.dart';
+import 'user_facing_error.dart';
 
 class AppServices {
   AppServices._({
@@ -62,7 +63,8 @@ class AppServices {
         );
         client = Supabase.instance.client;
       } catch (error) {
-        configurationMessage = 'Supabase 配置无法初始化，已切换为本地模式：$error';
+        configurationMessage =
+            '云端服务配置无法初始化，已切换为本地模式：${userFacingError(error)}';
       }
     } else {
       configurationMessage = '未配置 Supabase URL / anon key，当前使用本地模式。';
