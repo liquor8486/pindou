@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:typed_data';
 
 import 'package:image/image.dart' as img;
 
@@ -12,6 +13,7 @@ class SubjectImageAnalysis {
   const SubjectImageAnalysis({
     required this.type,
     required this.uniqueColorBins,
+    required this.effectiveColorBins,
     required this.grayscaleFraction,
     required this.edgeDensity,
     required this.pixelGridScore,
@@ -20,6 +22,9 @@ class SubjectImageAnalysis {
 
   final SubjectImageType type;
   final int uniqueColorBins;
+
+  /// Coarse color bins needed to cover 95% of visible samples.
+  final int effectiveColorBins;
   final double grayscaleFraction;
   final double edgeDensity;
   final double pixelGridScore;
@@ -28,6 +33,7 @@ class SubjectImageAnalysis {
   Map<String, Object?> toJson() => <String, Object?>{
     'type': type.name,
     'uniqueColorBins': uniqueColorBins,
+    'effectiveColorBins95Percent': effectiveColorBins,
     'grayscaleFraction': grayscaleFraction,
     'edgeDensity': edgeDensity,
     'pixelGridScore': pixelGridScore,
@@ -63,7 +69,26 @@ class RegionPatternQuantizer {
             interpolation: img.Interpolation.nearest,
           )
         : source;
+    // Keep a larger probe for block regularity. A 144px probe is sufficient
+    // for color/edge statistics but can collapse an actual pixel block to one
+    // sample, especially for horizontal pixel-art banners.
+    const gridProbeEdge = 256;
+    final gridProbe = longest > gridProbeEdge
+        ? img.copyResize(
+            source,
+            width: math.max(
+              1,
+              (source.width * gridProbeEdge / longest).round(),
+            ),
+            height: math.max(
+              1,
+              (source.height * gridProbeEdge / longest).round(),
+            ),
+            interpolation: img.Interpolation.nearest,
+          )
+        : source;
     final bins = <int>{};
+    final robustBins = <int, int>{};
     var visible = 0;
     var grayscale = 0;
     var edgeCount = 0;
@@ -78,6 +103,8 @@ class RegionPatternQuantizer {
         final b = pixel.b.toInt();
         visible++;
         bins.add(((r >> 4) << 8) | ((g >> 4) << 4) | (b >> 4));
+        final robustKey = ((r >> 5) << 6) | ((g >> 5) << 3) | (b >> 5);
+        robustBins.update(robustKey, (count) => count + 1, ifAbsent: () => 1);
         if (_chroma(r, g, b) <= 18) grayscale++;
         if (x + 1 < probe.width) {
           final next = probe.getPixel(x + 1, y, reusable);
@@ -117,9 +144,13 @@ class RegionPatternQuantizer {
     }
     final grayscaleFraction = visible == 0 ? 0.0 : grayscale / visible;
     final edgeDensity = edgePairs == 0 ? 0.0 : edgeCount / edgePairs;
-    final grid = _pixelGridScore(probe);
+    final grid = _pixelGridScore(gridProbe);
+    final effectiveColorBins = _effectiveBinCount(robustBins, visible);
     final SubjectImageType type;
-    if (grid.$1 >= .955 && bins.length <= 96) {
+    // JPEG compression and overlaid watermarks create many rare colors and
+    // prevent exact block purity. Use regularity plus robust color coverage.
+    if ((grid.$1 >= .38 && effectiveColorBins <= 72 && edgeDensity >= .045) ||
+        (grid.$1 >= .18 && effectiveColorBins <= 8 && bins.length <= 120)) {
       type = SubjectImageType.pixelArt;
     } else if (grayscaleFraction >= .78 &&
         bins.length <= 52 &&
@@ -133,11 +164,26 @@ class RegionPatternQuantizer {
     return SubjectImageAnalysis(
       type: type,
       uniqueColorBins: bins.length,
+      effectiveColorBins: effectiveColorBins,
       grayscaleFraction: grayscaleFraction,
       edgeDensity: edgeDensity,
       pixelGridScore: grid.$1,
       pixelBlockSize: grid.$2,
     );
+  }
+
+  static int _effectiveBinCount(Map<int, int> histogram, int total) {
+    if (histogram.isEmpty || total <= 0) return 0;
+    final counts = histogram.values.toList()..sort((a, b) => b.compareTo(a));
+    final target = total * .95;
+    var covered = 0;
+    var bins = 0;
+    for (final count in counts) {
+      covered += count;
+      bins++;
+      if (covered >= target) break;
+    }
+    return bins;
   }
 
   static RegionQuantizationResult generate({
@@ -148,9 +194,31 @@ class RegionPatternQuantizer {
     required int maxColors,
     required SubjectImageAnalysis analysis,
     bool alignContours = false,
+    bool preserveRepeatedPixelTexture = true,
   }) {
     if (palette.isEmpty || width <= 0 || height <= 0) {
       throw ArgumentError('图纸尺寸和色卡必须有效');
+    }
+
+    // Pixel art already carries a spatial grouping signal: one source block is
+    // one logical pixel.  Running it through the general resize -> global
+    // segmentation path first can move a one-cell eye/nose across a boundary,
+    // then turn a continuous cheek or outline into unrelated cell decisions.
+    // Keep the region pipeline for illustrations/photos, but use a direct
+    // block-aligned sampler for pixel art.  The sampler still performs one
+    // deterministic global Lab palette reduction, so this is not a
+    // single-image or single-colour special case.
+    if (analysis.type == SubjectImageType.pixelArt &&
+        source.width >= width * 2 &&
+        source.height >= height * 2) {
+      return _generatePixelAligned(
+        source: source,
+        width: width,
+        height: height,
+        palette: palette,
+        maxColors: maxColors,
+        preserveRepeatedPixelTexture: preserveRepeatedPixelTexture,
+      );
     }
     const samplesPerCell = 4;
     final work = img.copyResize(
@@ -260,7 +328,10 @@ class RegionPatternQuantizer {
     final mergeLimit = switch (analysis.type) {
       SubjectImageType.flatIllustration => 6.5,
       SubjectImageType.lineArt => 2.0,
-      SubjectImageType.pixelArt => 0.0,
+      // JPEG pixel art often produces several nearby variants of one fill.
+      // Merge only a small Lab neighborhood; strong outline/detail colors
+      // remain separated by the much larger perceptual distance.
+      SubjectImageType.pixelArt => 10.0,
       SubjectImageType.photograph => 2.8,
     };
     for (final link in links) {
@@ -294,7 +365,7 @@ class RegionPatternQuantizer {
       (_) => <int, int>{},
       growable: false,
     );
-    final phase = alignContours
+    final phase = alignContours || analysis.type == SubjectImageType.pixelArt
         ? _choosePhase(
             pixelRegions,
             regionLabs,
@@ -305,6 +376,7 @@ class RegionPatternQuantizer {
         : (0, 0);
     final totalCounts = List<int>.filled(width * height, 0);
     final opaqueCounts = List<int>.filled(width * height, 0);
+    final selectedRoots = List<int>.filled(width * height, -1);
     for (var y = 0; y < work.height; y++) {
       for (var x = 0; x < work.width; x++) {
         // Edge cells absorb the partial strip; never crop off a feature.
@@ -330,15 +402,18 @@ class RegionPatternQuantizer {
       final selected = counts.entries
           .reduce((a, b) => a.value >= b.value ? a : b)
           .key;
+      selectedRoots[cell] = selected;
       output[cell] = regionColors[selected];
     }
 
+    final sourceRoots = List<int>.of(selectedRoots);
     // A continuous high-contrast source region that crosses a cell boundary
     // may occupy less than half a cell. Preserve that line/detail only when a
     // neighboring cell independently supports the same segmented region.
     if (alignContours || analysis.type != SubjectImageType.photograph) {
       _preserveSupportedContours(
         output,
+        selectedRoots,
         cellCounts,
         opaqueCounts,
         regionColors,
@@ -348,6 +423,49 @@ class RegionPatternQuantizer {
         analysis.type == SubjectImageType.lineArt ? .075 : .11,
       );
     }
+    if (analysis.type == SubjectImageType.pixelArt) {
+      _preserveCompactHighContrastDetails(
+        output: output,
+        selectedRoots: selectedRoots,
+        counts: cellCounts,
+        opaqueCounts: opaqueCounts,
+        pixelRegions: pixelRegions,
+        regionColors: regionColors,
+        mergedLabs: mergedLabs,
+        parent: parent,
+        width: width,
+        height: height,
+        sourceWidth: work.width,
+        sourceHeight: work.height,
+        phaseX: phase.$1,
+        phaseY: phase.$2,
+        samplesPerCell: samplesPerCell,
+      );
+    }
+    _regularizeGridRegions(
+      output: output,
+      selectedRoots: selectedRoots,
+      sourceRoots: sourceRoots,
+      cellCounts: cellCounts,
+      opaqueCounts: opaqueCounts,
+      regionColors: regionColors,
+      regionLabs: mergedLabs,
+      width: width,
+      height: height,
+    );
+    final sourceLabs = List<_Lab?>.generate(
+      output.length,
+      (cell) => selectedRoots[cell] < 0
+          ? null
+          : mergedLabs[_find(parent, selectedRoots[cell])],
+      growable: false,
+    );
+    _mergeUnsupportedNearColorIslands(
+      output: output,
+      sourceLabs: sourceLabs,
+      width: width,
+      height: height,
+    );
     final roots = <int>{
       for (var i = 0; i < centers.length; i++) _find(parent, i),
     };
@@ -355,6 +473,563 @@ class RegionPatternQuantizer {
       cells: List<BeadColor?>.unmodifiable(output),
       segmentationRegions: roots.length,
     );
+  }
+
+  /// Samples a pixel-art source by logical output cells instead of first
+  /// resizing it to a segmentation raster.  A small phase search chooses the
+  /// partition with the highest within-cell color coherence; this keeps a
+  /// one-cell feature together without assuming where the source was cropped.
+  static RegionQuantizationResult _generatePixelAligned({
+    required img.Image source,
+    required int width,
+    required int height,
+    required List<BeadColor> palette,
+    required int maxColors,
+    required bool preserveRepeatedPixelTexture,
+  }) {
+    final cellWidth = source.width / width;
+    final cellHeight = source.height / height;
+    final phaseX = _pixelPhaseCandidates(cellWidth);
+    final phaseY = _pixelPhaseCandidates(cellHeight);
+    _PixelGridSample? best;
+    var bestScore = -double.infinity;
+    for (final offsetY in phaseY) {
+      for (final offsetX in phaseX) {
+        final candidate = _samplePixelGrid(
+          source,
+          width,
+          height,
+          cellWidth,
+          cellHeight,
+          offsetX,
+          offsetY,
+        );
+        if (candidate.score > bestScore) {
+          bestScore = candidate.score;
+          best = candidate;
+        }
+      }
+    }
+    final selected = preserveRepeatedPixelTexture
+        ? _promoteRepeatedMinorityModes(best!, width, height)
+        : best!;
+    final points = <_Point>[];
+    for (var index = 0; index < selected.cells.length; index++) {
+      final cell = selected.cells[index];
+      if (cell == null) continue;
+      points.add(_Point(index, cell.opaqueCount, cell.lab));
+    }
+    if (points.isEmpty) {
+      return RegionQuantizationResult(
+        cells: List<BeadColor?>.filled(width * height, null),
+        segmentationRegions: 0,
+      );
+    }
+
+    // Merge JPEG variants only at the shared cell-color level.  A real eye,
+    // nose, outline, or cheek color remains a separate cluster when its Lab
+    // distance is materially larger than compression noise.
+    final clusters = _clusterPixelCells(points, 8.0);
+    final centers = clusters.length <= maxColors
+        ? clusters.map((cluster) => cluster.lab).toList(growable: false)
+        : _subjectCenters(
+            clusters
+                .asMap()
+                .entries
+                .map(
+                  (entry) =>
+                      _Point(entry.key, entry.value.weight, entry.value.lab),
+                )
+                .toList(growable: false),
+            math.min(maxColors, clusters.length),
+          );
+    final output = List<BeadColor?>.filled(width * height, null);
+    final sourceLabs = List<_Lab?>.filled(width * height, null);
+    for (var index = 0; index < output.length; index++) {
+      final cell = selected.cells[index];
+      if (cell == null) continue;
+      sourceLabs[index] = cell.lab;
+      var nearest = 0;
+      var distance = double.infinity;
+      for (var center = 0; center < centers.length; center++) {
+        final candidate = _distanceSquared(cell.lab, centers[center]);
+        if (candidate < distance) {
+          distance = candidate;
+          nearest = center;
+        }
+      }
+      output[index] = _nearestBead(centers[nearest], palette);
+    }
+    _mergeUnsupportedNearColorIslands(
+      output: output,
+      sourceLabs: sourceLabs,
+      width: width,
+      height: height,
+    );
+    return RegionQuantizationResult(
+      cells: List<BeadColor?>.unmodifiable(output),
+      segmentationRegions: centers.length,
+    );
+  }
+
+  static List<double> _pixelPhaseCandidates(double cellSize) {
+    final quarter = cellSize * .25;
+    return <double>[-quarter, -quarter * .5, 0, quarter * .5, quarter];
+  }
+
+  static _PixelGridSample _samplePixelGrid(
+    img.Image source,
+    int width,
+    int height,
+    double cellWidth,
+    double cellHeight,
+    double offsetX,
+    double offsetY,
+  ) {
+    final cells = List<_PixelCellSample?>.filled(width * height, null);
+    var score = 0.0;
+    final reusable = source.getPixel(0, 0);
+    for (var row = 0; row < height; row++) {
+      final y0 = math.max(0, (row * cellHeight + offsetY).round());
+      final y1 = math.min(
+        source.height - 1,
+        ((row + 1) * cellHeight + offsetY).round() - 1,
+      );
+      for (var column = 0; column < width; column++) {
+        final x0 = math.max(0, (column * cellWidth + offsetX).round());
+        final x1 = math.min(
+          source.width - 1,
+          ((column + 1) * cellWidth + offsetX).round() - 1,
+        );
+        if (x1 < x0 || y1 < y0) continue;
+        final bins = <int, _Mass>{};
+        var opaque = 0;
+        for (var y = y0; y <= y1; y++) {
+          for (var x = x0; x <= x1; x++) {
+            final pixel = source.getPixel(x, y, reusable);
+            if (pixel.a.toInt() <= 1) continue;
+            final red = pixel.r.toInt();
+            final green = pixel.g.toInt();
+            final blue = pixel.b.toInt();
+            final key = ((red >> 4) << 8) | ((green >> 4) << 4) | blue >> 4;
+            bins.putIfAbsent(key, _Mass.new).add(red, green, blue);
+            opaque++;
+          }
+        }
+        if (opaque == 0 || bins.isEmpty) continue;
+        final modes = _pixelModeClusters(bins);
+        final dominant = modes.first;
+        final share = dominant.weight / opaque;
+        // A transparent corner or a clipped edge may contain only a small
+        // sliver of a source block.  Keep it only when the block has enough
+        // support to be a real bead, not a one-pixel halo.
+        if (share < .42 ||
+            opaque < math.max(2, (x1 - x0 + 1) * (y1 - y0 + 1) ~/ 8)) {
+          continue;
+        }
+        cells[row * width + column] = _PixelCellSample(
+          dominant.lab,
+          opaque,
+          share,
+          minorityLab: modes.length < 2 ? null : modes[1].lab,
+          minorityShare: modes.length < 2 ? 0 : modes[1].weight / opaque,
+        );
+        score += opaque * share * share * share;
+      }
+    }
+
+    // Purity alone can choose a phase that happens to preserve large flat
+    // fills while moving a one-cell eye.  Add the repeated pixel-art edge
+    // signal: the correct phase places block boundaries on high-energy edges,
+    // not through the quiet interior of a block.  This remains content based
+    // and is evaluated from all visible source pairs, not from fixed features.
+    final verticalBoundaries = <int>{
+      for (var column = 1; column < width; column++)
+        (column * cellWidth + offsetX).round(),
+    };
+    final horizontalBoundaries = <int>{
+      for (var row = 1; row < height; row++)
+        (row * cellHeight + offsetY).round(),
+    };
+    var boundaryEnergy = 0.0;
+    var boundaryPairs = 0;
+    var interiorEnergy = 0.0;
+    var interiorPairs = 0;
+    for (var y = 0; y < source.height; y += 2) {
+      for (var x = 0; x + 1 < source.width; x += 2) {
+        final first = source.getPixel(x, y, reusable);
+        final second = source.getPixel(x + 1, y, reusable);
+        if (first.a.toInt() <= 1 || second.a.toInt() <= 1) continue;
+        final energy = _deltaRgb(
+          first.r.toInt(),
+          first.g.toInt(),
+          first.b.toInt(),
+          second.r.toInt(),
+          second.g.toInt(),
+          second.b.toInt(),
+        );
+        if (verticalBoundaries.contains(x + 1)) {
+          boundaryEnergy += energy;
+          boundaryPairs++;
+        } else {
+          interiorEnergy += energy;
+          interiorPairs++;
+        }
+      }
+    }
+    for (var y = 0; y + 1 < source.height; y += 2) {
+      for (var x = 0; x < source.width; x += 2) {
+        final first = source.getPixel(x, y, reusable);
+        final second = source.getPixel(x, y + 1, reusable);
+        if (first.a.toInt() <= 1 || second.a.toInt() <= 1) continue;
+        final energy = _deltaRgb(
+          first.r.toInt(),
+          first.g.toInt(),
+          first.b.toInt(),
+          second.r.toInt(),
+          second.g.toInt(),
+          second.b.toInt(),
+        );
+        if (horizontalBoundaries.contains(y + 1)) {
+          boundaryEnergy += energy;
+          boundaryPairs++;
+        } else {
+          interiorEnergy += energy;
+          interiorPairs++;
+        }
+      }
+    }
+    if (boundaryPairs > 0 && interiorPairs > 0) {
+      final boundaryMean = boundaryEnergy / boundaryPairs;
+      final interiorMean = interiorEnergy / interiorPairs;
+      score +=
+          (boundaryMean - interiorMean) * source.width * source.height * .02;
+    }
+    return _PixelGridSample(cells, score);
+  }
+
+  /// Low-area pixel-art modes are retained only when the same perceptual
+  /// color recurs across a meaningful part of the grid. This keeps repeated
+  /// texture/pattern marks without turning one-off compression specks into
+  /// beads. Compact high-contrast details remain handled by dominant-cell
+  /// coverage and the shared contour/detail safeguards.
+  static _PixelGridSample _promoteRepeatedMinorityModes(
+    _PixelGridSample sample,
+    int width,
+    int height,
+  ) {
+    final clusters = <_PixelCluster>[];
+    final assignments = List<int>.filled(sample.cells.length, -1);
+    final occupiedQuadrants = <int>[];
+    for (var index = 0; index < sample.cells.length; index++) {
+      final cell = sample.cells[index];
+      final minority = cell?.minorityLab;
+      if (cell == null || minority == null) continue;
+      if (cell.minorityShare < .01 || cell.minorityShare > .45) continue;
+      if (math.sqrt(_distanceSquared(cell.lab, minority)) < 12) continue;
+
+      var selected = -1;
+      var bestDistance = double.infinity;
+      for (var cluster = 0; cluster < clusters.length; cluster++) {
+        final distance = _distanceSquared(minority, clusters[cluster].lab);
+        if (distance < bestDistance) {
+          bestDistance = distance;
+          selected = cluster;
+        }
+      }
+      if (selected < 0 || bestDistance > 8 * 8) {
+        selected = clusters.length;
+        clusters.add(_PixelCluster(minority, 0));
+        occupiedQuadrants.add(0);
+      }
+      clusters[selected].add(minority, 1);
+      assignments[index] = selected;
+      final row = index ~/ width;
+      final column = index % width;
+      final quadrant =
+          (row >= height ~/ 2 ? 2 : 0) + (column >= width ~/ 2 ? 1 : 0);
+      occupiedQuadrants[selected] |= 1 << quadrant;
+    }
+
+    final minimumSupport = math.max(8, (width * height * .015).ceil());
+    final supported = List<bool>.generate(clusters.length, (index) {
+      final quadrantCount = _bitCount(occupiedQuadrants[index]);
+      return clusters[index].weight >= minimumSupport && quadrantCount >= 3;
+    }, growable: false);
+    if (!supported.contains(true)) return sample;
+
+    final cells = List<_PixelCellSample?>.generate(sample.cells.length, (
+      index,
+    ) {
+      final cluster = assignments[index];
+      final cell = sample.cells[index];
+      if (cell == null || cluster < 0 || !supported[cluster]) return cell;
+      return _PixelCellSample(
+        cell.minorityLab!,
+        cell.opaqueCount,
+        cell.minorityShare,
+        minorityLab: cell.lab,
+        minorityShare: cell.dominantShare,
+      );
+    }, growable: false);
+    return _PixelGridSample(cells, sample.score);
+  }
+
+  static int _bitCount(int value) {
+    var count = 0;
+    while (value != 0) {
+      count += value & 1;
+      value >>= 1;
+    }
+    return count;
+  }
+
+  static List<_PixelCluster> _pixelModeClusters(Map<int, _Mass> bins) {
+    final points =
+        bins.entries
+            .map((entry) => _Point.fromMass(entry.key, entry.value))
+            .toList(growable: false)
+          ..sort((a, b) {
+            final byWeight = b.weight.compareTo(a.weight);
+            return byWeight != 0 ? byWeight : a.key.compareTo(b.key);
+          });
+    final clusters = <_PixelCluster>[];
+    for (final point in points) {
+      var selected = -1;
+      var best = double.infinity;
+      for (var index = 0; index < clusters.length; index++) {
+        final distance = _distanceSquared(point.lab, clusters[index].lab);
+        if (distance < best) {
+          best = distance;
+          selected = index;
+        }
+      }
+      if (selected < 0 || best > 10 * 10) {
+        clusters.add(_PixelCluster(point.lab, point.weight));
+      } else {
+        clusters[selected].add(point.lab, point.weight);
+      }
+    }
+    clusters.sort((a, b) => b.weight.compareTo(a.weight));
+    return clusters;
+  }
+
+  static List<_PixelCluster> _clusterPixelCells(
+    List<_Point> points,
+    double threshold,
+  ) {
+    final clusters = <_PixelCluster>[];
+    final ordered = List<_Point>.from(points)
+      ..sort((a, b) {
+        final byWeight = b.weight.compareTo(a.weight);
+        return byWeight != 0 ? byWeight : a.key.compareTo(b.key);
+      });
+    for (final point in ordered) {
+      var selected = -1;
+      var best = double.infinity;
+      for (var index = 0; index < clusters.length; index++) {
+        final distance = _distanceSquared(point.lab, clusters[index].lab);
+        if (distance < best) {
+          best = distance;
+          selected = index;
+        }
+      }
+      if (selected < 0 || best > threshold * threshold) {
+        clusters.add(_PixelCluster(point.lab, point.weight));
+      } else {
+        clusters[selected].add(point.lab, point.weight);
+      }
+    }
+    return clusters;
+  }
+
+  /// Applies the same structure safeguard to every image family. A single
+  /// bead which differs from all four cardinal neighbors is not automatically
+  /// noise: its source-cell Lab evidence must also be close to each neighbor.
+  /// This removes a palette/quantization flip on a flat surface while keeping
+  /// real eyes, outline turns, lettering strokes and highlights whose source
+  /// pixels establish a strong edge.
+  static void _mergeUnsupportedNearColorIslands({
+    required List<BeadColor?> output,
+    required List<_Lab?> sourceLabs,
+    required int width,
+    required int height,
+  }) {
+    const maximumSourceDeltaE = 11.0;
+    final replacements = <int, BeadColor>{};
+    for (var row = 1; row + 1 < height; row++) {
+      for (var column = 1; column + 1 < width; column++) {
+        final index = row * width + column;
+        final current = output[index];
+        final currentLab = sourceLabs[index];
+        if (current == null || currentLab == null) continue;
+        final neighbors = <int>[
+          index - width,
+          index + width,
+          index - 1,
+          index + 1,
+        ];
+        final surrounding = output[neighbors.first];
+        if (surrounding == null || surrounding.code == current.code) continue;
+        if (!neighbors.every((neighbor) {
+          final neighborColor = output[neighbor];
+          final neighborLab = sourceLabs[neighbor];
+          if (neighborColor == null ||
+              neighborLab == null ||
+              neighborColor.code != surrounding.code) {
+            return false;
+          }
+          return math.sqrt(_distanceSquared(currentLab, neighborLab)) <=
+              maximumSourceDeltaE;
+        })) {
+          continue;
+        }
+        replacements[index] = surrounding;
+      }
+    }
+    for (final entry in replacements.entries) {
+      output[entry.key] = entry.value;
+    }
+  }
+
+  /// A deterministic cell-graph pass for illustrations, line art and photos.
+  /// Per-cell majority sampling alone can alternate between two near-equivalent
+  /// regions. This bounded ICM pass considers the source-area cost and a small
+  /// four-neighbor disagreement cost; the pairwise weight falls to zero at a
+  /// strong source edge. High-contrast eyes, outlines and other real details
+  /// therefore stay sharp while flat/low-gradient areas settle into coherent
+  /// color regions. It only chooses region labels already supported by the
+  /// local cells; it does not invent colors or add a user-facing mode.
+  static void _regularizeGridRegions({
+    required List<BeadColor?> output,
+    required List<int> selectedRoots,
+    required List<int> sourceRoots,
+    required List<Map<int, int>> cellCounts,
+    required List<int> opaqueCounts,
+    required List<BeadColor> regionColors,
+    required List<_Lab> regionLabs,
+    required int width,
+    required int height,
+  }) {
+    const pairwiseStrength = 4.0;
+    const edgeFalloffDeltaE = 24.0;
+    const maxSweeps = 4;
+    if (width < 3 || height < 3) return;
+
+    final regionCount = regionLabs.length;
+    final distances = List<List<double>>.generate(regionCount, (first) {
+      return List<double>.generate(regionCount, (second) {
+        return math.sqrt(
+          _distanceSquared(regionLabs[first], regionLabs[second]),
+        );
+      }, growable: false);
+    }, growable: false);
+    final sourceMeans = List<_Lab?>.generate(width * height, (cell) {
+      final total = opaqueCounts[cell];
+      if (total == 0 || cellCounts[cell].isEmpty) return null;
+      var sum = const _Lab(0, 0, 0);
+      for (final entry in cellCounts[cell].entries) {
+        sum = sum + regionLabs[entry.key] * entry.value;
+      }
+      return sum / total;
+    }, growable: false);
+    double edgeWeight(int first, int second) {
+      final a = sourceMeans[first];
+      final b = sourceMeans[second];
+      if (a == null || b == null) return 0;
+      return (1 - math.sqrt(_distanceSquared(a, b)) / edgeFalloffDeltaE).clamp(
+        0.0,
+        1.0,
+      );
+    }
+
+    final horizontalWeights = List<double>.filled(height * (width - 1), 0);
+    final verticalWeights = List<double>.filled((height - 1) * width, 0);
+    for (var row = 0; row < height; row++) {
+      for (var column = 0; column < width; column++) {
+        final cell = row * width + column;
+        if (column + 1 < width) {
+          horizontalWeights[row * (width - 1) + column] = edgeWeight(
+            cell,
+            cell + 1,
+          );
+        }
+        if (row + 1 < height) {
+          verticalWeights[row * width + column] = edgeWeight(
+            cell,
+            cell + width,
+          );
+        }
+      }
+    }
+
+    final currentRoots = List<int>.of(selectedRoots);
+    for (var sweep = 0; sweep < maxSweeps; sweep++) {
+      var changed = false;
+      for (var row = 0; row < height; row++) {
+        for (var column = 0; column < width; column++) {
+          final cell = row * width + column;
+          final opaque = opaqueCounts[cell];
+          if (currentRoots[cell] < 0 ||
+              selectedRoots[cell] != sourceRoots[cell]) {
+            continue;
+          }
+          final neighbors = <(int, double)>[
+            if (row > 0)
+              (cell - width, verticalWeights[(row - 1) * width + column]),
+            if (row + 1 < height)
+              (cell + width, verticalWeights[row * width + column]),
+            if (column > 0)
+              (cell - 1, horizontalWeights[row * (width - 1) + column - 1]),
+            if (column + 1 < width)
+              (cell + 1, horizontalWeights[row * (width - 1) + column]),
+          ];
+          final candidates = <int>{
+            currentRoots[cell],
+            ...cellCounts[cell].keys,
+          };
+          for (final neighbor in neighbors) {
+            final root = currentRoots[neighbor.$1];
+            if (root >= 0) candidates.add(root);
+          }
+          var best = currentRoots[cell];
+          var bestCost = double.infinity;
+          for (final candidate in candidates) {
+            var dataCost = 0.0;
+            for (final evidence in cellCounts[cell].entries) {
+              dataCost +=
+                  evidence.value * distances[evidence.key][candidate] / opaque;
+            }
+            var boundaryCost = 0.0;
+            for (final neighbor in neighbors) {
+              final neighborRoot = currentRoots[neighbor.$1];
+              if (neighborRoot < 0 ||
+                  regionColors[candidate].code ==
+                      regionColors[neighborRoot].code) {
+                continue;
+              }
+              boundaryCost += pairwiseStrength * neighbor.$2;
+            }
+            final cost = dataCost + boundaryCost;
+            if (cost < bestCost - 1e-9) {
+              bestCost = cost;
+              best = candidate;
+            }
+          }
+          if (best != currentRoots[cell]) {
+            currentRoots[cell] = best;
+            changed = true;
+          }
+        }
+      }
+      if (!changed) break;
+    }
+    for (var cell = 0; cell < output.length; cell++) {
+      final root = currentRoots[cell];
+      if (root < 0 || output[cell] == null) continue;
+      // Keep selectedRoots as pre-regularization evidence for island cleanup.
+      output[cell] = regionColors[root];
+    }
   }
 
   // Seed with the most frequent source bin, then prioritize colors which
@@ -432,8 +1107,131 @@ class RegionPatternQuantizer {
     return (best(xScores), best(yScores));
   }
 
+  /// Retains compact, high-contrast minority clusters inside a cell. Unlike
+  /// broad detail masks, this requires a contiguous source cluster occupying
+  /// 10–45% of one cell and a clear CIE76 contrast. Diffuse texture and
+  /// compression noise therefore remain governed by the dominant region.
+  static void _preserveCompactHighContrastDetails({
+    required List<BeadColor?> output,
+    required List<int> selectedRoots,
+    required List<Map<int, int>> counts,
+    required List<int> opaqueCounts,
+    required List<int> pixelRegions,
+    required List<BeadColor> regionColors,
+    required List<_Lab> mergedLabs,
+    required List<int> parent,
+    required int width,
+    required int height,
+    required int sourceWidth,
+    required int sourceHeight,
+    required int phaseX,
+    required int phaseY,
+    required int samplesPerCell,
+  }) {
+    const minShare = .10;
+    const maxShare = .45;
+    const minContrast = 19.0;
+    for (var row = 0; row < height; row++) {
+      for (var column = 0; column < width; column++) {
+        final cell = row * width + column;
+        final total = opaqueCounts[cell];
+        if (total == 0 || counts[cell].length < 2) continue;
+        final dominant = counts[cell].entries.reduce(
+          (a, b) => a.value >= b.value ? a : b,
+        );
+        final x0 = math.max(0, column * samplesPerCell - phaseX);
+        final x1 = math.min(
+          sourceWidth - 1,
+          (column + 1) * samplesPerCell - phaseX - 1,
+        );
+        final y0 = math.max(0, row * samplesPerCell - phaseY);
+        final y1 = math.min(
+          sourceHeight - 1,
+          (row + 1) * samplesPerCell - phaseY - 1,
+        );
+        final localWidth = x1 - x0 + 1;
+        final localHeight = y1 - y0 + 1;
+        if (localWidth <= 0 || localHeight <= 0) continue;
+        var selectedRoot = -1;
+        var selectedShare = 0.0;
+        for (final candidate in counts[cell].entries) {
+          if (candidate.key == dominant.key) continue;
+          final share = candidate.value / total;
+          if (share < minShare || share > maxShare) continue;
+          final contrast = math.sqrt(
+            _distanceSquared(
+              mergedLabs[candidate.key],
+              mergedLabs[dominant.key],
+            ),
+          );
+          if (contrast < minContrast) continue;
+          final local = Uint8List(localWidth * localHeight);
+          var localCount = 0;
+          for (var y = 0; y < localHeight; y++) {
+            for (var x = 0; x < localWidth; x++) {
+              final sourceIndex = (y0 + y) * sourceWidth + x0 + x;
+              final rawRegion = pixelRegions[sourceIndex];
+              if (rawRegion < 0 || _find(parent, rawRegion) != candidate.key) {
+                continue;
+              }
+              local[y * localWidth + x] = 1;
+              localCount++;
+            }
+          }
+          final largestComponent = _largestLocalComponent(
+            local,
+            localWidth,
+            localHeight,
+          );
+          if (largestComponent < math.max(2, (localCount * .65).ceil())) {
+            continue;
+          }
+          if (share > selectedShare) {
+            selectedShare = share;
+            selectedRoot = candidate.key;
+          }
+        }
+        if (selectedRoot >= 0 && output[cell] != null) {
+          selectedRoots[cell] = selectedRoot;
+          output[cell] = regionColors[selectedRoot];
+        }
+      }
+    }
+  }
+
+  static int _largestLocalComponent(List<int> mask, int width, int height) {
+    final visited = Uint8List(mask.length);
+    final queue = Int32List(mask.length);
+    var largest = 0;
+    for (var start = 0; start < mask.length; start++) {
+      if (mask[start] == 0 || visited[start] != 0) continue;
+      var read = 0;
+      var write = 0;
+      queue[write++] = start;
+      visited[start] = 1;
+      while (read < write) {
+        final index = queue[read++];
+        final x = index % width;
+        final y = index ~/ width;
+        for (final next in <int>[
+          if (x > 0) index - 1,
+          if (x + 1 < width) index + 1,
+          if (y > 0) index - width,
+          if (y + 1 < height) index + width,
+        ]) {
+          if (mask[next] == 0 || visited[next] != 0) continue;
+          visited[next] = 1;
+          queue[write++] = next;
+        }
+      }
+      largest = math.max(largest, write);
+    }
+    return largest;
+  }
+
   static void _preserveSupportedContours(
     List<BeadColor?> output,
+    List<int> selectedRoots,
     List<Map<int, int>> counts,
     List<int> opaqueCounts,
     List<BeadColor> regionColors,
@@ -484,7 +1282,10 @@ class RegionPatternQuantizer {
             bestCode = entry.key;
           }
         }
-        if (bestCode >= 0) output[cell] = regionColors[bestCode];
+        if (bestCode >= 0) {
+          selectedRoots[cell] = bestCode;
+          output[cell] = regionColors[bestCode];
+        }
       }
     }
   }
@@ -601,66 +1402,88 @@ class RegionPatternQuantizer {
 
   static (double, int?) _pixelGridScore(img.Image source) {
     if (math.min(source.width, source.height) < 20) return (0, null);
-    final maxBlock = math.min(12, math.min(source.width, source.height) ~/ 10);
+    final maxBlock = math.min(24, math.min(source.width, source.height) ~/ 6);
     var bestScore = 0.0;
     int? bestBlock;
+    final horizontal = List<double>.filled(
+      math.max(0, (source.width - 1) * source.height),
+      0,
+    );
+    final vertical = List<double>.filled(
+      math.max(0, source.width * (source.height - 1)),
+      0,
+    );
+    for (var y = 0; y < source.height; y++) {
+      for (var x = 0; x < source.width; x++) {
+        final pixel = source.getPixel(x, y);
+        if (x + 1 < source.width) {
+          final next = source.getPixel(x + 1, y);
+          horizontal[y * (source.width - 1) + x] = _deltaRgb(
+            pixel.r.toInt(),
+            pixel.g.toInt(),
+            pixel.b.toInt(),
+            next.r.toInt(),
+            next.g.toInt(),
+            next.b.toInt(),
+          );
+        }
+        if (y + 1 < source.height) {
+          final next = source.getPixel(x, y + 1);
+          vertical[y * source.width + x] = _deltaRgb(
+            pixel.r.toInt(),
+            pixel.g.toInt(),
+            pixel.b.toInt(),
+            next.r.toInt(),
+            next.g.toInt(),
+            next.b.toInt(),
+          );
+        }
+      }
+    }
     for (var block = 2; block <= maxBlock; block++) {
-      final phaseStep = math.max(1, block ~/ 4);
+      final phaseStep = math.max(1, block ~/ 6);
       for (var offsetY = 0; offsetY < block; offsetY += phaseStep) {
         for (var offsetX = 0; offsetX < block; offsetX += phaseStep) {
-          final columns = (source.width - offsetX) ~/ block;
-          final rows = (source.height - offsetY) ~/ block;
-          if (columns < 8 || rows < 8) continue;
-          var sampled = 0;
-          var matching = 0;
-          var transitions = 0;
-          var comparisons = 0;
-          final modeRows = <List<int>>[];
-          for (var row = 0; row < rows; row++) {
-            final modes = <int>[];
-            for (var column = 0; column < columns; column++) {
-              final counts = <int, int>{};
-              for (var dy = 0; dy < block; dy++) {
-                for (var dx = 0; dx < block; dx++) {
-                  final pixel = source.getPixel(
-                    offsetX + column * block + dx,
-                    offsetY + row * block + dy,
-                  );
-                  if (pixel.a.toInt() <= 1) continue;
-                  final key =
-                      ((pixel.r.toInt() >> 4) << 8) |
-                      ((pixel.g.toInt() >> 4) << 4) |
-                      (pixel.b.toInt() >> 4);
-                  counts.update(key, (count) => count + 1, ifAbsent: () => 1);
-                  sampled++;
-                }
-              }
-              final mode = counts.entries.isEmpty
-                  ? 0
-                  : counts.entries
-                        .reduce((a, b) => a.value >= b.value ? a : b)
-                        .key;
-              matching += counts[mode] ?? 0;
-              modes.add(mode);
-              if (column > 0) {
-                comparisons++;
-                if (modes[column] != modes[column - 1]) transitions++;
-              }
-            }
-            modeRows.add(modes);
-          }
-          for (var row = 1; row < modeRows.length; row++) {
-            for (var column = 0; column < columns; column++) {
-              comparisons++;
-              if (modeRows[row][column] != modeRows[row - 1][column]) {
-                transitions++;
+          var boundaryEnergy = 0.0;
+          var boundaryPairs = 0;
+          var interiorEnergy = 0.0;
+          var interiorPairs = 0;
+          for (var y = 0; y < source.height; y++) {
+            for (var x = 0; x + 1 < source.width; x++) {
+              final value = horizontal[y * (source.width - 1) + x];
+              if ((x + 1 - offsetX) % block == 0) {
+                boundaryEnergy += value;
+                boundaryPairs++;
+              } else {
+                interiorEnergy += value;
+                interiorPairs++;
               }
             }
           }
-          if (sampled == 0 || comparisons == 0) continue;
-          final consistency = matching / sampled;
-          final transitionRate = transitions / comparisons;
-          final score = consistency * .88 + math.min(.12, transitionRate * .3);
+          for (var y = 0; y + 1 < source.height; y++) {
+            for (var x = 0; x < source.width; x++) {
+              final value = vertical[y * source.width + x];
+              if ((y + 1 - offsetY) % block == 0) {
+                boundaryEnergy += value;
+                boundaryPairs++;
+              } else {
+                interiorEnergy += value;
+                interiorPairs++;
+              }
+            }
+          }
+          if (boundaryPairs == 0 || interiorPairs == 0) {
+            continue;
+          }
+          final boundaryMean = boundaryEnergy / boundaryPairs;
+          final interiorMean = interiorEnergy / interiorPairs;
+          final edgeAlignment =
+              ((boundaryMean - interiorMean) / math.max(18.0, boundaryMean))
+                  .clamp(0.0, 1.0);
+          // The aligned edge signal is intentionally independent of palette
+          // cardinality: JPEG noise may add colors, but it does not move the
+          // repeated block boundaries.
+          final score = edgeAlignment;
           if (score > bestScore) {
             bestScore = score;
             bestBlock = block;
@@ -713,6 +1536,42 @@ class _Mass {
     red += r;
     green += g;
     blue += b;
+  }
+}
+
+class _PixelCellSample {
+  const _PixelCellSample(
+    this.lab,
+    this.opaqueCount,
+    this.dominantShare, {
+    this.minorityLab,
+    this.minorityShare = 0,
+  });
+
+  final _Lab lab;
+  final int opaqueCount;
+  final double dominantShare;
+  final _Lab? minorityLab;
+  final double minorityShare;
+}
+
+class _PixelGridSample {
+  const _PixelGridSample(this.cells, this.score);
+
+  final List<_PixelCellSample?> cells;
+  final double score;
+}
+
+class _PixelCluster {
+  _PixelCluster(this.lab, this.weight);
+
+  _Lab lab;
+  int weight;
+
+  void add(_Lab value, int count) {
+    final total = weight + count;
+    lab = (lab * weight + value * count) / total;
+    weight = total;
   }
 }
 

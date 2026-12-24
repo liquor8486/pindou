@@ -76,6 +76,18 @@ class SubjectPatternGenerator {
           )
         : null;
     var backgroundMask = borderFlood?.mask;
+    if (backgroundMask != null &&
+        background != null &&
+        analysis.type == SubjectImageType.pixelArt) {
+      final rescuedPixels = _rescueNeutralSubjectComponents(
+        source,
+        backgroundMask,
+        background.color,
+      );
+      if (borderFlood != null) {
+        borderFlood.diagnostics['neutralSubjectRescuedPixels'] = rescuedPixels;
+      }
+    }
     // A full-frame pixel pattern has no separable subject. If the proposed
     // border component leaves a foreground pattern spanning the frame, keep
     // the image instead of mistaking its dominant green/blue tile color for a
@@ -224,16 +236,31 @@ class SubjectPatternGenerator {
     final colorBudget = isolated && complexity != SubjectComplexity.complex
         ? math.min(14, _maxColors(analysis.type, complexity))
         : _maxColors(analysis.type, complexity);
+    final nativePixelGrid =
+        analysis.type == SubjectImageType.pixelArt &&
+            math.max(source.width, source.height) > 256 &&
+            analysis.pixelGridScore >= .6 &&
+            detailAdjustment == 0
+        ? _nativePixelGridSize(source, cropped, analysis)
+        : null;
+    final quantizerWidth = nativePixelGrid?.$1 ?? width;
+    final quantizerHeight = nativePixelGrid?.$2 ?? height;
     final quantized = RegionPatternQuantizer.generate(
       source: cropped,
-      width: width,
-      height: height,
+      width: quantizerWidth,
+      height: quantizerHeight,
       palette: colors,
       maxColors: colorBudget,
       alignContours: isolated && analysis.type != SubjectImageType.pixelArt,
       analysis: analysis,
+      preserveRepeatedPixelTexture: !actualBackgroundRemoved,
     );
-    final cells = quantized.cells;
+    final cells = nativePixelGrid == null
+        ? quantized.cells
+        : _padPixelGrid(quantized.cells, quantizerWidth, quantizerHeight);
+    final outputWidth = nativePixelGrid == null ? width : quantizerWidth + 2;
+    final outputHeight = nativePixelGrid == null ? height : quantizerHeight + 2;
+    final reportedLongEdge = math.max(outputWidth, outputHeight);
     final usedCodes = <String>{
       for (final color in cells)
         if (color != null) color.code,
@@ -242,8 +269,8 @@ class SubjectPatternGenerator {
         .where((color) => usedCodes.contains(color.code))
         .toList(growable: false);
     final sheet = PatternSheet(
-      width: width,
-      height: height,
+      width: outputWidth,
+      height: outputHeight,
       cells: List.unmodifiable(cells),
       palette: List.unmodifiable(palette),
     );
@@ -251,9 +278,12 @@ class SubjectPatternGenerator {
       ...analysis.toJson(),
       'croppedWidth': cropped.width,
       'croppedHeight': cropped.height,
-      'outputWidth': width,
-      'outputHeight': height,
-      'referenceLongEdge': referenceLongEdge,
+      'outputWidth': outputWidth,
+      'outputHeight': outputHeight,
+      'nativePixelGrid': nativePixelGrid == null
+          ? null
+          : <int>[quantizerWidth, quantizerHeight],
+      'referenceLongEdge': reportedLongEdge,
       'maxColors': colorBudget,
       'segmentationRegions': quantized.segmentationRegions,
       'backgroundRemoved': actualBackgroundRemoved,
@@ -280,13 +310,51 @@ class SubjectPatternGenerator {
     return SubjectPatternResult(
       sheet: sheet,
       complexity: complexity,
-      referenceLongEdge: referenceLongEdge,
+      referenceLongEdge: reportedLongEdge,
       backgroundChoiceAvailable: backgroundChoiceAvailable,
       preserveBackground: keepBackground,
       backgroundRemoved: actualBackgroundRemoved,
       imageType: analysis.type,
       diagnostics: diagnostics,
     );
+  }
+
+  static (int, int)? _nativePixelGridSize(
+    img.Image source,
+    img.Image cropped,
+    SubjectImageAnalysis analysis,
+  ) {
+    final detectedBlock = analysis.pixelBlockSize;
+    if (detectedBlock == null || detectedBlock < 2) return null;
+    const probeEdge = 256;
+    final scale = math.max(source.width, source.height) > probeEdge
+        ? math.max(source.width, source.height) / probeEdge
+        : 1.0;
+    final sourceBlock = detectedBlock * scale;
+    final width = (cropped.width / sourceBlock).round();
+    final height = (cropped.height / sourceBlock).round();
+    // Native-grid recovery is only used when it yields a plausible compact
+    // pixel-art sheet. One transparent cell is added around it by the caller,
+    // matching the subject margin rule without stretching the source.
+    if (width < 8 || height < 8 || width > 84 || height > 84) return null;
+    final ratioError = (width / height - cropped.width / cropped.height).abs();
+    if (ratioError > 1 / math.max(width, height)) return null;
+    return (width, height);
+  }
+
+  static List<BeadColor?> _padPixelGrid(
+    List<BeadColor?> cells,
+    int width,
+    int height,
+  ) {
+    final padded = List<BeadColor?>.filled((width + 2) * (height + 2), null);
+    for (var row = 0; row < height; row++) {
+      for (var column = 0; column < width; column++) {
+        padded[(row + 1) * (width + 2) + column + 1] =
+            cells[row * width + column];
+      }
+    }
+    return List<BeadColor?>.unmodifiable(padded);
   }
 
   static int _referenceLongEdge(
@@ -803,6 +871,113 @@ class SubjectPatternGenerator {
         'otherOrTransparent': otherFrontierStops,
       },
     });
+  }
+
+  /// JPEG pixel art can contain a white subject whose anti-aliased boundary
+  /// creates a gradual path from a warm background into the white fill. A
+  /// purely local flood then mistakes the fill for background. Rescue only
+  /// sizeable, near-neutral light components with a dark structural boundary;
+  /// small decorative dots and diffuse background highlights do not qualify.
+  static int _rescueNeutralSubjectComponents(
+    img.Image source,
+    Uint8List backgroundMask,
+    (int, int, int) borderColor,
+  ) {
+    final borderLab = _toLab(borderColor);
+    final borderChroma = math.sqrt(
+      borderLab.$2 * borderLab.$2 + borderLab.$3 * borderLab.$3,
+    );
+    if (borderChroma < 10) return 0;
+    final width = source.width;
+    final height = source.height;
+    final size = width * height;
+    final candidate = Uint8List(size);
+    final reusable = source.getPixel(0, 0);
+    for (var index = 0; index < size; index++) {
+      if (backgroundMask[index] == 0) continue;
+      final x = index % width;
+      final y = index ~/ width;
+      final pixel = source.getPixel(x, y, reusable);
+      final r = pixel.r.toInt();
+      final g = pixel.g.toInt();
+      final b = pixel.b.toInt();
+      final spread = math.max(r, math.max(g, b)) - math.min(r, math.min(g, b));
+      final lab = _toLab((r, g, b));
+      final chroma = math.sqrt(lab.$2 * lab.$2 + lab.$3 * lab.$3);
+      if (pixel.a.toInt() > 1 &&
+          lab.$1 >= 78 &&
+          chroma <= 16 &&
+          spread <= 30 &&
+          _deltaE(borderLab, lab) >= 15) {
+        candidate[index] = 1;
+      }
+    }
+
+    final visited = Uint8List(size);
+    final queue = Int32List(size);
+    final minPixels = math.max(64, (size * .0008).round());
+    var rescued = 0;
+    for (var start = 0; start < size; start++) {
+      if (candidate[start] == 0 || visited[start] != 0) continue;
+      var read = 0;
+      var write = 0;
+      var boundaryDark = 0;
+      var left = width;
+      var top = height;
+      var right = -1;
+      var bottom = -1;
+      queue[write++] = start;
+      visited[start] = 1;
+      while (read < write) {
+        final index = queue[read++];
+        final x = index % width;
+        final y = index ~/ width;
+        left = math.min(left, x);
+        top = math.min(top, y);
+        right = math.max(right, x);
+        bottom = math.max(bottom, y);
+        for (var dy = -1; dy <= 1; dy++) {
+          final ny = y + dy;
+          if (ny < 0 || ny >= height) continue;
+          for (var dx = -1; dx <= 1; dx++) {
+            final nx = x + dx;
+            if (nx < 0 || nx >= width || (dx == 0 && dy == 0)) continue;
+            final next = ny * width + nx;
+            if (candidate[next] != 0) {
+              if (visited[next] == 0) {
+                visited[next] = 1;
+                queue[write++] = next;
+              }
+              continue;
+            }
+            final neighbor = source.getPixel(nx, ny, reusable);
+            if (neighbor.a.toInt() <= 1) continue;
+            final nr = neighbor.r.toInt();
+            final ng = neighbor.g.toInt();
+            final nb = neighbor.b.toInt();
+            final luminance = .2126 * nr + .7152 * ng + .0722 * nb;
+            if (luminance < 155 &&
+                _deltaE(_toLab((nr, ng, nb)), _toLab((255, 255, 255))) >= 28) {
+              boundaryDark++;
+            }
+          }
+        }
+      }
+      final componentPixels = write;
+      final componentWidth = right - left + 1;
+      final componentHeight = bottom - top + 1;
+      final sizeable =
+          componentPixels >= minPixels &&
+          (componentWidth >= width * .04 || componentHeight >= height * .04);
+      if (!sizeable || boundaryDark < math.max(8, componentPixels ~/ 300)) {
+        continue;
+      }
+      for (var i = 0; i < write; i++) {
+        backgroundMask[queue[i]] = 0;
+      }
+      rescued += write;
+    }
+    return rescued;
   }
 
   static Map<String, Object?> _maskStats(

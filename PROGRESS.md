@@ -2,7 +2,20 @@
 
 更新时间：2026-12-22（Asia/Shanghai）
 
-当前源码版本：0.3.1+13。
+当前源码版本：0.3.2+14。
+
+## v0.3.2 发布验收
+
+- 保留并发布跨图像类型结构一致性与细节采样改动；没有重做前端、数据结构、导出、同步或更新链路。
+- 插画、线稿和照片走共享的 CIE Lab 区域量化与四邻格一致性优化；惩罚在平坦区域生效、随强源图边缘衰减。轮廓/细节阶段改色的格子保留原区域根，不被后续空间优化覆盖。
+- 像素画保留确定性逻辑格/相位采样和 Lab 聚色；增加重复次色模式的全图支持判据（至少 8 格且跨 3 个象限），孤立次色单点不提升。该重复纹理分支仅在未识别到已分离主体时启用；不依赖指定图片、坐标或色号。
+- 新增测试覆盖 near-color 棋盘格收敛、强边缘保留、跨图像类型孤立色清理，以及像素画重复少数色保留/稀疏孤点抑制。`flutter analyze --no-pub` 无问题，全量 `flutter test --no-pub --concurrency=1` 88 项通过。
+- 本地回归包含 12 张许可基准图 + 3 张用户提供输入，均走生产生成器；逐图图纸与指标在仓库外 `D:\T3code\pindou-tools\cross-family-review\current-release-candidate\`。14 张前后配对输入的孤立异色格代理计数合计 3,496→1,061（−69.7%），总豆数与尺寸不变；pixel_grass 为 42×42、2 色、1,764 颗（此前 1 色），重复纹理可见。该代理指标不能替代人工视觉判断。
+- 前后联系表：`D:\T3code\pindou-tools\cross-family-review\current-final2-comparison.png`。熊的粉色腮红已在对照图确认保留；真人/宠物照片、线稿仍有颗粒与暗部简化，尚不能宣称所有图片都达到同一视觉质量。浅色/白色主体细节的 Android 真机验收由用户执行，状态为**待真机验证**。
+- 自动化验证：`flutter analyze --no-pub` 无问题；全量测试 88 项通过。Release 将标注待真机验证，不把桌面/合成检查写成真机通过。
+- Release 构建：Android APK 与 Windows x64 ZIP 均成功；APK 包名 `com.liquor8486.pindou`、versionName `0.3.2`、versionCode `14`。APK Android Debug 证书 SHA-256 `6aa19a71e070c27ea065013e5e8d40aea3477e965018d1b787b53ea30661e3a5`，与 v0.3.1 相同。
+- 发布资产（本地构建 SHA-256）：APK `df33132984ad6e63f26fe8287c93f9320663540c1631022fbd29d6665c1f7208`；Windows ZIP `40afad083444d3ef11fabb18d72cca8b7e1ef0f04a12a20d96cafc152d654acc`。`build/release-v0.3.2/SHA256SUMS.txt` 与两项资产匹配；校验文件自身 SHA-256 `ac07313d3daedff22657f9388c605cd856be13c00102dc98794668b8606182ad`。
+- GitHub CI 与 v0.3.2 Release 发布状态待 push 后核验；本地原图、基准诊断未纳入资产。
 
 ## v0.3.1 真机验收修复
 

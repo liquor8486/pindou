@@ -8,6 +8,7 @@ import 'package:pindou/src/domain/color_merge_strength.dart';
 import 'package:pindou/src/domain/pattern_exporter.dart';
 import 'package:pindou/src/domain/pattern_generator.dart';
 import 'package:pindou/src/domain/pattern_sheet.dart';
+import 'package:pindou/src/domain/region_pattern_quantizer.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -155,6 +156,325 @@ void main() {
       expect(sheet.beadCount, 29 * 29);
     },
   );
+
+  test(
+    'pixel-art block sampling keeps grouped eyes, nose, and cheeks together',
+    () {
+      final white = _bead('WHITE', 255, 255, 255);
+      final outline = _bead('OUTLINE', 88, 58, 48);
+      final pink = _bead('PINK', 242, 150, 142);
+      const gridWidth = 11;
+      const gridHeight = 10;
+      const block = 12;
+      final source = img.Image(
+        width: gridWidth * block,
+        height: gridHeight * block,
+        numChannels: 4,
+      );
+      img.fill(
+        source,
+        color: img.ColorRgba8(white.red, white.green, white.blue, 255),
+      );
+      void cell(int row, int column, BeadColor color) {
+        img.fillRect(
+          source,
+          x1: column * block,
+          y1: row * block,
+          x2: (column + 1) * block - 1,
+          y2: (row + 1) * block - 1,
+          color: img.ColorRgba8(color.red, color.green, color.blue, 255),
+          alphaBlend: false,
+        );
+      }
+
+      for (final coordinate in [
+        (1, 2),
+        (1, 3),
+        (1, 7),
+        (1, 8),
+        (2, 1),
+        (2, 9),
+        (3, 1),
+        (3, 9),
+        (7, 1),
+        (7, 9),
+        (8, 2),
+        (8, 3),
+        (8, 4),
+        (8, 6),
+        (8, 7),
+        (8, 8),
+      ]) {
+        cell(coordinate.$1, coordinate.$2, outline);
+      }
+      cell(4, 3, outline);
+      cell(4, 7, outline);
+      cell(6, 5, outline);
+      cell(7, 3, pink);
+      cell(7, 4, pink);
+      cell(7, 6, pink);
+      cell(7, 7, pink);
+
+      final result = RegionPatternQuantizer.generate(
+        source: source,
+        width: gridWidth,
+        height: gridHeight,
+        palette: [white, outline, pink],
+        maxColors: 3,
+        analysis: const SubjectImageAnalysis(
+          type: SubjectImageType.pixelArt,
+          uniqueColorBins: 3,
+          effectiveColorBins: 3,
+          grayscaleFraction: 0,
+          edgeDensity: .2,
+          pixelGridScore: .9,
+          pixelBlockSize: block,
+        ),
+      );
+
+      expect(result.cells[4 * gridWidth + 3]?.code, 'OUTLINE');
+      expect(result.cells[4 * gridWidth + 7]?.code, 'OUTLINE');
+      expect(result.cells[6 * gridWidth + 5]?.code, 'OUTLINE');
+      expect(result.cells[7 * gridWidth + 3]?.code, 'PINK');
+      expect(result.cells[7 * gridWidth + 4]?.code, 'PINK');
+      expect(result.cells[7 * gridWidth + 6]?.code, 'PINK');
+      expect(result.cells[7 * gridWidth + 7]?.code, 'PINK');
+    },
+  );
+
+  test(
+    'pixel-art repeated minority mode survives while isolated specks do not',
+    () {
+      final fill = _bead('FILL', 72, 165, 72);
+      final mark = _bead('MARK', 30, 88, 42);
+      const grid = 24;
+      const scale = 8;
+      final repeated = img.Image(width: grid * scale, height: grid * scale);
+      img.fill(
+        repeated,
+        color: img.ColorRgba8(fill.red, fill.green, fill.blue, 255),
+      );
+      for (var row = 2; row < grid; row += 4) {
+        for (var column = 2; column < grid; column += 4) {
+          repeated.setPixelRgba(
+            column * scale + 3,
+            row * scale + 3,
+            mark.red,
+            mark.green,
+            mark.blue,
+            255,
+          );
+        }
+      }
+      const analysis = SubjectImageAnalysis(
+        type: SubjectImageType.pixelArt,
+        uniqueColorBins: 2,
+        effectiveColorBins: 2,
+        grayscaleFraction: 0,
+        edgeDensity: .1,
+        pixelGridScore: .8,
+        pixelBlockSize: scale,
+      );
+      final pattern = RegionPatternQuantizer.generate(
+        source: repeated,
+        width: grid,
+        height: grid,
+        palette: [fill, mark],
+        maxColors: 2,
+        analysis: analysis,
+      );
+      expect(
+        pattern.cells.where((cell) => cell?.code == 'MARK').length,
+        greaterThan(8),
+      );
+      final isolated = RegionPatternQuantizer.generate(
+        source: repeated,
+        width: grid,
+        height: grid,
+        palette: [fill, mark],
+        maxColors: 2,
+        analysis: analysis,
+        preserveRepeatedPixelTexture: false,
+      );
+      expect(isolated.cells.every((cell) => cell?.code == 'FILL'), isTrue);
+
+      final specks = img.Image(width: grid * scale, height: grid * scale);
+      img.fill(
+        specks,
+        color: img.ColorRgba8(fill.red, fill.green, fill.blue, 255),
+      );
+      for (final coordinate in [(1, 2), (6, 17), (13, 8), (19, 19), (22, 4)]) {
+        specks.setPixelRgba(
+          coordinate.$1 * scale + 3,
+          coordinate.$2 * scale + 3,
+          mark.red,
+          mark.green,
+          mark.blue,
+          255,
+        );
+      }
+      final noise = RegionPatternQuantizer.generate(
+        source: specks,
+        width: grid,
+        height: grid,
+        palette: [fill, mark],
+        maxColors: 2,
+        analysis: analysis,
+      );
+      expect(noise.cells.every((cell) => cell?.code == 'FILL'), isTrue);
+    },
+  );
+
+  test('near-color isolated cleanup preserves true features across all image families', () {
+    final base = _bead('BASE', 184, 120, 96);
+    final near = _bead('NEAR', 202, 120, 96);
+    final feature = _bead('FEATURE', 30, 22, 20);
+    const width = 12;
+    const height = 12;
+    const sourceCell = 8;
+    final source = img.Image(
+      width: width * sourceCell,
+      height: height * sourceCell,
+      numChannels: 4,
+    );
+    img.fill(
+      source,
+      color: img.ColorRgba8(base.red, base.green, base.blue, 255),
+    );
+    void paintCell(int row, int column, BeadColor color) {
+      img.fillRect(
+        source,
+        x1: column * sourceCell,
+        y1: row * sourceCell,
+        x2: (column + 1) * sourceCell - 1,
+        y2: (row + 1) * sourceCell - 1,
+        color: img.ColorRgba8(color.red, color.green, color.blue, 255),
+        alphaBlend: false,
+      );
+    }
+
+    paintCell(4, 4, near);
+    paintCell(8, 8, feature);
+    for (final family in SubjectImageType.values) {
+      final result = RegionPatternQuantizer.generate(
+        source: source,
+        width: width,
+        height: height,
+        palette: [base, near, feature],
+        maxColors: 3,
+        analysis: SubjectImageAnalysis(
+          type: family,
+          uniqueColorBins: 3,
+          effectiveColorBins: 3,
+          grayscaleFraction: family == SubjectImageType.lineArt ? .9 : 0,
+          edgeDensity: .2,
+          pixelGridScore: .9,
+          pixelBlockSize: sourceCell,
+        ),
+      );
+      expect(
+        result.cells[4 * width + 4]?.code,
+        'BASE',
+        reason: '$family should merge an unsupported near-color island',
+      );
+      expect(
+        result.cells[8 * width + 8]?.code,
+        'FEATURE',
+        reason: '$family should preserve a high-contrast source feature',
+      );
+    }
+  });
+
+  test(
+    'region coherence calms near-color checkerboards but keeps a strong edge',
+    () {
+      final first = _bead('FIRST', 150, 100, 90);
+      final second = _bead('SECOND', 158, 100, 90);
+      final dark = _bead('DARK', 25, 24, 26);
+      final light = _bead('LIGHT', 225, 220, 210);
+      const grid = 12;
+      const scale = 4;
+      final noisy = img.Image(width: grid * scale, height: grid * scale);
+      for (var y = 0; y < grid * scale; y++) {
+        for (var x = 0; x < grid * scale; x++) {
+          final color = ((x ~/ scale) + (y ~/ scale)).isEven ? first : second;
+          noisy.setPixelRgba(x, y, color.red, color.green, color.blue, 255);
+        }
+      }
+      final checker = RegionPatternQuantizer.generate(
+        source: noisy,
+        width: grid,
+        height: grid,
+        palette: [first, second],
+        maxColors: 2,
+        analysis: const SubjectImageAnalysis(
+          type: SubjectImageType.photograph,
+          uniqueColorBins: 2,
+          effectiveColorBins: 2,
+          grayscaleFraction: 0,
+          edgeDensity: .2,
+          pixelGridScore: 0,
+          pixelBlockSize: null,
+        ),
+      );
+      var colorTransitions = 0;
+      for (var y = 0; y < grid; y++) {
+        for (var x = 0; x < grid; x++) {
+          final current = checker.cells[y * grid + x];
+          if (x + 1 < grid &&
+              current?.code != checker.cells[y * grid + x + 1]?.code) {
+            colorTransitions++;
+          }
+          if (y + 1 < grid &&
+              current?.code != checker.cells[(y + 1) * grid + x]?.code) {
+            colorTransitions++;
+          }
+        }
+      }
+      expect(colorTransitions, lessThan(grid * grid));
+
+      final edge = img.Image(width: grid * scale, height: grid * scale);
+      for (var y = 0; y < grid * scale; y++) {
+        for (var x = 0; x < grid * scale; x++) {
+          final color = x < grid * scale ~/ 2 ? dark : light;
+          edge.setPixelRgba(x, y, color.red, color.green, color.blue, 255);
+        }
+      }
+      final sharp = RegionPatternQuantizer.generate(
+        source: edge,
+        width: grid,
+        height: grid,
+        palette: [dark, light],
+        maxColors: 2,
+        analysis: const SubjectImageAnalysis(
+          type: SubjectImageType.photograph,
+          uniqueColorBins: 2,
+          effectiveColorBins: 2,
+          grayscaleFraction: 0,
+          edgeDensity: .1,
+          pixelGridScore: 0,
+          pixelBlockSize: null,
+        ),
+      );
+      for (var y = 0; y < grid; y++) {
+        expect(sharp.cells[y * grid + grid ~/ 2 - 1]?.code, 'DARK');
+        expect(sharp.cells[y * grid + grid ~/ 2]?.code, 'LIGHT');
+      }
+    },
+  );
+
+  test('pixel-art classifier tolerates JPEG-like color variation', () {
+    final fixture = _pixelArtFixture(includeDots: false);
+    final compressed = img.decodeJpg(
+      img.encodeJpg(fixture.image, quality: 82),
+    )!;
+    final analysis = RegionPatternQuantizer.analyze(compressed);
+
+    expect(analysis.type, SubjectImageType.pixelArt);
+    expect(analysis.pixelGridScore, greaterThan(.18));
+    expect(analysis.pixelBlockSize, isNotNull);
+    expect(analysis.effectiveColorBins, lessThan(72));
+  });
 
   test(
     'Lab smoothing calms textured flats without blurring a sharp edge or eye',

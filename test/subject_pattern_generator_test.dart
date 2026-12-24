@@ -5,6 +5,7 @@ import 'package:image/image.dart' as img;
 import 'package:pindou/src/domain/bead_color.dart';
 import 'package:pindou/src/data/pattern_record.dart';
 import 'package:pindou/src/domain/pattern_exporter.dart';
+import 'package:pindou/src/domain/region_pattern_quantizer.dart';
 import 'package:pindou/src/domain/subject_pattern_generator.dart';
 
 const _colors = <BeadColor>[
@@ -509,6 +510,84 @@ void main() {
       expect(result.backgroundChoiceAvailable, isTrue);
       expect(result.preserveBackground, isTrue);
       expect(result.backgroundRemoved, isFalse);
+    },
+  );
+
+  test(
+    'rescues a JPEG-connected neutral subject instead of making it background',
+    () {
+      final source = img.Image(width: 400, height: 480, numChannels: 4);
+      img.fill(source, color: img.ColorRgb8(250, 238, 182));
+      img.fillRect(
+        source,
+        x1: 80,
+        y1: 80,
+        x2: 319,
+        y2: 399,
+        color: img.ColorRgb8(90, 60, 40),
+        alphaBlend: false,
+      );
+      img.fillRect(
+        source,
+        x1: 88,
+        y1: 88,
+        x2: 311,
+        y2: 391,
+        color: img.ColorRgb8(255, 255, 255),
+        alphaBlend: false,
+      );
+      // A gradual JPEG-like light bridge reaches the border. The dark outline
+      // on the other sides is the generic evidence that this is a subject fill.
+      for (var x = 160; x <= 239; x++) {
+        for (var y = 40; y < 88; y++) {
+          final t = (y - 40) / 48;
+          source.setPixelRgb(
+            x,
+            y,
+            (250 + (255 - 250) * t).round(),
+            (238 + (255 - 238) * t).round(),
+            (182 + (255 - 182) * t).round(),
+          );
+        }
+      }
+      final result = SubjectPatternGenerator.generate(
+        imageBytes: Uint8List.fromList(img.encodeJpg(source, quality: 82)),
+        colors: const [
+          BeadColor(
+            code: 'BG',
+            series: 'test',
+            hex: '#FAEEB6',
+            red: 250,
+            green: 238,
+            blue: 182,
+          ),
+          BeadColor(
+            code: 'DARK',
+            series: 'test',
+            hex: '#5A3C28',
+            red: 90,
+            green: 60,
+            blue: 40,
+          ),
+          BeadColor(
+            code: 'WHITE',
+            series: 'test',
+            hex: '#FFFFFF',
+            red: 255,
+            green: 255,
+            blue: 255,
+          ),
+        ],
+        includeStageDiagnostics: true,
+      );
+
+      expect(result.imageType, SubjectImageType.pixelArt);
+      expect(result.backgroundRemoved, isTrue);
+      expect(result.sheet.inventory, contains('WHITE'));
+      expect(
+        result.diagnostics['borderFlood'],
+        containsPair('neutralSubjectRescuedPixels', greaterThan(0)),
+      );
     },
   );
 }
