@@ -190,11 +190,11 @@ class _CommunityState extends State<CommunityPage> {
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
                     colors: dark
-                        ? const [Color(0xDD1F2E26), Color(0xCC261D19)]
+                        ? const [Color(0xDD25211E), Color(0xCC281F1B)]
                         : const [
-                            Color(0xE8DFECE2),
-                            Color(0xEFF5F2EB),
-                            Color(0xEBF5E2D7),
+                            Color(0xF0F6F1EA),
+                            Color(0xF5FAF8F4),
+                            Color(0xEEF4E4D9),
                           ],
                   ),
                   border: Border.all(
@@ -207,7 +207,7 @@ class _CommunityState extends State<CommunityPage> {
                     BoxShadow(
                       color: dark
                           ? const Color(0x36000000)
-                          : const Color(0x121B3025),
+                          : const Color(0x102E241C),
                       blurRadius: 22,
                       offset: const Offset(0, 8),
                     ),
@@ -360,7 +360,7 @@ class _CommunityState extends State<CommunityPage> {
                                   padding: const EdgeInsets.all(8),
                                   decoration: BoxDecoration(
                                     color: dark
-                                        ? const Color(0xFF141D18)
+                                        ? const Color(0xFF171513)
                                         : const Color(0xFFF2EFE8),
                                     borderRadius: BorderRadius.circular(16),
                                   ),

@@ -21,8 +21,8 @@ class StudioBackdrop extends StatelessWidget {
           end: Alignment.bottomRight,
           stops: const [0.0, 0.52, 1.0],
           colors: dark
-              ? const [Color(0xFF14211B), Color(0xFF101714), Color(0xFF1E1715)]
-              : const [Color(0xFFE1EFE4), Color(0xFFF7F5EF), Color(0xFFF6E6DC)],
+              ? const [Color(0xFF171514), Color(0xFF121110), Color(0xFF1C1715)]
+              : const [Color(0xFFF5F0E8), Color(0xFFFAF8F4), Color(0xFFF4E7DD)],
         ),
       ),
       child: Stack(
@@ -62,18 +62,18 @@ class _StudioAuraPainter extends CustomPainter {
 
     final topLeftCenter = Offset(size.width * 0.12, size.height * 0.18);
     final topLeftRadius = size.shortestSide * 0.68;
-    final sageGlow = Paint()
+    final pearlGlow = Paint()
       ..shader =
           RadialGradient(
             colors: [
-              (dark ? const Color(0xFF6A9477) : const Color(0xFFCDE2D2))
-                  .withValues(alpha: dark ? 0.12 : 0.36),
+              (dark ? const Color(0xFF9C8978) : const Color(0xFFECE2D4))
+                  .withValues(alpha: dark ? 0.09 : 0.42),
               Colors.transparent,
             ],
           ).createShader(
             Rect.fromCircle(center: topLeftCenter, radius: topLeftRadius),
           );
-    canvas.drawCircle(topLeftCenter, topLeftRadius, sageGlow);
+    canvas.drawCircle(topLeftCenter, topLeftRadius, pearlGlow);
   }
 
   @override
@@ -143,13 +143,13 @@ class GlassSurface extends StatelessWidget {
         borderRadius: corners,
         boxShadow: [
           BoxShadow(
-            color: dark ? const Color(0x36050B08) : const Color(0x141B3025),
+            color: dark ? const Color(0x38050404) : const Color(0x112E241C),
             blurRadius: 20,
             offset: const Offset(0, 7),
           ),
           if (!dark)
             const BoxShadow(
-              color: Color(0x0CC97B60),
+              color: Color(0x0AC97B60),
               blurRadius: 26,
               offset: Offset(0, 10),
             ),
@@ -291,7 +291,7 @@ class PerlerBeadSwatch extends StatelessWidget {
           height: holeSize,
           decoration: BoxDecoration(
             shape: BoxShape.circle,
-            color: dark ? const Color(0xFF1A241E) : const Color(0xFFEDEAE2),
+            color: dark ? const Color(0xFF1F1C1A) : const Color(0xFFEDEAE2),
             boxShadow: const [
               BoxShadow(
                 color: Color(0x28000000),

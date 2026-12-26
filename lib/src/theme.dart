@@ -1,23 +1,26 @@
 import 'package:material_ui/material_ui.dart';
 
 abstract final class PinDouTheme {
-  // Core 2A Frosted-Crystal & Morandi Studio palette
-  static const ink = Color(0xFF1F2E27);
-  static const mutedInk = Color(0xFF5D6D63);
-  static const forest = Color(0xFF3F614E);
-  static const leaf = Color(0xFF83A78A);
-  static const cream = Color(0xFFF6F4EE);
+  // Warm Alabaster, Frosted Cashmere & Soft Apricot-Sand Studio Palette
+  // Designed to melt seamlessly into the warm frosted background without harsh color blocks.
+  static const ink = Color(0xFF2B2521);
+  static const mutedInk = Color(0xFF786E65);
+  static const stone = Color(0xFF6B5D52);
+  // Retained alias for existing callers; now warm cashmere-stone instead of green.
+  static const forest = stone;
+  static const leaf = Color(0xFFBAA999);
+  static const cream = Color(0xFFF7F4EE);
   static const paper = Color(0xFFFCFBF8);
-  static const coral = Color(0xFFDF7959);
-  static const amber = Color(0xFFE4BF6A);
-  static const slate = Color(0xFF7F9CAE);
-  static const blush = Color(0xFFDBA598);
+  static const coral = Color(0xFFD97B5D);
+  static const amber = Color(0xFFE0BA72);
+  static const slate = Color(0xFF8699A6);
+  static const blush = Color(0xFFD7A498);
   static const lavender = Color(0xFFDAD4E8);
 
-  // Atmospheric gradient stops matching Icon 2A
-  static const mistSage = Color(0xFFDCEBE0);
-  static const alabaster = Color(0xFFF4F1EA);
-  static const peachGlow = Color(0xFFF5E2D6);
+  // Seamless warm porcelain atmospheric stops
+  static const mistSage = Color(0xFFF4EFE7);
+  static const alabaster = Color(0xFFFAF8F4);
+  static const peachGlow = Color(0xFFF4E6DC);
 
   static const fontFallbacks = <String>[
     'Roboto',
@@ -30,21 +33,23 @@ abstract final class PinDouTheme {
 
   static Color subtleInk(BuildContext context) =>
       Theme.of(context).brightness == Brightness.dark
-      ? const Color(0xFFA6B6AD)
+      ? const Color(0xFFAEA49B)
       : mutedInk;
 
   static ThemeData get dark {
     final scheme = ColorScheme.fromSeed(
-      seedColor: forest,
+      seedColor: const Color(0xFFC8B4A0),
       brightness: Brightness.dark,
-      primary: const Color(0xFF9AC0A2),
-      secondary: const Color(0xFFE89478),
-      tertiary: const Color(0xFF9AB6C7),
-      surface: const Color(0xFF131B17),
+      primary: const Color(0xFFDCCBB9),
+      onPrimary: const Color(0xFF211C18),
+      secondary: const Color(0xFFE49378),
+      tertiary: const Color(0xFFA2B4C0),
+      surface: const Color(0xFF161413),
+      onSurface: const Color(0xFFF2ECE5),
     );
     return ThemeData(
       useMaterial3: true,
-      scaffoldBackgroundColor: const Color(0xFF101714),
+      scaffoldBackgroundColor: const Color(0xFF121110),
       colorScheme: scheme,
       appBarTheme: const AppBarTheme(
         backgroundColor: Colors.transparent,
@@ -55,22 +60,22 @@ abstract final class PinDouTheme {
         titleTextStyle: TextStyle(
           fontSize: 21,
           fontWeight: FontWeight.w700,
-          color: Color(0xFFEEF3EF),
+          color: Color(0xFFF2ECE5),
           letterSpacing: -0.3,
           fontFamilyFallback: fontFallbacks,
         ),
       ),
       cardTheme: CardThemeData(
-        color: const Color(0xCC1A251F),
+        color: const Color(0xCC201D1B),
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(24),
-          side: const BorderSide(color: Color(0x26FFFFFF)),
+          side: const BorderSide(color: Color(0x24FFFFFF)),
         ),
       ),
       dialogTheme: DialogThemeData(
-        backgroundColor: const Color(0xFF1A251F),
+        backgroundColor: const Color(0xFF201D1B),
         surfaceTintColor: Colors.transparent,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(26),
@@ -78,7 +83,7 @@ abstract final class PinDouTheme {
         ),
       ),
       bottomSheetTheme: const BottomSheetThemeData(
-        backgroundColor: Color(0xFF18221D),
+        backgroundColor: Color(0xFF1E1B19),
         surfaceTintColor: Colors.transparent,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
@@ -86,9 +91,10 @@ abstract final class PinDouTheme {
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
-          backgroundColor: const Color(0xFF8DB495),
-          foregroundColor: const Color(0xFF102018),
+          backgroundColor: const Color(0xFF322C27),
+          foregroundColor: const Color(0xFFF3ECE4),
           elevation: 0,
+          side: const BorderSide(color: Color(0x30FFFFFF)),
           padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 15),
           textStyle: const TextStyle(
             fontWeight: FontWeight.w700,
@@ -102,8 +108,9 @@ abstract final class PinDouTheme {
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
-          foregroundColor: const Color(0xFFDCE8DF),
-          side: const BorderSide(color: Color(0x36FFFFFF)),
+          foregroundColor: const Color(0xFFE8DFD5),
+          backgroundColor: const Color(0x6624201D),
+          side: const BorderSide(color: Color(0x2EFFFFFF)),
           padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
           textStyle: const TextStyle(
             fontWeight: FontWeight.w700,
@@ -114,9 +121,35 @@ abstract final class PinDouTheme {
           ),
         ),
       ),
+      segmentedButtonTheme: SegmentedButtonThemeData(
+        style: ButtonStyle(
+          backgroundColor: WidgetStateProperty.resolveWith((states) {
+            if (states.contains(WidgetState.selected)) {
+              return const Color(0xFF332D28);
+            }
+            return const Color(0x661F1C1A);
+          }),
+          foregroundColor: const WidgetStatePropertyAll(Color(0xFFF2ECE5)),
+          side: const WidgetStatePropertyAll(
+            BorderSide(color: Color(0x29FFFFFF)),
+          ),
+        ),
+      ),
+      chipTheme: ChipThemeData(
+        backgroundColor: const Color(0x99201D1B),
+        selectedColor: const Color(0xFF342E29),
+        checkmarkColor: const Color(0xFFF2ECE5),
+        side: const BorderSide(color: Color(0x26FFFFFF)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
+        labelStyle: const TextStyle(
+          color: Color(0xFFF2ECE5),
+          fontWeight: FontWeight.w600,
+          fontFamilyFallback: fontFallbacks,
+        ),
+      ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: const Color(0xB81E2B24),
+        fillColor: const Color(0xB824201E),
         contentPadding: const EdgeInsets.symmetric(
           horizontal: 16,
           vertical: 14,
@@ -131,7 +164,7 @@ abstract final class PinDouTheme {
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(18),
-          borderSide: const BorderSide(color: Color(0xFF9AC0A2), width: 1.4),
+          borderSide: const BorderSide(color: Color(0xFFDCCBB9), width: 1.4),
         ),
       ),
     );
@@ -139,9 +172,10 @@ abstract final class PinDouTheme {
 
   static ThemeData get light {
     final scheme = ColorScheme.fromSeed(
-      seedColor: forest,
+      seedColor: stone,
       brightness: Brightness.light,
-      primary: forest,
+      primary: stone,
+      onPrimary: Colors.white,
       secondary: coral,
       tertiary: slate,
       surface: paper,
@@ -167,12 +201,12 @@ abstract final class PinDouTheme {
         ),
       ),
       cardTheme: CardThemeData(
-        color: const Color(0xDCFDFCF9),
+        color: const Color(0xE0FDFCF9),
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(24),
-          side: const BorderSide(color: Color(0xE8FFFFFF), width: 1.2),
+          side: const BorderSide(color: Color(0xECFFFFFF), width: 1.2),
         ),
       ),
       dialogTheme: DialogThemeData(
@@ -190,14 +224,16 @@ abstract final class PinDouTheme {
           borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
         ),
       ),
+      // Soft warm champagne-sand tonal button that blends naturally into the canvas
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
-          backgroundColor: forest,
-          foregroundColor: Colors.white,
+          backgroundColor: const Color(0xFFE9E0D4),
+          foregroundColor: ink,
           elevation: 0,
+          side: const BorderSide(color: Color(0xF0FFFFFF), width: 1.1),
           padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 15),
           textStyle: const TextStyle(
-            fontWeight: FontWeight.w700,
+            fontWeight: FontWeight.w800,
             fontSize: 15,
             fontFamilyFallback: fontFallbacks,
           ),
@@ -208,9 +244,9 @@ abstract final class PinDouTheme {
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
-          foregroundColor: forest,
-          backgroundColor: const Color(0xADFFFFFF),
-          side: const BorderSide(color: Color(0xFFD8E0D9)),
+          foregroundColor: ink,
+          backgroundColor: const Color(0xBAFFFFFF),
+          side: const BorderSide(color: Color(0xFFE6DFD5)),
           padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
           textStyle: const TextStyle(
             fontWeight: FontWeight.w700,
@@ -221,30 +257,45 @@ abstract final class PinDouTheme {
           ),
         ),
       ),
+      segmentedButtonTheme: SegmentedButtonThemeData(
+        style: ButtonStyle(
+          backgroundColor: WidgetStateProperty.resolveWith((states) {
+            if (states.contains(WidgetState.selected)) {
+              return const Color(0xFFEAE1D5);
+            }
+            return const Color(0xB8FFFFFF);
+          }),
+          foregroundColor: const WidgetStatePropertyAll(ink),
+          side: const WidgetStatePropertyAll(
+            BorderSide(color: Color(0xFFE2DAD0)),
+          ),
+        ),
+      ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: const Color(0xD6FFFFFF),
+        fillColor: const Color(0xDCFFFFFF),
         contentPadding: const EdgeInsets.symmetric(
           horizontal: 16,
           vertical: 14,
         ),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(18),
-          borderSide: const BorderSide(color: Color(0xFFE5E4DC)),
+          borderSide: const BorderSide(color: Color(0xFFE8E2D9)),
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(18),
-          borderSide: const BorderSide(color: Color(0xFFE5E4DC)),
+          borderSide: const BorderSide(color: Color(0xFFE8E2D9)),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(18),
-          borderSide: const BorderSide(color: forest, width: 1.4),
+          borderSide: const BorderSide(color: Color(0xFFB5A494), width: 1.4),
         ),
       ),
       chipTheme: ChipThemeData(
         backgroundColor: const Color(0xCCFFFFFF),
-        selectedColor: const Color(0xFFDCEBE0),
-        side: const BorderSide(color: Color(0xFFE2E5DF)),
+        selectedColor: const Color(0xFFEBE2D6),
+        checkmarkColor: ink,
+        side: const BorderSide(color: Color(0xFFE5DFD5)),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
         labelStyle: const TextStyle(
           color: ink,

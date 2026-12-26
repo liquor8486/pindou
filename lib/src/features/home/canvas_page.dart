@@ -105,18 +105,18 @@ class _CanvasState extends State<FreeCanvas> {
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
           colors: dark
-              ? const [Color(0xDD1E2B24), Color(0xC816201B)]
-              : const [Color(0xF0FFFFFF), Color(0xDDF4F0E8)],
+              ? const [Color(0xDD24201E), Color(0xC81B1816)]
+              : const [Color(0xF2FFFFFF), Color(0xE0F5F0E8)],
         ),
         border: Border.all(
           width: 1.2,
           color: dark
-              ? Colors.white.withValues(alpha: .16)
+              ? Colors.white.withValues(alpha: .15)
               : Colors.white.withValues(alpha: .95),
         ),
         boxShadow: [
           BoxShadow(
-            color: dark ? const Color(0x3D040A07) : const Color(0x141C3126),
+            color: dark ? const Color(0x3D050404) : const Color(0x122E241C),
             blurRadius: 24,
             offset: const Offset(0, 10),
           ),
@@ -182,12 +182,19 @@ class _CanvasState extends State<FreeCanvas> {
                     visualDensity: VisualDensity.compact,
                     backgroundColor: canSave
                         ? (dark
-                              ? scheme.primary.withValues(alpha: .20)
-                              : PinDouTheme.forest)
+                              ? const Color(0xFF342E29)
+                              : const Color(0xFFEBE2D6))
                         : Colors.transparent,
                     foregroundColor: canSave
-                        ? (dark ? scheme.primary : Colors.white)
-                        : scheme.onSurface.withValues(alpha: .36),
+                        ? (dark ? const Color(0xFFF3ECE4) : PinDouTheme.ink)
+                        : scheme.onSurface.withValues(alpha: .34),
+                    side: canSave
+                        ? BorderSide(
+                            color: dark
+                                ? Colors.white.withValues(alpha: .18)
+                                : Colors.white.withValues(alpha: .92),
+                          )
+                        : BorderSide.none,
                     padding: const EdgeInsets.symmetric(
                       horizontal: 12,
                       vertical: 6,
@@ -197,12 +204,18 @@ class _CanvasState extends State<FreeCanvas> {
                     ),
                   ),
                   onPressed: canSave ? save : null,
-                  icon: const Icon(Icons.check_rounded, size: 16),
+                  icon: Icon(
+                    Icons.check_rounded,
+                    size: 16,
+                    color: canSave
+                        ? PinDouTheme.coral
+                        : scheme.onSurface.withValues(alpha: .34),
+                  ),
                   label: const Text(
                     '保存到空间',
                     style: TextStyle(
                       fontSize: 12.5,
-                      fontWeight: FontWeight.w700,
+                      fontWeight: FontWeight.w800,
                     ),
                   ),
                 ),
@@ -338,8 +351,8 @@ class _Board extends CustomPainter {
         begin: Alignment.topLeft,
         end: Alignment.bottomRight,
         colors: dark
-            ? const [Color(0xFF1A251F), Color(0xFF141D18)]
-            : const [Color(0xFFF3F1EB), Color(0xFFE9E5DC)],
+            ? const [Color(0xFF1E1B19), Color(0xFF171513)]
+            : const [Color(0xFFF3F0EA), Color(0xFFEAE5DC)],
       ).createShader(rect);
     canvas.drawRect(rect, boardPaint);
 
@@ -349,11 +362,11 @@ class _Board extends CustomPainter {
       ..strokeWidth = 0.7
       ..color = dark
           ? Colors.white.withValues(alpha: .07)
-          : const Color(0x22495D50);
+          : const Color(0x225C5046);
     final pegShadowPaint = Paint()
-      ..color = dark ? const Color(0x44000000) : const Color(0x1E3D4F43);
+      ..color = dark ? const Color(0x44000000) : const Color(0x1E4F4339);
     final pegPaint = Paint()
-      ..color = dark ? const Color(0xFF2D3C34) : const Color(0xFFFCFBF8);
+      ..color = dark ? const Color(0xFF332E2A) : const Color(0xFFFCFBF8);
 
     final beadPaint = Paint();
     final rimPaint = Paint()
@@ -399,7 +412,7 @@ class _Board extends CustomPainter {
 
         // Authentic hollow perler bead center hole
         holePaint.color = dark
-            ? Color.lerp(const Color(0xFF151E19), c.color, 0.22)!
+            ? Color.lerp(const Color(0xFF181614), c.color, 0.22)!
             : Color.lerp(const Color(0xFFE7E3DA), c.color, 0.18)!;
         canvas.drawCircle(center, radius * 0.38, holePaint);
       }

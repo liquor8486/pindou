@@ -474,8 +474,8 @@ class _SummaryCard extends StatelessWidget {
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
           colors: dark
-              ? const [Color(0xDD1F3027), Color(0xCC241C19)]
-              : const [Color(0xECDFECE2), Color(0xF2F7F4ED), Color(0xEDF5E2D7)],
+              ? const [Color(0xDD25211E), Color(0xCC271F1B)]
+              : const [Color(0xF0F6F1EA), Color(0xF5FAF8F4), Color(0xEEF4E4D9)],
         ),
         border: Border.all(
           width: 1.2,

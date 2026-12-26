@@ -379,7 +379,7 @@ class _PatternCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(22),
         boxShadow: [
           BoxShadow(
-            color: dark ? const Color(0x36000000) : const Color(0x101C3126),
+            color: dark ? const Color(0x36000000) : const Color(0x102E241C),
             blurRadius: 16,
             offset: const Offset(0, 6),
           ),
@@ -407,7 +407,7 @@ class _PatternCard extends StatelessWidget {
                   child: DecoratedBox(
                     decoration: BoxDecoration(
                       color: dark
-                          ? const Color(0xFF141D18)
+                          ? const Color(0xFF171513)
                           : const Color(0xFFF2EFE8),
                       borderRadius: BorderRadius.circular(16),
                     ),

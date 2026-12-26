@@ -291,7 +291,7 @@ class _HomePageState extends State<HomePage> {
                                 BoxShadow(
                                   color: dark
                                       ? const Color(0x40000000)
-                                      : const Color(0x1E253B2E),
+                                      : const Color(0x1A362B22),
                                   blurRadius: 10,
                                   offset: const Offset(0, 3),
                                 ),
@@ -432,7 +432,6 @@ class _HomePageState extends State<HomePage> {
                                 width: (box.maxWidth - 10) / 2,
                                 child: GlassSurface(
                                   radius: 22,
-                                  tint: item.$4.withValues(alpha: .16),
                                   child: InkWell(
                                     borderRadius: BorderRadius.circular(22),
                                     onTap: _busy ? null : item.$5,
@@ -449,13 +448,13 @@ class _HomePageState extends State<HomePage> {
                                                 height: 36,
                                                 decoration: BoxDecoration(
                                                   color: item.$4.withValues(
-                                                    alpha: dark ? .24 : .14,
+                                                    alpha: dark ? .20 : .11,
                                                   ),
                                                   borderRadius:
                                                       BorderRadius.circular(12),
                                                   border: Border.all(
                                                     color: item.$4.withValues(
-                                                      alpha: dark ? .38 : .22,
+                                                      alpha: dark ? .32 : .18,
                                                     ),
                                                   ),
                                                 ),
@@ -563,17 +562,13 @@ class _HomePageState extends State<HomePage> {
                                           begin: Alignment.topLeft,
                                           end: Alignment.bottomRight,
                                           colors: dark
-                                              ? [
-                                                  scheme.primary.withValues(
-                                                    alpha: .26,
-                                                  ),
-                                                  scheme.primary.withValues(
-                                                    alpha: .14,
-                                                  ),
+                                              ? const [
+                                                  Color(0xFF332D28),
+                                                  Color(0xFF28231F),
                                                 ]
                                               : const [
-                                                  Color(0xE0DCEBE0),
-                                                  Color(0xCCF3E4DA),
+                                                  Color(0xF0F5EFE7),
+                                                  Color(0xE0EBE0D3),
                                                 ],
                                         )
                                       : null,
@@ -585,7 +580,7 @@ class _HomePageState extends State<HomePage> {
                                                   alpha: .16,
                                                 )
                                               : Colors.white.withValues(
-                                                  alpha: .90,
+                                                  alpha: .92,
                                                 ),
                                         )
                                       : null,
@@ -599,7 +594,11 @@ class _HomePageState extends State<HomePage> {
                                     Icon(
                                       tab == i ? activeIcons[i] : icons[i],
                                       size: 21,
-                                      color: tab == i ? scheme.primary : subtle,
+                                      color: tab == i
+                                          ? (dark
+                                                ? scheme.onSurface
+                                                : PinDouTheme.ink)
+                                          : subtle,
                                     ),
                                     const SizedBox(height: 1.5),
                                     Text(
