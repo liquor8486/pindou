@@ -8,7 +8,7 @@ import 'package:pub_semver/pub_semver.dart';
 
 import 'user_facing_error.dart';
 
-const appVersion = '0.4.0';
+const appVersion = '0.4.1';
 const updateTimeout = Duration(seconds: 20);
 const updateDownloadTimeout = Duration(seconds: 45);
 final repositoryUri = Uri.https('github.com', '/liquor8486/pindou');

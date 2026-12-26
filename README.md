@@ -6,7 +6,7 @@
 
 # PinDou
 
-**v0.4.0 · Android 优先 / Windows · MIT**
+**v0.4.1 · Android 优先 / Windows · MIT**
 
 把自己的图片变成可数格、可配色的拼豆图纸。原图始终在设备本地处理；登录后仅同步图纸数据。
 
