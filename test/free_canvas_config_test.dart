@@ -1,0 +1,50 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:pindou/src/domain/free_canvas_config.dart';
+
+void main() {
+  test('shape masks preserve dimensions and account for real usable beads', () {
+    const square = FreeCanvasConfig(width: 31, height: 19);
+    const hex = FreeCanvasConfig(
+      shape: CanvasShape.hexagon,
+      width: 31,
+      height: 19,
+    );
+    const circle = FreeCanvasConfig(
+      shape: CanvasShape.circle,
+      width: 31,
+      height: 19,
+    );
+    expect(square.validBeads, 31 * 19);
+    expect(hex.validBeads, greaterThan(0));
+    expect(hex.validBeads, lessThan(square.validBeads));
+    expect(circle.validBeads, greaterThan(0));
+    expect(circle.validBeads, lessThan(square.validBeads));
+    for (final shape in CanvasShape.values) {
+      final c = FreeCanvasConfig(shape: shape, width: 31, height: 19);
+      for (var y = 0; y < c.height; y++) {
+        for (var x = 0; x < c.width; x++) {
+          expect(
+            c.contains(x, y),
+            c.contains(c.width - 1 - x, c.height - 1 - y),
+          );
+        }
+      }
+      if (shape == CanvasShape.square) {
+        expect(c.validBeads, c.width * c.height);
+      } else {
+        expect(c.validBeads, lessThan(c.width * c.height));
+      }
+    }
+  });
+  test('size limits and included colour series are explicit', () {
+    expect(FreeCanvasConfig.presets, [52, 78, 104]);
+    const config = FreeCanvasConfig(
+      width: 52,
+      height: 52,
+      enabledSeries: {'A', 'M'},
+    );
+    expect(config.enabledSeries, {'A', 'M'});
+    expect(config.sameAs(config.copyWith(enabledSeries: {'M', 'A'})), isTrue);
+    expect(config.sameAs(config.copyWith(shape: CanvasShape.circle)), isFalse);
+  });
+}

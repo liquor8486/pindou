@@ -1,0 +1,57 @@
+enum CanvasShape { square, hexagon, circle }
+
+class FreeCanvasConfig {
+  const FreeCanvasConfig({
+    this.shape = CanvasShape.square,
+    this.width = 24,
+    this.height = 12,
+    this.enabledSeries = const {'A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'M'},
+  });
+  final CanvasShape shape;
+  final int width, height;
+  final Set<String> enabledSeries;
+  static const presets = [52, 78, 104];
+  bool sameAs(FreeCanvasConfig other) =>
+      shape == other.shape &&
+      width == other.width &&
+      height == other.height &&
+      enabledSeries.length == other.enabledSeries.length &&
+      enabledSeries.containsAll(other.enabledSeries);
+  int get validBeads {
+    var count = 0;
+    for (var y = 0; y < height; y++) {
+      for (var x = 0; x < width; x++) {
+        if (contains(x, y)) count++;
+      }
+    }
+    return count;
+  }
+
+  bool contains(int x, int y) {
+    if (x < 0 || x >= width || y < 0 || y >= height) return false;
+    switch (shape) {
+      case CanvasShape.square:
+        return true;
+      case CanvasShape.circle:
+        final dx = (2 * x + 1 - width) / width,
+            dy = (2 * y + 1 - height) / height;
+        return dx * dx + dy * dy <= 1;
+      case CanvasShape.hexagon:
+        final dx = (2 * x + 1 - width).abs() / width,
+            dy = (2 * y + 1 - height).abs() / height;
+        return dx <= 1 && dy <= 1 && dx * .5 + dy <= .75;
+    }
+  }
+
+  FreeCanvasConfig copyWith({
+    CanvasShape? shape,
+    int? width,
+    int? height,
+    Set<String>? enabledSeries,
+  }) => FreeCanvasConfig(
+    shape: shape ?? this.shape,
+    width: width ?? this.width,
+    height: height ?? this.height,
+    enabledSeries: enabledSeries ?? this.enabledSeries,
+  );
+}

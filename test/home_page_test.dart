@@ -17,7 +17,11 @@ void main() {
       expect(find.byType(BackdropFilter), findsWidgets);
       expect(find.text('自由画布'), findsOneWidget);
       expect(find.text('制作流程'), findsNothing);
-      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(
+        find.text('图片生成'),
+        160,
+        scrollable: find.byType(Scrollable).first,
+      );
       expect(find.text('图片生成'), findsOneWidget);
       expect(find.text('像素画生成'), findsOneWidget);
       expect(find.text('色号图识别'), findsOneWidget);
@@ -26,12 +30,17 @@ void main() {
       await tester.tap(find.text('取消'));
       await tester.pumpAndSettle();
       final board = find.byKey(const ValueKey('free-board'));
+      await tester.scrollUntilVisible(
+        board,
+        -180,
+        scrollable: find.byType(Scrollable).first,
+      );
       await tester.tapAt(tester.getCenter(board));
       await tester.pump();
       await tester.tap(find.text('保存到空间'));
       await tester.pumpAndSettle();
       expect(services.patterns.visibleRecords.single.beadCount, 1);
-      expect(find.text('手绘小图'), findsOneWidget);
+      expect(find.text('自由画布'), findsOneWidget);
       await tester.enterText(find.byType(TextField), '不存在');
       await tester.pumpAndSettle();
       expect(find.text('没有找到匹配的图纸'), findsOneWidget);
