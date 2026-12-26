@@ -8,7 +8,10 @@
 
 - 自由画布支持方形/正六边形/圆形、52/78/104 常用尺寸与自定义宽高、可用豆位预览及 MARD 色系筛选。
 - 支持拖动连续绘制、擦除、撤销、全色卡选色和保存；形状之外的单元格保持为空格，设置变更前保护未保存作品。
-- `flutter analyze --no-pub` 无问题；全量测试 99 项通过。Release 尚待本轮平台构建、CI 和资产校验。
+- `flutter analyze --no-pub` 无问题；全量测试 99 项通过。GitHub Actions [run 51954345158](https://github.com/liquor8486/pindou/actions/runs/51954345158) 对自由画布代码通过。
+- Android Release APK 为 63,153,334 字节，版本 `0.4.2` / versionCode `17`，包名 `com.liquor8486.pindou`。APK 验签通过，签名证书 SHA-256 为 `6aa19a71e070c27ea065013e5e8d40aea3477e965018d1b787b53ea30661e3a5`，与 v0.4.1 相同；真机覆盖安装仍待验证。
+- Windows x64 ZIP 为 14,286,180 字节。资产位于 `build/release-v0.4.2/`：APK SHA-256 `9a74437c8b2a539238873f5e0454419d3b208ac5f96efb72116dcadf43120f4a`；Windows ZIP SHA-256 `e4114a2cc96da0bec0fbe3992c83ea3587e5ede1e07ce1df78c280a3699f1014`；`SHA256SUMS.txt` 自身 SHA-256 `41b3a5c9bd88a398707aee84afdcf0a967fa35b28f9af61fb33b952ac084a4fc`。校验清单对 APK 和 ZIP 重算一致。
+- [v0.4.2 Release](https://github.com/liquor8486/pindou/releases/tag/v0.4.2) 已公开并标为 Latest、非预发布，含上述三资产。GitHub 记录的三项资产 digest 与本地值一致；三个 latest 直链均以 1 字节 Range 请求返回 HTTP 206，未把部分响应描述成完整重下载。Android 真机交互**待真机验证**。
 
 ## v0.4.1 · 磨砂琉璃品牌图标与暖砂羊脂界面升级
 
