@@ -14,8 +14,19 @@ void main() {
       final services = AppServices.offline();
       await tester.pumpWidget(PinDouApp(services: services));
       await tester.pumpAndSettle();
-      await tester.tap(find.byTooltip('画布设置'));
-      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('open-free-canvas')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.text('画布设置'), findsOneWidget);
+      await tester.binding.handlePopRoute();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.text('画布设置'), findsNothing);
+      expect(find.byKey(const ValueKey('free-board')), findsNothing);
+      await tester.tap(find.byKey(const ValueKey('open-free-canvas')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.text('画布设置'), findsOneWidget);
       await tester.tap(find.text('正六边形'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('自定义'));
@@ -35,9 +46,27 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.textContaining('31 × 19 · 正六边形'), findsOneWidget);
       final board = find.byKey(const ValueKey('free-board'));
-      await tester.tapAt(tester.getCenter(board));
+      final center = tester.getRect(board).center;
+      final firstFinger = await tester.startGesture(
+        center + const Offset(-24, 0),
+        pointer: 1,
+      );
+      final secondFinger = await tester.startGesture(
+        center + const Offset(24, 0),
+        pointer: 2,
+      );
       await tester.pump();
-      await tester.tap(find.text('保存到空间'));
+      await firstFinger.moveBy(const Offset(-40, 0));
+      await secondFinger.moveBy(const Offset(40, 0));
+      await tester.pump();
+      await firstFinger.up();
+      await secondFinger.up();
+      await tester.pump();
+      await tester.tap(find.byTooltip('适配画布'));
+      await tester.pump();
+      await tester.tapAt(tester.getCenter(board));
+      await tester.pumpAndSettle();
+      await tester.tap(find.textContaining('保存到作品空间'));
       await tester.pumpAndSettle();
       final record = services.patterns.visibleRecords.single;
       expect((record.width, record.height), (31, 19));

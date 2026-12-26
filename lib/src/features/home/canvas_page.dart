@@ -10,14 +10,49 @@ import '../../theme.dart';
 import '../../widgets/app_notice.dart';
 import '../../widgets/glass_surface.dart';
 
-class FreeCanvas extends StatefulWidget {
-  const FreeCanvas({
+class FreeCanvasEditorPage extends StatelessWidget {
+  const FreeCanvasEditorPage({
     super.key,
+    required this.initialConfig,
     required this.palette,
     required this.repository,
     required this.onSaved,
   });
 
+  final FreeCanvasConfig initialConfig;
+  final BeadPalette palette;
+  final PatternRepository repository;
+  final VoidCallback onSaved;
+
+  @override
+  Widget build(BuildContext context) => StudioBackdrop(
+    child: Scaffold(
+      backgroundColor: Colors.transparent,
+      body: SafeArea(
+        child: FreeCanvas(
+          initialConfig: initialConfig,
+          palette: palette,
+          repository: repository,
+          onSaved: () {
+            onSaved();
+            if (context.mounted) Navigator.of(context).pop();
+          },
+        ),
+      ),
+    ),
+  );
+}
+
+class FreeCanvas extends StatefulWidget {
+  const FreeCanvas({
+    super.key,
+    required this.initialConfig,
+    required this.palette,
+    required this.repository,
+    required this.onSaved,
+  });
+
+  final FreeCanvasConfig initialConfig;
   final BeadPalette palette;
   final PatternRepository repository;
   final VoidCallback onSaved;
@@ -27,7 +62,7 @@ class FreeCanvas extends StatefulWidget {
 }
 
 class _CanvasState extends State<FreeCanvas> {
-  FreeCanvasConfig config = const FreeCanvasConfig();
+  late FreeCanvasConfig config = widget.initialConfig;
   late List<BeadColor?> cells = List<BeadColor?>.filled(
     config.width * config.height,
     null,
@@ -36,6 +71,18 @@ class _CanvasState extends State<FreeCanvas> {
   late BeadColor? ink = availableColors.first;
   bool saving = false;
   (int, int)? last;
+  final Map<int, Offset> _pointers = {};
+  Matrix4 _boardTransform = Matrix4.identity();
+  double _scale = 1;
+  Offset _pan = Offset.zero;
+  bool _multiTouchGesture = false;
+  bool _dragged = false;
+  Offset _strokeStart = Offset.zero;
+  double _pinchStartScale = 1;
+  double _pinchStartDistance = 1;
+  Offset _pinchStartScene = Offset.zero;
+  Size? _lastViewport;
+  Size? _lastBoard;
 
   List<BeadColor> get availableColors => widget.palette.colors
       .where((c) => config.enabledSeries.contains(c.series))
@@ -150,9 +197,11 @@ class _CanvasState extends State<FreeCanvas> {
     });
   }
 
-  void mark(Offset p, double step) {
+  void mark(Offset p, Size boardSize) {
     if (saving) return;
-    final x = (p.dx / step).floor(), y = (p.dy / step).floor();
+    final cellWidth = boardSize.width / config.width;
+    final cellHeight = boardSize.height / config.height;
+    final x = (p.dx / cellWidth).floor(), y = (p.dy / cellHeight).floor();
     if (x < 0 || x >= config.width || y < 0 || y >= config.height) {
       last = null;
       return;
@@ -172,6 +221,116 @@ class _CanvasState extends State<FreeCanvas> {
         if (config.contains(col, row)) cells[row * config.width + col] = ink;
       }
       last = (x, y);
+    });
+  }
+
+  Offset _baseOffset(Size viewport, Size board) => Offset(
+    (viewport.width - board.width) / 2,
+    (viewport.height - board.height) / 2,
+  );
+
+  void _syncTransform(Size viewport, Size board) {
+    final base = _baseOffset(viewport, board);
+    _boardTransform = Matrix4.identity()
+      ..translateByDouble(base.dx + _pan.dx, base.dy + _pan.dy, 0, 1)
+      ..scaleByDouble(_scale, _scale, _scale, 1);
+  }
+
+  Offset _toBoard(Offset point) => Offset(
+    (point.dx - _boardTransform.entry(0, 3)) / _scale,
+    (point.dy - _boardTransform.entry(1, 3)) / _scale,
+  );
+
+  List<Offset> get _activePoints => _pointers.values.take(2).toList();
+
+  void _pointerDown(PointerDownEvent event) {
+    _pointers[event.pointer] = event.localPosition;
+    if (_pointers.length == 1) {
+      _strokeStart = event.localPosition;
+      _dragged = false;
+      last = null;
+      return;
+    }
+    if (!_multiTouchGesture && _pointers.length >= 2) {
+      final points = _activePoints;
+      final focal = (points[0] + points[1]) / 2;
+      _multiTouchGesture = true;
+      _dragged = true;
+      _pinchStartScale = _scale;
+      _pinchStartDistance = (points[0] - points[1]).distance;
+      _pinchStartScene = _toBoard(focal);
+    }
+  }
+
+  void _pointerMove(PointerMoveEvent event, Size viewport, Size board) {
+    if (!_pointers.containsKey(event.pointer)) return;
+    _pointers[event.pointer] = event.localPosition;
+    if (_multiTouchGesture && _pointers.length >= 2) {
+      final points = _activePoints;
+      final focal = (points[0] + points[1]) / 2;
+      final distance = (points[0] - points[1]).distance;
+      final ratio = _pinchStartDistance == 0
+          ? 1.0
+          : distance / _pinchStartDistance;
+      final nextScale = (_pinchStartScale * ratio).clamp(1.0, 5.0).toDouble();
+      final desired = focal - _pinchStartScene * nextScale;
+      final minX = board.width * nextScale > viewport.width
+          ? viewport.width - board.width * nextScale
+          : (viewport.width - board.width * nextScale) / 2;
+      final minY = board.height * nextScale > viewport.height
+          ? viewport.height - board.height * nextScale
+          : (viewport.height - board.height * nextScale) / 2;
+      final maxX = board.width * nextScale > viewport.width ? 0.0 : minX;
+      final maxY = board.height * nextScale > viewport.height ? 0.0 : minY;
+      final base = _baseOffset(viewport, board);
+      setState(() {
+        _scale = nextScale;
+        _pan = Offset(
+          desired.dx.clamp(minX, maxX).toDouble() - base.dx,
+          desired.dy.clamp(minY, maxY).toDouble() - base.dy,
+        );
+        _syncTransform(viewport, board);
+      });
+      return;
+    }
+    if (_pointers.length == 1 && !_multiTouchGesture) {
+      if (!_dragged) {
+        mark(_toBoard(_strokeStart), board);
+        _dragged = true;
+      }
+      mark(_toBoard(event.localPosition), board);
+    }
+  }
+
+  void _pointerUp(PointerEvent event, Size board) {
+    if (!_pointers.containsKey(event.pointer)) return;
+    if (_pointers.length == 1 && !_multiTouchGesture && !_dragged) {
+      mark(_toBoard(event.localPosition), board);
+    }
+    _pointers.remove(event.pointer);
+    if (_pointers.isEmpty) {
+      _multiTouchGesture = false;
+      _dragged = false;
+      last = null;
+    }
+  }
+
+  void _pointerCancel(PointerCancelEvent event) {
+    _pointers.remove(event.pointer);
+    last = null;
+    if (_pointers.isEmpty) {
+      _multiTouchGesture = false;
+      _dragged = false;
+    }
+  }
+
+  void _resetView() {
+    final viewport = _lastViewport, board = _lastBoard;
+    if (viewport == null || board == null) return;
+    setState(() {
+      _scale = 1;
+      _pan = Offset.zero;
+      _syncTransform(viewport, board);
     });
   }
 
@@ -204,6 +363,31 @@ class _CanvasState extends State<FreeCanvas> {
     }
   }
 
+  Future<void> leaveEditor() async {
+    if (saving) return;
+    if (cells.any((c) => c != null)) {
+      final discard = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('退出自由画布？'),
+          content: const Text('当前画布还没有保存，退出后会丢失本次绘制。'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('继续绘制'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('退出'),
+            ),
+          ],
+        ),
+      );
+      if (discard != true || !mounted) return;
+    }
+    if (mounted) Navigator.of(context).pop();
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -211,258 +395,252 @@ class _CanvasState extends State<FreeCanvas> {
     final dark = theme.brightness == Brightness.dark;
     final placedCount = cells.whereType<BeadColor>().length;
     final canSave = !saving && placedCount > 0;
-
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(26),
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: dark
-              ? const [Color(0xDD24201E), Color(0xC81B1816)]
-              : const [Color(0xF2FFFFFF), Color(0xE0F5F0E8)],
-        ),
-        border: Border.all(
-          width: 1.2,
-          color: dark
-              ? Colors.white.withValues(alpha: .15)
-              : Colors.white.withValues(alpha: .95),
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: dark ? const Color(0x3D050404) : const Color(0x122E241C),
-            blurRadius: 24,
-            offset: const Offset(0, 10),
-          ),
-          if (!dark)
-            const BoxShadow(
-              color: Color(0x0EC97B5E),
-              blurRadius: 28,
-              offset: Offset(0, 12),
-            ),
-        ],
-      ),
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
-        child: Column(
-          children: [
-            Row(
+    return PopScope<void>(
+      canPop: placedCount == 0,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) leaveEditor();
+      },
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 980),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(14, 4, 14, 12),
+            child: Column(
               children: [
-                const PerlerBeadSwatch(
-                  color: PinDouTheme.coral,
-                  size: 18,
-                  elevated: true,
+                Row(
+                  children: [
+                    IconButton(
+                      tooltip: '返回创作',
+                      onPressed: leaveEditor,
+                      icon: const Icon(Icons.arrow_back_rounded),
+                    ),
+                    const PerlerBeadSwatch(
+                      color: PinDouTheme.coral,
+                      size: 22,
+                      elevated: true,
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        '自由画布${placedCount > 0 ? ' · $placedCount 颗' : ''}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.titleLarge?.copyWith(
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: '撤销',
+                      onPressed: history.isEmpty || saving
+                          ? null
+                          : () => setState(() => cells = history.removeLast()),
+                      icon: const Icon(Icons.undo_rounded),
+                    ),
+                    IconButton(
+                      tooltip: '画布设置',
+                      onPressed: configure,
+                      icon: const Icon(Icons.tune_rounded),
+                    ),
+                  ],
                 ),
-                const SizedBox(width: 8),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(8, 0, 8, 7),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          '${config.width} × ${config.height} · ${config.shape.label} · ${config.validBeads} 颗可用',
+                          style: theme.textTheme.labelMedium?.copyWith(
+                            color: scheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ),
+                      IconButton(
+                        tooltip: '适配画布',
+                        visualDensity: VisualDensity.compact,
+                        onPressed: _resetView,
+                        icon: const Icon(Icons.fit_screen_rounded, size: 19),
+                      ),
+                    ],
+                  ),
+                ),
                 Expanded(
-                  child: Text(
-                    '自由画布${placedCount > 0 ? ' · $placedCount 颗' : ''}',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: -0.2,
+                  child: LayoutBuilder(
+                    builder: (context, constraints) {
+                      final fit = math.min(
+                        constraints.maxWidth / config.width,
+                        constraints.maxHeight / config.height,
+                      );
+                      final boardSize = Size(
+                        config.width * fit,
+                        config.height * fit,
+                      );
+                      final viewport = Size(
+                        constraints.maxWidth,
+                        constraints.maxHeight,
+                      );
+                      if (_lastViewport != null && _lastViewport != viewport) {
+                        _scale = 1;
+                        _pan = Offset.zero;
+                      }
+                      _lastViewport = viewport;
+                      _lastBoard = boardSize;
+                      _syncTransform(viewport, boardSize);
+                      return ClipRRect(
+                        borderRadius: BorderRadius.circular(22),
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              begin: Alignment.topLeft,
+                              end: Alignment.bottomRight,
+                              colors: dark
+                                  ? const [Color(0xFF1E1B19), Color(0xFF171513)]
+                                  : const [
+                                      Color(0xFFF3F0EA),
+                                      Color(0xFFEAE5DC),
+                                    ],
+                            ),
+                          ),
+                          child: SizedBox.expand(
+                            child: Listener(
+                              key: const ValueKey('free-board'),
+                              behavior: HitTestBehavior.opaque,
+                              onPointerDown: _pointerDown,
+                              onPointerMove: (event) =>
+                                  _pointerMove(event, viewport, boardSize),
+                              onPointerUp: (event) =>
+                                  _pointerUp(event, boardSize),
+                              onPointerCancel: _pointerCancel,
+                              child: Stack(
+                                clipBehavior: Clip.hardEdge,
+                                children: [
+                                  Positioned(
+                                    left: 0,
+                                    top: 0,
+                                    child: Transform(
+                                      alignment: Alignment.topLeft,
+                                      transform: _boardTransform,
+                                      child: SizedBox.fromSize(
+                                        size: boardSize,
+                                        child: CustomPaint(
+                                          painter: _Board(
+                                            config,
+                                            List.of(cells),
+                                            scheme,
+                                            dark: dark,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+                const SizedBox(height: 7),
+                Text(
+                  '单指落豆 · 双指缩放/平移 · 点右侧按钮还原视图',
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+                const SizedBox(height: 5),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: dark
+                        ? Colors.white.withValues(alpha: .05)
+                        : const Color(0x99EDEAE2),
+                    borderRadius: BorderRadius.circular(999),
+                    border: Border.all(
+                      color: dark
+                          ? Colors.white.withValues(alpha: .09)
+                          : Colors.white.withValues(alpha: .80),
+                    ),
+                  ),
+                  child: SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      children: [
+                        for (final c in [...quickColors, null])
+                          Semantics(
+                            selected: ink == c,
+                            child: IconButton(
+                              tooltip: c?.code ?? '擦除',
+                              onPressed: () => setState(() => ink = c),
+                              constraints: const BoxConstraints.tightFor(
+                                width: 40,
+                                height: 42,
+                              ),
+                              padding: EdgeInsets.zero,
+                              icon: c == null
+                                  ? Container(
+                                      width: 27,
+                                      height: 27,
+                                      decoration: BoxDecoration(
+                                        shape: BoxShape.circle,
+                                        color: ink == null
+                                            ? PinDouTheme.coral.withValues(
+                                                alpha: .16,
+                                              )
+                                            : Colors.transparent,
+                                        border: Border.all(
+                                          color: ink == null
+                                              ? PinDouTheme.coral
+                                              : scheme.outlineVariant,
+                                        ),
+                                      ),
+                                      child: Icon(
+                                        Icons.auto_fix_normal_rounded,
+                                        size: 15,
+                                        color: ink == null
+                                            ? PinDouTheme.coral
+                                            : scheme.outline,
+                                      ),
+                                    )
+                                  : PerlerBeadSwatch(
+                                      color: c.color,
+                                      size: 26,
+                                      selected: ink == c,
+                                    ),
+                            ),
+                          ),
+                        IconButton(
+                          tooltip: '更多豆色',
+                          onPressed: moreColors,
+                          icon: const Icon(Icons.more_horiz_rounded),
+                        ),
+                      ],
                     ),
                   ),
                 ),
-                IconButton(
-                  tooltip: '撤销',
-                  visualDensity: VisualDensity.compact,
-                  onPressed: history.isEmpty || saving
-                      ? null
-                      : () => setState(() => cells = history.removeLast()),
-                  icon: const Icon(Icons.undo_rounded, size: 19),
-                ),
-                IconButton(
-                  tooltip: '画布设置',
-                  visualDensity: VisualDensity.compact,
-                  onPressed: configure,
-                  icon: const Icon(Icons.tune_rounded, size: 19),
-                ),
-                TextButton.icon(
-                  style: TextButton.styleFrom(
-                    visualDensity: VisualDensity.compact,
-                    backgroundColor: canSave
-                        ? (dark
-                              ? const Color(0xFF342E29)
-                              : const Color(0xFFEBE2D6))
-                        : Colors.transparent,
-                    foregroundColor: canSave
-                        ? (dark ? const Color(0xFFF3ECE4) : PinDouTheme.ink)
-                        : scheme.onSurface.withValues(alpha: .34),
-                    side: canSave
-                        ? BorderSide(
-                            color: dark
-                                ? Colors.white.withValues(alpha: .18)
-                                : Colors.white.withValues(alpha: .92),
+                const SizedBox(height: 9),
+                SizedBox(
+                  width: double.infinity,
+                  height: 52,
+                  child: FilledButton.icon(
+                    onPressed: canSave ? save : null,
+                    icon: saving
+                        ? const SizedBox.square(
+                            dimension: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2),
                           )
-                        : BorderSide.none,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 6,
-                    ),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(999),
-                    ),
-                  ),
-                  onPressed: canSave ? save : null,
-                  icon: Icon(
-                    Icons.check_rounded,
-                    size: 16,
-                    color: canSave
-                        ? PinDouTheme.coral
-                        : scheme.onSurface.withValues(alpha: .34),
-                  ),
-                  label: const Text(
-                    '保存到空间',
-                    style: TextStyle(
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w800,
-                    ),
+                        : const Icon(Icons.check_rounded),
+                    label: Text(saving ? '正在保存…' : '保存到作品空间 · $placedCount 颗'),
                   ),
                 ),
               ],
             ),
-            const SizedBox(height: 6),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      '${config.width} × ${config.height} · ${config.shape.label} · ${config.validBeads} 颗可用',
-                      style: theme.textTheme.labelSmall?.copyWith(
-                        color: scheme.onSurfaceVariant,
-                      ),
-                    ),
-                  ),
-                  TextButton(onPressed: configure, child: const Text('设置')),
-                ],
-              ),
-            ),
-            DecoratedBox(
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(
-                  color: dark
-                      ? Colors.white.withValues(alpha: .12)
-                      : Colors.white.withValues(alpha: .92),
-                ),
-                boxShadow: [
-                  BoxShadow(
-                    color: dark
-                        ? const Color(0x33000000)
-                        : const Color(0x0F20352A),
-                    blurRadius: 10,
-                    offset: const Offset(0, 3),
-                  ),
-                ],
-              ),
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(15),
-                child: LayoutBuilder(
-                  builder: (_, box) => GestureDetector(
-                    key: const ValueKey('free-board'),
-                    behavior: HitTestBehavior.opaque,
-                    onTapUp: (d) {
-                      last = null;
-                      mark(d.localPosition, box.maxWidth / config.width);
-                      last = null;
-                    },
-                    onPanDown: (_) => last = null,
-                    onPanStart: (d) =>
-                        mark(d.localPosition, box.maxWidth / config.width),
-                    onPanUpdate: (d) =>
-                        mark(d.localPosition, box.maxWidth / config.width),
-                    onPanEnd: (_) => last = null,
-                    child: AspectRatio(
-                      aspectRatio: config.width / config.height,
-                      child: CustomPaint(
-                        painter: _Board(
-                          config,
-                          List.of(cells),
-                          scheme,
-                          dark: dark,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-            const SizedBox(height: 10),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-              decoration: BoxDecoration(
-                color: dark
-                    ? Colors.white.withValues(alpha: .05)
-                    : const Color(0x99EDEAE2),
-                borderRadius: BorderRadius.circular(999),
-                border: Border.all(
-                  color: dark
-                      ? Colors.white.withValues(alpha: .09)
-                      : Colors.white.withValues(alpha: .80),
-                ),
-              ),
-              child: Wrap(
-                alignment: WrapAlignment.center,
-                spacing: 1,
-                runSpacing: 0,
-                children: [
-                  for (final c in [...quickColors, null])
-                    Semantics(
-                      selected: ink == c,
-                      child: IconButton(
-                        tooltip: c?.code ?? '擦除',
-                        style: IconButton.styleFrom(
-                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                        ),
-                        onPressed: () => setState(() => ink = c),
-                        constraints: const BoxConstraints.tightFor(
-                          width: 34,
-                          height: 34,
-                        ),
-                        padding: EdgeInsets.zero,
-                        icon: c == null
-                            ? Container(
-                                width: 25,
-                                height: 25,
-                                decoration: BoxDecoration(
-                                  shape: BoxShape.circle,
-                                  color: ink == null
-                                      ? PinDouTheme.coral.withValues(alpha: .16)
-                                      : Colors.transparent,
-                                  border: Border.all(
-                                    color: ink == null
-                                        ? PinDouTheme.coral
-                                        : scheme.outlineVariant,
-                                  ),
-                                ),
-                                child: Icon(
-                                  Icons.auto_fix_normal_rounded,
-                                  size: 14.5,
-                                  color: ink == null
-                                      ? PinDouTheme.coral
-                                      : scheme.outline,
-                                ),
-                              )
-                            : PerlerBeadSwatch(
-                                color: c.color,
-                                size: 24,
-                                selected: ink == c,
-                              ),
-                      ),
-                    ),
-                  IconButton(
-                    tooltip: '更多豆色',
-                    visualDensity: VisualDensity.compact,
-                    onPressed: moreColors,
-                    icon: const Icon(Icons.more_horiz_rounded),
-                  ),
-                ],
-              ),
-            ),
-          ],
+          ),
         ),
       ),
     );

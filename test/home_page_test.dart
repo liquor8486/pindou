@@ -16,6 +16,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(BackdropFilter), findsWidgets);
       expect(find.text('自由画布'), findsOneWidget);
+      expect(find.byKey(const ValueKey('free-board')), findsNothing);
       expect(find.text('制作流程'), findsNothing);
       await tester.scrollUntilVisible(
         find.text('图片生成'),
@@ -29,15 +30,24 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('取消'));
       await tester.pumpAndSettle();
-      final board = find.byKey(const ValueKey('free-board'));
+      final entry = find.byKey(const ValueKey('open-free-canvas'));
       await tester.scrollUntilVisible(
-        board,
+        entry,
         -180,
         scrollable: find.byType(Scrollable).first,
       );
-      await tester.tapAt(tester.getCenter(board));
+      await tester.tap(entry);
       await tester.pump();
-      await tester.tap(find.text('保存到空间'));
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.text('画布设置'), findsOneWidget);
+      expect(find.byKey(const ValueKey('free-board')), findsNothing);
+      await tester.tap(find.text('创建画布'));
+      await tester.pumpAndSettle();
+      final board = find.byKey(const ValueKey('free-board'));
+      expect(board, findsOneWidget);
+      await tester.tapAt(tester.getCenter(board));
+      await tester.pumpAndSettle();
+      await tester.tap(find.textContaining('保存到作品空间'));
       await tester.pumpAndSettle();
       expect(services.patterns.visibleRecords.single.beadCount, 1);
       expect(find.text('自由画布'), findsOneWidget);

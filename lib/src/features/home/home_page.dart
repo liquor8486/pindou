@@ -35,6 +35,7 @@ class _HomePageState extends State<HomePage> {
   final Future<BeadPalette> _paletteFuture = BeadPalette.load();
   final ImagePicker _picker = ImagePicker();
   bool _busy = false;
+  bool _openingCanvas = false;
 
   Future<void> _chooseImage(
     ImageSource source, {
@@ -151,6 +152,37 @@ class _HomePageState extends State<HomePage> {
       }
     } finally {
       if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _openFreeCanvas() async {
+    if (_busy || _openingCanvas) return;
+    setState(() => _openingCanvas = true);
+    try {
+      final palette = await _paletteFuture;
+      if (!mounted) return;
+      final config = await showCanvasSetup(context, palette);
+      if (config == null || !mounted) return;
+      await Navigator.of(context).push<void>(
+        MaterialPageRoute(
+          builder: (_) => FreeCanvasEditorPage(
+            initialConfig: config,
+            palette: palette,
+            repository: _services.patterns,
+            onSaved: () => select(1),
+          ),
+        ),
+      );
+    } catch (error) {
+      if (mounted) {
+        showAppNotice(
+          context,
+          '自由画布暂时无法打开：${userFacingError(error)}',
+          kind: NoticeKind.error,
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _openingCanvas = false);
     }
   }
 
@@ -360,25 +392,73 @@ class _HomePageState extends State<HomePage> {
                         ],
                       ),
                       const SizedBox(height: 16),
-                      FutureBuilder<BeadPalette>(
-                        future: _paletteFuture,
-                        builder: (ctx, snap) {
-                          if (!snap.hasData) {
-                            return SizedBox(
-                              height: 220,
-                              child: Center(
-                                child: snap.hasError
-                                    ? const Text('色卡暂不可用')
-                                    : const CircularProgressIndicator(),
-                              ),
-                            );
-                          }
-                          return FreeCanvas(
-                            palette: snap.requireData,
-                            repository: _services.patterns,
-                            onSaved: () => select(1),
-                          );
-                        },
+                      GlassSurface(
+                        key: const ValueKey('open-free-canvas'),
+                        radius: 25,
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(25),
+                          onTap: _busy || _openingCanvas
+                              ? null
+                              : _openFreeCanvas,
+                          child: Padding(
+                            padding: const EdgeInsets.fromLTRB(16, 15, 14, 15),
+                            child: Row(
+                              children: [
+                                Container(
+                                  width: 48,
+                                  height: 48,
+                                  decoration: BoxDecoration(
+                                    color: PinDouTheme.coral.withValues(
+                                      alpha: dark ? .22 : .12,
+                                    ),
+                                    borderRadius: BorderRadius.circular(17),
+                                    border: Border.all(
+                                      color: PinDouTheme.coral.withValues(
+                                        alpha: .24,
+                                      ),
+                                    ),
+                                  ),
+                                  child: const Center(
+                                    child: PerlerBeadSwatch(
+                                      color: PinDouTheme.coral,
+                                      size: 27,
+                                      elevated: true,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 13),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        '自由画布',
+                                        style: theme.textTheme.titleMedium
+                                            ?.copyWith(
+                                              fontWeight: FontWeight.w800,
+                                            ),
+                                      ),
+                                      const SizedBox(height: 3),
+                                      Text(
+                                        '设置板型、尺寸与色系，进入专属绘制空间',
+                                        style: TextStyle(
+                                          fontSize: 12,
+                                          color: subtle,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                Icon(
+                                  Icons.arrow_forward_ios_rounded,
+                                  size: 15,
+                                  color: subtle.withValues(alpha: .8),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
                       ),
                       const SizedBox(height: 16),
                       Row(

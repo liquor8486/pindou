@@ -1,8 +1,17 @@
 # 当前进度
 
-更新时间：2026-12-26（Asia/Shanghai）
+更新时间：2026-12-14（Asia/Shanghai）
 
-当前源码版本：0.4.2+17。
+当前源码版本：0.4.3+18。
+
+## v0.4.3 · 自由画布独立编辑流程
+
+- 首页不再直接显示占空间的小画板，改为「自由画布」入口；点击后先选板型、宽高和 MARD 色系，再进入独立全屏编辑页。
+- 独立页用更大的可用视口展示画板，支持单指连续落豆、双指缩放/平移、视图复位、擦除、撤销、选色、保存到作品空间；未保存时退出会二次确认。
+- widget 测试覆盖：首页无嵌入画板、配置后进入编辑页、取消配置、双指缩放/平移后复位，以及保存矩形/六边形画布。
+- `flutter analyze --no-pub`：通过；`flutter test --no-pub --concurrency=2`：99 项通过；`git diff --check`：通过。
+- Android APK 和 Windows x64 Release 构建成功。APK 为 `0.4.3` / versionCode `18`，包名 `com.liquor8486.pindou`；Android 签名 SHA-256 `6aa19a71e070c27ea065013e5e8d40aea3477e965018d1b787b53ea30661e3a5`，与 v0.4.2 相同。APK 63,153,494 字节，SHA-256 `e0a6a55e94ccc0c9d3539e95abb2feac7e416e7884fe6e63bdd490c4f92962e3`；Windows ZIP 14,291,522 字节，SHA-256 `f43396621d1485f0c7ee4c5d0be43944f94654c0a8bdf60a226d1a73d01e127d`；`SHA256SUMS.txt` 自身 SHA-256 `614dae29b871215dd759214a72b87193454031c10ce829fa95b08ca7b4528c6d`，校验清单已重算核对。
+- 本地 Supabase 配置仍被 Git 忽略，未纳入提交。提交、推送、GitHub CI 和 Release 发布仍待完成；Android 真机交互待验证。
 
 ## v0.4.2 · 完整自由画布
 
