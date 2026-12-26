@@ -58,7 +58,10 @@ class RegionQuantizationResult {
 class RegionPatternQuantizer {
   const RegionPatternQuantizer._();
 
-  static SubjectImageAnalysis analyze(img.Image source) {
+  static SubjectImageAnalysis analyze(
+    img.Image source, {
+    bool pixelArt = false,
+  }) {
     const probeEdge = 144;
     final longest = math.max(source.width, source.height);
     final probe = longest > probeEdge
@@ -176,7 +179,7 @@ class RegionPatternQuantizer {
       type = SubjectImageType.photograph;
     }
     return SubjectImageAnalysis(
-      type: type,
+      type: pixelArt ? SubjectImageType.pixelArt : type,
       uniqueColorBins: bins.length,
       effectiveColorBins: effectiveColorBins,
       grayscaleFraction: grayscaleFraction,
@@ -1303,6 +1306,9 @@ class RegionPatternQuantizer {
       }
     }
   }
+
+  static BeadColor nearestMard(int r, int g, int b, List<BeadColor> palette) =>
+      _nearestBead(_labRgb(r, g, b), palette);
 
   static BeadColor _nearestBead(_Lab target, List<BeadColor> palette) {
     var selected = palette.first;

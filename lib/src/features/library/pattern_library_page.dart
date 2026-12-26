@@ -7,6 +7,7 @@ import '../../services/app_services.dart';
 import '../../services/user_facing_error.dart';
 import '../../theme.dart';
 import '../../widgets/app_notice.dart';
+import '../../widgets/glass_surface.dart';
 import '../pattern/pattern_page.dart';
 import 'pattern_thumbnail.dart';
 
@@ -22,6 +23,7 @@ class PatternLibraryPage extends StatefulWidget {
 class _PatternLibraryPageState extends State<PatternLibraryPage> {
   PatternRepository get _repository => widget.services.patterns;
 
+  String search = '';
   Future<void> _refresh() async {
     if (!widget.services.supabaseConfigured ||
         widget.services.auth.currentUser == null) {
@@ -32,6 +34,9 @@ class _PatternLibraryPageState extends State<PatternLibraryPage> {
     }
     try {
       await _repository.sync();
+      if (_repository.lastSyncError != null) {
+        throw StateError(_repository.lastSyncError!);
+      }
       if (mounted) {
         showAppNotice(context, '图纸列表已同步。');
       }
@@ -102,12 +107,12 @@ class _PatternLibraryPageState extends State<PatternLibraryPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('我的图纸'),
+        title: const Text('我的作品空间'),
         actions: [
-          IconButton(
+          GlassIconAction(
             tooltip: '同步',
             onPressed: _refresh,
-            icon: const Icon(Icons.sync_rounded),
+            icon: Icons.sync_rounded,
           ),
           const SizedBox(width: 6),
         ],
@@ -116,55 +121,94 @@ class _PatternLibraryPageState extends State<PatternLibraryPage> {
         child: AnimatedBuilder(
           animation: _repository,
           builder: (context, _) {
-            final records = _repository.visibleRecords;
-            final indexById = {
-              for (var i = 0; i < records.length; i++) records[i].id: i + 1,
-            };
+            final all = _repository.visibleRecords;
+            final records = all
+                .where(
+                  (r) => r.name.toLowerCase().contains(
+                    search.trim().toLowerCase(),
+                  ),
+                )
+                .toList();
             return RefreshIndicator(
               onRefresh: _refresh,
-              child: ListView.builder(
+              child: CustomScrollView(
                 physics: const AlwaysScrollableScrollPhysics(),
-                padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
-                itemCount: records.isEmpty ? 2 : records.length + 1,
-                findChildIndexCallback: (key) =>
-                    key is ValueKey<String> ? indexById[key.value] : null,
-                itemBuilder: (context, index) {
-                  if (index == 0) {
-                    return _SyncBanner(
-                      signedIn: widget.services.auth.currentUser != null,
-                      configured: widget.services.supabaseConfigured,
-                      error: _repository.lastSyncError,
-                      onRetry: _refresh,
-                    );
-                  }
-                  if (records.isEmpty) {
-                    return const Padding(
-                      padding: EdgeInsets.only(top: 90),
-                      child: Center(
-                        child: Text(
-                          '还没有保存的图纸\n生成一张图纸后会自动出现在这里。',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(color: Colors.black54, height: 1.6),
-                        ),
+                slivers: [
+                  SliverPadding(
+                    padding: const EdgeInsets.fromLTRB(16, 6, 16, 12),
+                    sliver: SliverToBoxAdapter(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          _SyncBanner(
+                            signedIn: widget.services.auth.currentUser != null,
+                            configured: widget.services.supabaseConfigured,
+                            error: _repository.lastSyncError,
+                            onRetry: _refresh,
+                          ),
+                          TextField(
+                            decoration: const InputDecoration(
+                              prefixIcon: Icon(Icons.search),
+                              hintText: '搜索作品名称',
+                            ),
+                            onChanged: (v) => setState(() => search = v),
+                          ),
+                          const SizedBox(height: 12),
+                          Text(
+                            '图纸 · ${records.length} 件',
+                            style: Theme.of(context).textTheme.titleMedium,
+                          ),
+                        ],
                       ),
-                    );
-                  }
-                  final record = records[index - 1];
-                  return Padding(
-                    key: ValueKey(record.id),
-                    padding: const EdgeInsets.only(bottom: 10),
-                    child: _PatternCard(
-                      record: record,
-                      onTap: () => Navigator.of(context).push<void>(
-                        MaterialPageRoute(
-                          builder: (_) => SavedPatternPage(record: record),
-                        ),
-                      ),
-                      onRename: () => _rename(record),
-                      onDelete: () => _delete(record),
                     ),
-                  );
-                },
+                  ),
+                  if (records.isEmpty)
+                    SliverToBoxAdapter(
+                      child: Padding(
+                        padding: const EdgeInsets.all(32),
+                        child: Center(
+                          child: Text(
+                            all.isEmpty ? '完成第一张图纸后，会自动保存在这里。' : '没有找到匹配的图纸',
+                          ),
+                        ),
+                      ),
+                    )
+                  else
+                    SliverPadding(
+                      padding: const EdgeInsets.fromLTRB(12, 0, 12, 24),
+                      sliver: SliverLayoutBuilder(
+                        builder: (_, constraints) => SliverGrid(
+                          gridDelegate:
+                              SliverGridDelegateWithFixedCrossAxisCount(
+                                crossAxisCount:
+                                    (constraints.crossAxisExtent ~/ 175).clamp(
+                                      2,
+                                      6,
+                                    ),
+                                mainAxisExtent: 228,
+                                crossAxisSpacing: 8,
+                                mainAxisSpacing: 10,
+                              ),
+                          delegate: SliverChildBuilderDelegate((context, i) {
+                            final record = records[i];
+                            return _PatternCard(
+                              key: ValueKey(record.id),
+                              record: record,
+                              onTap: () => Navigator.push(
+                                context,
+                                MaterialPageRoute<void>(
+                                  builder: (_) =>
+                                      SavedPatternPage(record: record),
+                                ),
+                              ),
+                              onRename: () => _rename(record),
+                              onDelete: () => _delete(record),
+                            );
+                          }, childCount: records.length),
+                        ),
+                      ),
+                    ),
+                ],
               ),
             );
           },
@@ -234,6 +278,7 @@ class _SyncBanner extends StatelessWidget {
 
 class _PatternCard extends StatelessWidget {
   const _PatternCard({
+    super.key,
     required this.record,
     required this.onTap,
     required this.onRename,
@@ -250,36 +295,50 @@ class _PatternCard extends StatelessWidget {
     final status = _status(record);
     return Card(
       margin: EdgeInsets.zero,
-      child: ListTile(
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
         onTap: onTap,
-        contentPadding: const EdgeInsets.fromLTRB(16, 10, 8, 10),
-        leading: PatternThumbnail(record: record),
-        title: Text(
-          record.name,
-          maxLines: 2,
-          overflow: TextOverflow.ellipsis,
-          style: const TextStyle(fontWeight: FontWeight.w800),
-        ),
-        subtitle: Padding(
-          padding: const EdgeInsets.only(top: 5),
-          child: Wrap(
-            spacing: 7,
-            runSpacing: 4,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              Text('${record.width}×${record.height} · ${record.beadCount} 颗'),
-              _StatusChip(label: status.$1, color: status.$2),
-            ],
-          ),
-        ),
-        trailing: PopupMenuButton<String>(
-          onSelected: (value) {
-            if (value == 'rename') onRename();
-            if (value == 'delete') onDelete();
-          },
-          itemBuilder: (_) => const [
-            PopupMenuItem(value: 'rename', child: Text('重命名')),
-            PopupMenuItem(value: 'delete', child: Text('删除')),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(child: PatternThumbnail(record: record)),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(10, 4, 0, 0),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      record.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontWeight: FontWeight.bold),
+                    ),
+                  ),
+                  PopupMenuButton<String>(
+                    tooltip: '管理作品',
+                    onSelected: (v) => v == 'rename' ? onRename() : onDelete(),
+                    itemBuilder: (_) => const [
+                      PopupMenuItem(value: 'rename', child: Text('重命名')),
+                      PopupMenuItem(value: 'delete', child: Text('删除')),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(10, 0, 8, 2),
+              child: Text(
+                '${record.width}×${record.height} · ${record.colorCounts.length} 色 · ${record.beadCount} 颗',
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(10, 0, 8, 8),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: _StatusChip(label: status.$1, color: status.$2),
+              ),
+            ),
           ],
         ),
       ),

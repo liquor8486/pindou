@@ -41,6 +41,7 @@ class SubjectPatternGenerator {
   static SubjectPatternResult generate({
     required Uint8List imageBytes,
     required List<BeadColor> colors,
+    bool pixelArt = false,
     int detailAdjustment = 0,
     bool? preserveBackground,
     ColorMergeStrength mergeStrength = ColorMergeStrength.balanced,
@@ -52,7 +53,7 @@ class SubjectPatternGenerator {
       throw const FormatException('无法识别这张图片');
     }
     final source = img.bakeOrientation(decoded);
-    final analysis = RegionPatternQuantizer.analyze(source);
+    final analysis = RegionPatternQuantizer.analyze(source, pixelArt: pixelArt);
 
     final hasTransparency = _hasTransparentPixel(source);
     final background = hasTransparency ? null : _detectFlatBorder(source);

@@ -22,6 +22,7 @@ import '../crop/crop_page.dart';
 class PatternPage extends StatefulWidget {
   const PatternPage({
     required this.imageBytes,
+    this.pixelArt = false,
     required this.palette,
     this.mergeStrength = ColorMergeStrength.balanced,
     this.repository,
@@ -29,6 +30,7 @@ class PatternPage extends StatefulWidget {
   });
 
   final Uint8List imageBytes;
+  final bool pixelArt;
   final BeadPalette palette;
   final ColorMergeStrength mergeStrength;
   final PatternRepository? repository;
@@ -82,6 +84,7 @@ class _PatternPageState extends State<PatternPage>
         _generateInBackground,
         <String, Object?>{
           'bytes': _imageBytes,
+          'pixelArt': widget.pixelArt,
           'detailAdjustment': _detailAdjustment,
           'preserveBackground': _backgroundChoiceAvailable
               ? _preserveBackground
@@ -156,10 +159,7 @@ class _PatternPageState extends State<PatternPage>
     } catch (error) {
       if (mounted) {
         setState(
-          () => _error = userFacingError(
-            error,
-            fallback: '图纸生成失败，请重新选择图片后重试。',
-          ),
+          () => _error = userFacingError(error, fallback: '图纸生成失败，请重新选择图片后重试。'),
         );
       }
     } finally {
@@ -377,6 +377,7 @@ Map<String, Object?> _generateInBackground(Map<String, Object?> message) {
       .toList(growable: false);
   final result = SubjectPatternGenerator.generate(
     imageBytes: message['bytes']! as Uint8List,
+    pixelArt: message['pixelArt'] == true,
     colors: colors,
     detailAdjustment: message['detailAdjustment']! as int,
     preserveBackground: message['preserveBackground'] as bool?,

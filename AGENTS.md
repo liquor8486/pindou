@@ -6,10 +6,10 @@
 
 - 应用名 **PinDou**；Android 优先，同时保留 Windows 桌面目标；Android application ID：`com.liquor8486.pindou`。
 - 图片选择、裁剪、主色采样、Lab 配色和导出始终在本机完成。禁止上传源图、裁剪图或分享图片；禁止云端图像计算、遥测和隐蔽网络请求。
-- 预期网络访问仅限 Supabase 邮箱认证/同步 `patterns` 图纸数据，以及用户主动检查更新和下载 GitHub Release 安装包。禁止遥测和隐蔽网络请求。客户端仅可使用 Project URL 和公开 anon key；服务端高权限密钥不得进入代码、配置模板、构建产物或 Git。
+- 预期网络访问仅限 Supabase 邮箱认证/同步私人 `patterns` 图纸数据、用户进入社区后浏览或主动发布/撤回 `community_patterns` 公开图纸快照、用户主动粘贴并确认的公开 HTTPS 图片/分享页（仅下载公开配图，无登录凭证），以及用户主动检查更新和下载 GitHub Release 安装包。禁止遥测和隐蔽网络请求。客户端仅可使用 Project URL 和公开 anon key；服务端高权限密钥不得进入代码、配置模板、构建产物或 Git。
 - 未配置 Supabase 时，认证/同步关闭，但全部图纸生成与本地保存能力必须继续可用。
 - `supabase.local.json` 保存开发者本地配置，必须保持 Git 忽略；仓库只提交 `supabase.local.json.example`，不得提交真实 URL/key。
-- Supabase 表结构/RLS 由 `supabase/migrations/` 的 SQL 维护；用户只能读取和写入 `auth.uid()` 所属的行。同步只包含图纸名、尺寸、色号数组、用量及时间戳。
+- Supabase 表结构/RLS 由 `supabase/migrations/` 的 SQL 维护；私人图纸只能读取和写入 `auth.uid()` 所属的行。社区只读公开快照，只有作者能发布和撤回自己的快照。同步只包含图纸名、尺寸、色号数组、用量及时间戳。
 - 不捆绑版权角色、插画、他人图纸或不明授权素材。
 - MARD 色卡数据来自随项目提供的 `assets/data/mard-221.json`，其上游 CC BY 4.0 说明见 [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md)。保留来源及许可证信息。
 

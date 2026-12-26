@@ -1,15 +1,22 @@
 import 'dart:io';
-import 'dart:typed_data';
+
+import 'package:flutter/foundation.dart';
 
 import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../domain/bead_color.dart';
 import '../../services/app_services.dart';
-import '../../services/app_updates.dart';
+import '../community/community_page.dart';
+import '../../widgets/glass_surface.dart';
+import 'canvas_page.dart';
 import '../../services/user_facing_error.dart';
 import '../../widgets/app_notice.dart';
-import '../../theme.dart';
+import '../../domain/chart_import.dart';
+import '../../domain/pattern_sheet.dart';
+import '../../data/pattern_record.dart';
+import '../library/pattern_thumbnail.dart';
+import '../../services/image_link_import.dart';
 import '../account/account_page.dart';
 import '../library/pattern_library_page.dart';
 import '../pattern/pattern_page.dart';
@@ -29,16 +36,26 @@ class _HomePageState extends State<HomePage> {
   final ImagePicker _picker = ImagePicker();
   bool _busy = false;
 
-  Future<void> _chooseImage(ImageSource source) async {
+  Future<void> _chooseImage(
+    ImageSource source, {
+    Uri? link,
+    bool chart = false,
+    bool pixel = false,
+  }) async {
     if (_busy) return;
     setState(() => _busy = true);
     try {
-      final file = await _picker.pickImage(
-        source: source,
-        requestFullMetadata: false,
-      );
-      if (file == null || !mounted) return;
-      final Uint8List bytes = await file.readAsBytes();
+      late final Uint8List bytes;
+      if (link != null) {
+        bytes = await importImageLink(link);
+      } else {
+        final file = await _picker.pickImage(
+          source: source,
+          requestFullMetadata: false,
+        );
+        if (file == null || !mounted) return;
+        bytes = await file.readAsBytes();
+      }
       if (!mounted) return;
       if (bytes.lengthInBytes > 30 * 1024 * 1024) {
         throw const FormatException('图片大于 30 MB，请先缩小后再试。');
@@ -61,10 +78,57 @@ class _HomePageState extends State<HomePage> {
       }
       final palette = await _paletteFuture;
       if (!mounted) return;
+      if (chart) {
+        final sheet = await compute(_recognize, (bytes, palette));
+        if (!mounted) return;
+        final row = PatternRecord.fromSheet(
+          id: 'chart-preview',
+          userId: null,
+          name: '识别图纸',
+          sheet: sheet,
+          now: DateTime.now(),
+          syncStatus: PatternSyncStatus.localOnly,
+        );
+        final ok = await showDialog<bool>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            title: const Text('核对色号图'),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                SizedBox(
+                  width: 240,
+                  height: 180,
+                  child: PatternThumbnail(record: row),
+                ),
+                Text(
+                  '${sheet.width} × ${sheet.height} · ${sheet.inventory.length} 色 · ${sheet.beadCount} 颗',
+                ),
+                const Text('按格子底色匹配 MARD，请与原图核对。'),
+              ],
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: const Text('取消'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(ctx, true),
+                child: const Text('保存到空间'),
+              ),
+            ],
+          ),
+        );
+        if (ok != true || !mounted) return;
+        await _services.patterns.saveGeneratedSheet(sheet, name: '识别图纸');
+        if (mounted) select(1);
+        return;
+      }
       await Navigator.of(context).push<void>(
         MaterialPageRoute(
           builder: (_) => PatternPage(
             imageBytes: bytes,
+            pixelArt: pixel,
             palette: palette,
             mergeStrength: _services.settings.colorMergeStrength,
             repository: _services.patterns,
@@ -84,352 +148,301 @@ class _HomePageState extends State<HomePage> {
     }
   }
 
+  int tab = 0;
+  static const labels = ['创作', '作品空间', '社区', '我的'];
+  static const icons = [
+    Icons.auto_awesome_outlined,
+    Icons.grid_view_rounded,
+    Icons.public_outlined,
+    Icons.person_outline,
+  ];
+  final visited = <int>{0};
+  void select(int n) => setState(() {
+    tab = n;
+    visited.add(n);
+  });
+
+  Future<void> _openLink() async {
+    var input = '', asChart = false;
+    final result = await showDialog<(String, bool)>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, update) => AlertDialog(
+          title: const Text('链接导入'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextField(
+                  autofocus: true,
+                  maxLines: 2,
+                  onChanged: (v) => input = v,
+                  decoration: const InputDecoration(labelText: '图片链接或分享文字'),
+                ),
+                CheckboxListTile(
+                  contentPadding: EdgeInsets.zero,
+                  value: asChart,
+                  onChanged: (v) => update(() => asChart = v ?? false),
+                  title: const Text('按已有色号网格识别'),
+                ),
+                const Text('仅下载公开图片。分享页需提供公开配图，不读取登录信息。'),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('取消'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(ctx, (input, asChart)),
+              child: const Text('导入'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (result == null || !mounted) return;
+    try {
+      await _chooseImage(
+        ImageSource.gallery,
+        link: sharedImageUri(result.$1),
+        chart: result.$2,
+      );
+    } catch (e) {
+      if (mounted) {
+        showAppNotice(context, userFacingError(e), kind: NoticeKind.error);
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     return Scaffold(
-      body: SafeArea(
-        child: FutureBuilder<BeadPalette>(
-          future: _paletteFuture,
-          builder: (context, snapshot) {
-            if (snapshot.hasError) {
-              return Center(
-                child: Text(
-                  '色卡载入失败：${userFacingError(snapshot.error!, fallback: '请重启应用后重试。')}',
-                ),
-              );
-            }
-            if (!snapshot.hasData) {
-              return const Center(child: CircularProgressIndicator());
-            }
-            final paletteCount = snapshot.data!.colors.length;
-            return Center(
+      extendBody: true,
+      body: IndexedStack(
+        index: tab,
+        children: [
+          SafeArea(
+            child: Center(
               child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 760),
+                constraints: const BoxConstraints(maxWidth: 720),
                 child: ListView(
-                  padding: const EdgeInsets.fromLTRB(22, 16, 22, 32),
+                  padding: const EdgeInsets.all(20),
                   children: [
-                    AnimatedBuilder(
-                      animation: _services.auth,
-                      builder: (context, _) {
-                        final user = _services.auth.currentUser;
-                        final email = user?.email;
-                        return Row(
-                          children: [
-                            Image.asset(
-                              'assets/brand/pindou.png',
-                              width: 44,
-                              height: 44,
-                              semanticLabel: 'PinDou 应用图标',
+                    Row(
+                      children: [
+                        Image.asset(
+                          'assets/brand/pindou.png',
+                          width: 36,
+                          height: 36,
+                          semanticLabel: 'PinDou 应用图标',
+                        ),
+                        const SizedBox(width: 10),
+                        Text(
+                          'PinDou',
+                          style: Theme.of(context).textTheme.titleLarge,
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 24),
+                    FutureBuilder<BeadPalette>(
+                      future: _paletteFuture,
+                      builder: (ctx, snap) {
+                        if (!snap.hasData) {
+                          return SizedBox(
+                            height: 230,
+                            child: Center(
+                              child: snap.hasError
+                                  ? const Text('色卡暂不可用')
+                                  : const CircularProgressIndicator(),
                             ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: Text(
-                                'PinDou',
-                                style: Theme.of(context).textTheme.titleLarge
-                                    ?.copyWith(fontWeight: FontWeight.w800),
-                              ),
-                            ),
-                            _HeaderAction(
-                              label: '图纸',
-                              icon: const Icon(Icons.photo_library_outlined),
-                              onTap: () => Navigator.of(context).push<void>(
-                                MaterialPageRoute(
-                                  builder: (_) =>
-                                      PatternLibraryPage(services: _services),
-                                ),
-                              ),
-                            ),
-                            _HeaderAction(
-                              label: user == null ? '登录' : '个人中心',
-                              icon: user == null
-                                  ? const Icon(Icons.login_rounded)
-                                  : CircleAvatar(
-                                      radius: 12,
-                                      child: email == null || email.isEmpty
-                                          ? const Icon(Icons.person, size: 16)
-                                          : Text(
-                                              String.fromCharCode(
-                                                email.runes.first,
-                                              ).toUpperCase(),
-                                            ),
-                                    ),
-                              onTap: () async {
-                                await Navigator.of(context).push<void>(
-                                  MaterialPageRoute(
-                                    builder: (_) =>
-                                        AccountPage(services: _services),
-                                  ),
-                                );
-                              },
-                            ),
-                          ],
+                          );
+                        }
+                        return FreeCanvas(
+                          palette: snap.requireData,
+                          repository: _services.patterns,
+                          onSaved: () => select(1),
                         );
                       },
                     ),
-                    const SizedBox(height: 28),
-                    _HeroCard(paletteCount: paletteCount),
-                    const SizedBox(height: 26),
-                    Text(
-                      '开始一张新图纸',
-                      style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                        color: PinDouTheme.ink,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                    const SizedBox(height: 7),
-                    Text(
-                      '选图后自动识别主体、比例和图纸复杂度。',
-                      style: Theme.of(context).textTheme.bodyMedium
-                          ?.copyWith(color: Colors.black54),
-                    ),
-                    const SizedBox(height: 16),
-                    FilledButton.icon(
-                      onPressed: _busy
-                          ? null
-                          : () => _chooseImage(ImageSource.gallery),
-                      icon: _busy
-                          ? const SizedBox(
-                              width: 18,
-                              height: 18,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2,
-                                color: Colors.white,
-                              ),
-                            )
-                          : const Icon(Icons.photo_library_outlined),
-                      label: Text(_busy ? '正在准备图片…' : '从相册选图'),
-                    ),
-                    if (Platform.isAndroid) ...[
-                      const SizedBox(height: 10),
-                      OutlinedButton.icon(
-                        onPressed: _busy
-                            ? null
-                            : () => _chooseImage(ImageSource.camera),
-                        icon: const Icon(Icons.photo_camera_outlined),
-                        label: const Text('拍一张照片'),
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: PinDouTheme.forest,
-                          padding: const EdgeInsets.symmetric(vertical: 15),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(18),
+                    const SizedBox(height: 18),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            '导入素材生成',
+                            style: Theme.of(context).textTheme.titleMedium,
                           ),
                         ),
-                      ),
-                    ],
-                    const SizedBox(height: 28),
-                    const _PrivacyNote(),
-                    const SizedBox(height: 18),
-                    const Center(
-                      child: Text(
-                        '本机生成 · MARD 221 色 · PinDou v$appVersion',
-                        style: TextStyle(fontSize: 12, color: Colors.black45),
+                        if (Platform.isAndroid)
+                          GlassIconAction(
+                            icon: Icons.camera_alt_outlined,
+                            tooltip: '拍照生成',
+                            onPressed: () => _chooseImage(ImageSource.camera),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    if (_busy) const LinearProgressIndicator(),
+                    LayoutBuilder(
+                      builder: (_, box) => Wrap(
+                        spacing: 10,
+                        runSpacing: 10,
+                        children: [
+                          for (final item in [
+                            (
+                              '图片生成',
+                              Icons.image_outlined,
+                              '插画或照片',
+                              () => _chooseImage(ImageSource.gallery),
+                            ),
+                            (
+                              '像素画生成',
+                              Icons.grid_on,
+                              '按像素网格生成',
+                              () => _chooseImage(
+                                ImageSource.gallery,
+                                pixel: true,
+                              ),
+                            ),
+                            (
+                              '色号图识别',
+                              Icons.palette_outlined,
+                              '还原彩色网格',
+                              () => _chooseImage(
+                                ImageSource.gallery,
+                                chart: true,
+                              ),
+                            ),
+                            ('链接导入', Icons.link, '粘贴公开分享链接', _openLink),
+                          ])
+                            SizedBox(
+                              width: (box.maxWidth - 10) / 2,
+                              child: GlassSurface(
+                                radius: 18,
+                                child: InkWell(
+                                  onTap: _busy ? null : item.$4,
+                                  child: Padding(
+                                    padding: const EdgeInsets.all(14),
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Icon(
+                                          item.$2,
+                                          color: scheme.primary,
+                                          size: 24,
+                                        ),
+                                        const SizedBox(height: 9),
+                                        Text(
+                                          item.$1,
+                                          style: Theme.of(context)
+                                              .textTheme
+                                              .titleMedium,
+                                        ),
+                                        Text(
+                                          item.$3,
+                                          style: Theme.of(context)
+                                              .textTheme
+                                              .bodySmall,
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                        ],
                       ),
                     ),
                   ],
                 ),
               ),
-            );
-          },
-        ),
-      ),
-    );
-  }
-}
-
-class _HeaderAction extends StatelessWidget {
-  const _HeaderAction({
-    required this.label,
-    required this.icon,
-    required this.onTap,
-  });
-
-  final String label;
-  final Widget icon;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return TextButton(
-      style: TextButton.styleFrom(
-        minimumSize: const Size(56, 56),
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-        tapTargetSize: MaterialTapTargetSize.padded,
-      ),
-      onPressed: onTap,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          icon,
-          const SizedBox(height: 2),
-          Text(label, style: const TextStyle(fontSize: 11)),
-        ],
-      ),
-    );
-  }
-}
-
-class _HeroCard extends StatelessWidget {
-  const _HeroCard({required this.paletteCount});
-  final int paletteCount;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(22),
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [Color(0xFFE5EFE1), Color(0xFFF4EDE3)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: BorderRadius.circular(28),
-      ),
-      child: Row(
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 6,
-                  ),
-                  decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: .7),
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  child: const Text(
-                    '像素灵感，变成一颗颗豆',
-                    style: TextStyle(
-                      color: PinDouTheme.forest,
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 15),
-                Text(
-                  '把喜欢的照片，\n做成拼豆图纸。',
-                  style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                    color: PinDouTheme.ink,
-                    height: 1.22,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-                const SizedBox(height: 12),
-                Text(
-                  '本地取主色 · Lab 色差配色\n内置 $paletteCount 色 MARD 色卡',
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    height: 1.5,
-                    color: PinDouTheme.ink.withValues(alpha: .72),
-                  ),
-                ),
-              ],
             ),
           ),
-          const SizedBox(width: 14),
-          const _BeadArt(),
+          if (visited.contains(1))
+            PatternLibraryPage(services: _services)
+          else
+            const SizedBox(),
+          if (visited.contains(2))
+            ListenableBuilder(
+              listenable: _services.auth,
+              builder: (_, _) => CommunityPage(
+                key: ValueKey(_services.auth.currentUser?.id),
+                services: _services,
+                onAccount: () => select(3),
+              ),
+            )
+          else
+            const SizedBox(),
+          if (visited.contains(3))
+            AccountPage(services: _services)
+          else
+            const SizedBox(),
         ],
       ),
-    );
-  }
-}
-
-class _BeadArt extends StatelessWidget {
-  const _BeadArt();
-
-  @override
-  Widget build(BuildContext context) {
-    const colors = [
-      Color(0xFFE98D78),
-      Color(0xFFEBCB82),
-      Color(0xFF88A987),
-      Color(0xFFD9B5AA),
-      Color(0xFF8BA7AE),
-      Color(0xFFDAD4E8),
-      Color(0xFFC68E6A),
-      Color(0xFFE7D8BB),
-      Color(0xFF56745F),
-    ];
-    return Transform.rotate(
-      angle: -.12,
-      child: Container(
-        padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(
-          color: Colors.white.withValues(alpha: .74),
-          borderRadius: BorderRadius.circular(22),
-          boxShadow: const [
-            BoxShadow(
-              color: Color(0x1A344638),
-              blurRadius: 18,
-              offset: Offset(0, 8),
-            ),
-          ],
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            for (var row = 0; row < 5; row++)
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  for (var column = 0; column < 5; column++)
-                    Container(
-                      width: 18,
-                      height: 18,
-                      margin: const EdgeInsets.all(2),
-                      decoration: BoxDecoration(
-                        color:
-                            colors[(row * 2 + column + (row == 2 ? 1 : 0)) %
-                                colors.length],
-                        borderRadius: BorderRadius.circular(6),
-                        boxShadow: const [
-                          BoxShadow(
-                            color: Color(0x1A23342D),
-                            blurRadius: 2,
-                            offset: Offset(1, 2),
+      bottomNavigationBar: SafeArea(
+        top: false,
+        minimum: const EdgeInsets.fromLTRB(12, 4, 12, 8),
+        child: Center(
+          heightFactor: 1,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 520),
+            child: GlassSurface(
+              child: Padding(
+                padding: const EdgeInsets.all(5),
+                child: Row(
+                  children: [
+                    for (var i = 0; i < 4; i++)
+                      Expanded(
+                        child: Semantics(
+                          selected: tab == i,
+                          button: true,
+                          child: InkWell(
+                            borderRadius: BorderRadius.circular(30),
+                            onTap: () => select(i),
+                            child: AnimatedContainer(
+                              duration: const Duration(milliseconds: 160),
+                              decoration: BoxDecoration(
+                                color: tab == i
+                                    ? scheme.primary.withValues(alpha: .15)
+                                    : Colors.transparent,
+                                borderRadius: BorderRadius.circular(30),
+                              ),
+                              padding: const EdgeInsets.symmetric(vertical: 6),
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    icons[i],
+                                    color: tab == i
+                                        ? scheme.primary
+                                        : scheme.onSurface,
+                                  ),
+                                  Text(
+                                    labels[i],
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .labelMedium,
+                                  ),
+                                ],
+                              ),
+                            ),
                           ),
-                        ],
+                        ),
                       ),
-                    ),
-                ],
+                  ],
+                ),
               ),
-          ],
+            ),
+          ),
         ),
       ),
     );
   }
 }
 
-class _PrivacyNote extends StatelessWidget {
-  const _PrivacyNote();
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(15),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(18),
-      ),
-      child: const Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(Icons.shield_outlined, color: PinDouTheme.forest, size: 20),
-          SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              '原图始终在设备本地处理，不会上传；登录后仅同步图纸数据、色号数组和用量统计。应用不内置任何受版权保护的图案。',
-              style: TextStyle(
-                fontSize: 12,
-                height: 1.55,
-                color: PinDouTheme.ink,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
+PatternSheet _recognize((Uint8List, BeadPalette) data) =>
+    recognizeChart(data.$1, data.$2);

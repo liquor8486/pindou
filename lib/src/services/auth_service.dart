@@ -17,6 +17,7 @@ class AuthService extends ChangeNotifier {
   late User? _user;
   StreamSubscription<AuthState>? _subscription;
 
+  SupabaseClient? get client => _client;
   bool get isConfigured => _client != null;
   User? get currentUser => _user;
   String? get email => _user?.email;

@@ -1,29 +1,46 @@
-import 'dart:ui' show Size;
-
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:pindou/main.dart';
+import 'package:pindou/src/services/app_services.dart';
 
 void main() {
-  testWidgets('home shows branded shortcuts and adaptive subject generation', (
-    tester,
-  ) async {
-    tester.view.physicalSize = const Size(430, 932);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
-
-    await tester.pumpWidget(const PinDouApp());
-    await tester.pumpAndSettle();
-
-    expect(find.text('PinDou'), findsOneWidget);
-    expect(find.text('从相册选图'), findsOneWidget);
-    expect(find.text('原图本地处理'), findsNothing);
-    expect(find.text('图纸'), findsOneWidget);
-    expect(find.text('登录'), findsOneWidget);
-    expect(find.text('选图后自动识别主体、比例和图纸复杂度。'), findsOneWidget);
-    expect(find.bySemanticsLabel('PinDou 应用图标'), findsOneWidget);
-    expect(find.text('29 × 29'), findsNothing);
-    expect(find.text('52 × 52'), findsNothing);
-    expect(find.text('104 × 104'), findsNothing);
-  });
+  testWidgets(
+    'four glass navigation destinations, canvas saves into private searchable space',
+    (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final services = AppServices.offline();
+      await tester.pumpWidget(PinDouApp(services: services));
+      await tester.pumpAndSettle();
+      expect(find.byType(BackdropFilter), findsWidgets);
+      expect(find.text('自由画布'), findsOneWidget);
+      expect(find.text('制作流程'), findsNothing);
+      await tester.pumpAndSettle();
+      expect(find.text('图片生成'), findsOneWidget);
+      expect(find.text('像素画生成'), findsOneWidget);
+      expect(find.text('色号图识别'), findsOneWidget);
+      await tester.tap(find.text('链接导入'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('取消'));
+      await tester.pumpAndSettle();
+      final board = find.byKey(const ValueKey('free-board'));
+      await tester.tapAt(tester.getCenter(board));
+      await tester.pump();
+      await tester.tap(find.text('保存到空间'));
+      await tester.pumpAndSettle();
+      expect(services.patterns.visibleRecords.single.beadCount, 1);
+      expect(find.text('手绘小图'), findsOneWidget);
+      await tester.enterText(find.byType(TextField), '不存在');
+      await tester.pumpAndSettle();
+      expect(find.text('没有找到匹配的图纸'), findsOneWidget);
+      await tester.tap(find.text('社区'));
+      await tester.pumpAndSettle();
+      expect(find.text('社区尚未连接'), findsOneWidget);
+      await tester.tap(find.text('发布作品'));
+      await tester.pumpAndSettle();
+      expect(find.text('登录 PinDou'), findsOneWidget);
+    },
+  );
 }
