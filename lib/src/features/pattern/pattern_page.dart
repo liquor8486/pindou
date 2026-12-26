@@ -16,6 +16,7 @@ import '../../domain/subject_pattern_generator.dart';
 import '../../services/user_facing_error.dart';
 import '../../theme.dart';
 import '../../widgets/app_notice.dart';
+import '../../widgets/glass_surface.dart';
 import '../../widgets/transparency_checkerboard.dart';
 import '../crop/crop_page.dart';
 
@@ -237,114 +238,163 @@ class _PatternPageState extends State<PatternPage>
   @override
   Widget build(BuildContext context) {
     final sheet = _sheet;
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('图纸生成'),
-        actions: [
-          IconButton(
-            tooltip: '调整范围',
-            onPressed: _adjustRange,
-            icon: const Icon(Icons.crop_free_rounded),
-          ),
-          if (sheet != null)
-            IconButton(
-              tooltip: '分享图纸图片',
-              onPressed: _sharePattern,
-              icon: const Icon(Icons.ios_share_rounded),
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final subtle = PinDouTheme.subtleInk(context);
+    return StudioBackdrop(
+      child: Scaffold(
+        backgroundColor: Colors.transparent,
+        appBar: AppBar(
+          title: const Text('图纸生成'),
+          actions: [
+            GlassIconAction(
+              tooltip: '调整范围',
+              onPressed: _adjustRange,
+              icon: Icons.crop_free_rounded,
             ),
-          const SizedBox(width: 6),
-        ],
-      ),
-      body: SafeArea(
-        child: Column(
-          children: [
-            Expanded(
-              child: ListView(
-                padding: const EdgeInsets.fromLTRB(20, 4, 20, 22),
+            if (sheet != null) ...[
+              const SizedBox(width: 8),
+              GlassIconAction(
+                tooltip: '分享图纸图片',
+                onPressed: _sharePattern,
+                icon: Icons.ios_share_rounded,
+              ),
+            ],
+            const SizedBox(width: 10),
+          ],
+        ),
+        body: SafeArea(
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 720),
+              child: Column(
                 children: [
-                  if (_error != null) ...[
-                    const SizedBox(height: 12),
-                    Text(
-                      '生成失败：$_error',
-                      style: const TextStyle(color: Colors.red),
-                    ),
-                  ],
-                  if (_generating) ...[
-                    const SizedBox(height: 22),
-                    const Center(child: CircularProgressIndicator()),
-                    const SizedBox(height: 8),
-                    const Center(
-                      child: Text(
-                        '正在识别主体并生成比例图纸…',
-                        style: TextStyle(color: Colors.black54),
-                      ),
-                    ),
-                  ],
-                  if (sheet != null && !_generating) ...[
-                    const SizedBox(height: 18),
-                    _SummaryCard(
-                      sheet: sheet,
-                      complexity: _complexity,
-                      referenceLongEdge: _referenceLongEdge,
-                    ),
-                    const SizedBox(height: 10),
-                    Row(
+                  Expanded(
+                    child: ListView(
+                      padding: const EdgeInsets.fromLTRB(20, 6, 20, 26),
                       children: [
-                        Expanded(
-                          child: OutlinedButton.icon(
-                            onPressed:
-                                _generating || sheet.size <= _minimumLongEdge
-                                ? null
-                                : () => _adjustDetail(-6),
-                            icon: const Icon(Icons.remove_rounded),
-                            label: const Text('更简单'),
+                        if (_error != null) ...[
+                          const SizedBox(height: 12),
+                          GlassSurface(
+                            radius: 18,
+                            tint: PinDouTheme.coral.withValues(alpha: .16),
+                            child: Padding(
+                              padding: const EdgeInsets.all(14),
+                              child: Text(
+                                '生成失败：$_error',
+                                style: const TextStyle(
+                                  color: PinDouTheme.coral,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ),
                           ),
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: OutlinedButton.icon(
-                            onPressed:
-                                _generating ||
-                                    sheet.size >= _maximumLongEdge ||
-                                    _detailAdjustment >= 16
-                                ? null
-                                : () => _adjustDetail(6),
-                            icon: const Icon(Icons.add_rounded),
-                            label: const Text('更精细'),
+                        ],
+                        if (_generating) ...[
+                          const SizedBox(height: 36),
+                          const Center(child: CircularProgressIndicator()),
+                          const SizedBox(height: 12),
+                          Center(
+                            child: Text(
+                              '正在识别主体并生成比例图纸…',
+                              style: TextStyle(
+                                color: subtle,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
                           ),
-                        ),
+                        ],
+                        if (sheet != null && !_generating) ...[
+                          const SizedBox(height: 10),
+                          _SummaryCard(
+                            sheet: sheet,
+                            complexity: _complexity,
+                            referenceLongEdge: _referenceLongEdge,
+                          ),
+                          const SizedBox(height: 12),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: OutlinedButton.icon(
+                                  onPressed:
+                                      _generating ||
+                                          sheet.size <= _minimumLongEdge
+                                      ? null
+                                      : () => _adjustDetail(-6),
+                                  icon: const Icon(Icons.remove_rounded),
+                                  label: const Text('更简单'),
+                                ),
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: OutlinedButton.icon(
+                                  onPressed:
+                                      _generating ||
+                                          sheet.size >= _maximumLongEdge ||
+                                          _detailAdjustment >= 16
+                                      ? null
+                                      : () => _adjustDetail(6),
+                                  icon: const Icon(Icons.add_rounded),
+                                  label: const Text('更精细'),
+                                ),
+                              ),
+                            ],
+                          ),
+                          if (_backgroundChoiceAvailable) ...[
+                            const SizedBox(height: 6),
+                            SwitchListTile.adaptive(
+                              contentPadding: const EdgeInsets.symmetric(
+                                horizontal: 4,
+                              ),
+                              title: const Text(
+                                '保留背景',
+                                style: TextStyle(fontWeight: FontWeight.w700),
+                              ),
+                              value: _preserveBackground,
+                              onChanged: _generating
+                                  ? null
+                                  : _setPreserveBackground,
+                            ),
+                          ],
+                          if (_savedMessage != null) ...[
+                            const SizedBox(height: 8),
+                            Row(
+                              children: [
+                                const PerlerBeadSwatch(
+                                  color: PinDouTheme.leaf,
+                                  size: 14,
+                                ),
+                                const SizedBox(width: 7),
+                                Expanded(
+                                  child: Text(
+                                    '图纸已保存：$_savedMessage',
+                                    style: TextStyle(
+                                      color: dark
+                                          ? Theme.of(context)
+                                                .colorScheme
+                                                .primary
+                                          : PinDouTheme.forest,
+                                      fontWeight: FontWeight.w700,
+                                      fontSize: 13,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                          const SizedBox(height: 16),
+                          PatternResultTabs(
+                            controller: _tabs,
+                            sheet: sheet,
+                            onShare: _sharePattern,
+                          ),
+                        ],
                       ],
                     ),
-                    if (_backgroundChoiceAvailable) ...[
-                      const SizedBox(height: 4),
-                      SwitchListTile.adaptive(
-                        contentPadding: EdgeInsets.zero,
-                        title: const Text('保留背景'),
-                        value: _preserveBackground,
-                        onChanged: _generating ? null : _setPreserveBackground,
-                      ),
-                    ],
-                    if (_savedMessage != null) ...[
-                      const SizedBox(height: 8),
-                      Text(
-                        '图纸已保存：$_savedMessage',
-                        style: const TextStyle(
-                          color: PinDouTheme.forest,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ],
-                    const SizedBox(height: 16),
-                    PatternResultTabs(
-                      controller: _tabs,
-                      sheet: sheet,
-                      onShare: _sharePattern,
-                    ),
-                  ],
+                  ),
                 ],
               ),
             ),
-          ],
+          ),
         ),
       ),
     );
@@ -408,46 +458,67 @@ class _SummaryCard extends StatelessWidget {
     required this.complexity,
     required this.referenceLongEdge,
   });
+
   final PatternSheet sheet;
   final SubjectComplexity complexity;
   final int referenceLongEdge;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final subtle = PinDouTheme.subtleInk(context);
+    return DecoratedBox(
       decoration: BoxDecoration(
-        color: const Color(0xFFE8EFE4),
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(22),
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: dark
+              ? const [Color(0xDD1F3027), Color(0xCC241C19)]
+              : const [Color(0xECDFECE2), Color(0xF2F7F4ED), Color(0xEDF5E2D7)],
+        ),
+        border: Border.all(
+          width: 1.2,
+          color: dark
+              ? Colors.white.withValues(alpha: .16)
+              : Colors.white.withValues(alpha: .94),
+        ),
       ),
-      child: Row(
-        children: [
-          const Icon(Icons.check_circle_rounded, color: PinDouTheme.forest),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  '${sheet.width}×${sheet.height} · ${sheet.inventory.length} 色 · ${sheet.beadCount} 颗',
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w800,
-                    color: PinDouTheme.ink,
-                  ),
-                ),
-                const SizedBox(height: 3),
-                Text(
-                  '${switch (complexity) {
-                    SubjectComplexity.simple => '简单',
-                    SubjectComplexity.medium => '中等',
-                    SubjectComplexity.complex => '复杂',
-                  }}图 · 自动参考长边 $referenceLongEdge 格',
-                  style: const TextStyle(fontSize: 11, color: Colors.black54),
-                ),
-              ],
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        child: Row(
+          children: [
+            const PerlerBeadSwatch(
+              color: PinDouTheme.coral,
+              size: 26,
+              elevated: true,
             ),
-          ),
-        ],
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    '${sheet.width}×${sheet.height} · ${sheet.inventory.length} 色 · ${sheet.beadCount} 颗',
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w800,
+                      fontSize: 15.5,
+                    ),
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    '${switch (complexity) {
+                      SubjectComplexity.simple => '简单',
+                      SubjectComplexity.medium => '中等',
+                      SubjectComplexity.complex => '复杂',
+                    }}图 · 自动参考长边 $referenceLongEdge 格',
+                    style: TextStyle(fontSize: 12, color: subtle),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -467,19 +538,22 @@ class PatternResultTabs extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final dark = theme.brightness == Brightness.dark;
+    final subtle = PinDouTheme.subtleInk(context);
+    final activeColor = dark ? theme.colorScheme.primary : PinDouTheme.forest;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Container(
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(18),
-          ),
+        GlassSurface(
+          radius: 20,
           child: TabBar(
             controller: controller,
-            labelColor: PinDouTheme.forest,
-            unselectedLabelColor: Colors.black54,
-            indicatorColor: PinDouTheme.forest,
+            dividerColor: Colors.transparent,
+            labelColor: activeColor,
+            labelStyle: const TextStyle(fontWeight: FontWeight.w800),
+            unselectedLabelColor: subtle,
+            indicatorColor: activeColor,
             tabs: const [
               Tab(text: '图纸'),
               Tab(text: '用量清单'),
@@ -490,9 +564,18 @@ class PatternResultTabs extends StatelessWidget {
         AnimatedBuilder(
           animation: controller,
           builder: (context, _) => controller.index == 0
-              ? SizedBox(
-                  height: 510,
-                  child: Center(child: PatternViewer(sheet: sheet)),
+              ? Card(
+                  margin: EdgeInsets.zero,
+                  child: Padding(
+                    padding: const EdgeInsets.all(10),
+                    child: SizedBox(
+                      height: 490,
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(16),
+                        child: Center(child: PatternViewer(sheet: sheet)),
+                      ),
+                    ),
+                  ),
                 )
               : _InventoryList(sheet: sheet),
         ),
@@ -503,10 +586,10 @@ class PatternResultTabs extends StatelessWidget {
             icon: const Icon(Icons.ios_share_rounded),
             label: const Text('导出并分享图纸图片'),
             style: OutlinedButton.styleFrom(
-              foregroundColor: PinDouTheme.forest,
+              foregroundColor: activeColor,
               padding: const EdgeInsets.symmetric(vertical: 15),
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(16),
+                borderRadius: BorderRadius.circular(18),
               ),
             ),
           ),
@@ -646,6 +729,7 @@ class _InventoryList extends StatelessWidget {
     final colorsByCode = {for (final color in sheet.palette) color.code: color};
     final entries = sheet.inventory.entries.toList()
       ..sort((a, b) => b.value.compareTo(a.value));
+    final subtle = PinDouTheme.subtleInk(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -653,56 +737,73 @@ class _InventoryList extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(4, 2, 4, 8),
           child: Text(
             '共 ${sheet.inventory.length} 种颜色 · ${sheet.beadCount} 颗拼豆',
-            style: const TextStyle(
-              color: Colors.black54,
-              fontWeight: FontWeight.w700,
-            ),
+            style: TextStyle(color: subtle, fontWeight: FontWeight.w700),
           ),
         ),
         for (final entry in entries) ...[
-          _tile(colorsByCode[entry.key]!, entry.value),
-          const SizedBox(height: 7),
+          _tile(context, colorsByCode[entry.key]!, entry.value),
+          const SizedBox(height: 8),
         ],
       ],
     );
   }
 
-  Widget _tile(BeadColor color, int count) => Card(
-    margin: EdgeInsets.zero,
-    child: ListTile(
-      leading: Container(
-        width: 42,
-        height: 42,
-        decoration: BoxDecoration(
-          color: color.color,
-          borderRadius: BorderRadius.circular(13),
-          border: Border.all(color: const Color(0x20000000)),
-        ),
-        child: Center(
-          child: Text(
-            color.code,
-            style: TextStyle(
-              fontSize: 10,
-              fontWeight: FontWeight.w800,
-              color: color.color.computeLuminance() > .42
-                  ? PinDouTheme.ink
-                  : Colors.white,
+  Widget _tile(BuildContext context, BeadColor color, int count) {
+    final theme = Theme.of(context);
+    final dark = theme.brightness == Brightness.dark;
+    final subtle = PinDouTheme.subtleInk(context);
+    final accent = dark ? theme.colorScheme.primary : PinDouTheme.forest;
+    return Card(
+      margin: EdgeInsets.zero,
+      child: ListTile(
+        leading: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            PerlerBeadSwatch(color: color.color, size: 28),
+            const SizedBox(width: 8),
+            Container(
+              width: 36,
+              height: 26,
+              decoration: BoxDecoration(
+                color: color.color,
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: const Color(0x20000000)),
+              ),
+              child: Center(
+                child: Text(
+                  color.code,
+                  style: TextStyle(
+                    fontSize: 10,
+                    fontWeight: FontWeight.w800,
+                    color: color.color.computeLuminance() > .42
+                        ? PinDouTheme.ink
+                        : Colors.white,
+                  ),
+                ),
+              ),
             ),
+          ],
+        ),
+        title: Text(
+          'MARD ${color.code}',
+          style: const TextStyle(fontWeight: FontWeight.w800),
+        ),
+        subtitle: Text(
+          '${color.series} 系 · ${color.hex}',
+          style: TextStyle(color: subtle),
+        ),
+        trailing: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+          decoration: BoxDecoration(
+            color: accent.withValues(alpha: .12),
+            borderRadius: BorderRadius.circular(999),
+          ),
+          child: Text(
+            '$count 颗',
+            style: TextStyle(fontWeight: FontWeight.w800, color: accent),
           ),
         ),
       ),
-      title: Text(
-        'MARD ${color.code}',
-        style: const TextStyle(fontWeight: FontWeight.w800),
-      ),
-      subtitle: Text('${color.series} 系 · ${color.hex}'),
-      trailing: Text(
-        '$count 颗',
-        style: const TextStyle(
-          fontWeight: FontWeight.w800,
-          color: PinDouTheme.forest,
-        ),
-      ),
-    ),
-  );
+    );
+  }
 }

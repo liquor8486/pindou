@@ -334,9 +334,7 @@ Future<File> downloadAndVerifyReleaseAsset({
         .timeout(timeout);
     if (cancellation.isCancelled) throw const UpdateDownloadCancelled();
     if (sumsResponse.statusCode != 200) {
-      throw UpdateDownloadException(
-        '无法读取校验文件：状态码 ${sumsResponse.statusCode}。',
-      );
+      throw UpdateDownloadException('无法读取校验文件：状态码 ${sumsResponse.statusCode}。');
     }
     final expected = _expectedSha256(sumsResponse.body, assetName);
     if (expected == null) {

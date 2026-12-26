@@ -1,25 +1,25 @@
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
-
 import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../data/pattern_record.dart';
 import '../../domain/bead_color.dart';
-import '../../services/app_services.dart';
-import '../community/community_page.dart';
-import '../../widgets/glass_surface.dart';
-import 'canvas_page.dart';
-import '../../services/user_facing_error.dart';
-import '../../widgets/app_notice.dart';
 import '../../domain/chart_import.dart';
 import '../../domain/pattern_sheet.dart';
-import '../../data/pattern_record.dart';
-import '../library/pattern_thumbnail.dart';
+import '../../services/app_services.dart';
 import '../../services/image_link_import.dart';
+import '../../services/user_facing_error.dart';
+import '../../theme.dart';
+import '../../widgets/app_notice.dart';
+import '../../widgets/glass_surface.dart';
 import '../account/account_page.dart';
+import '../community/community_page.dart';
 import '../library/pattern_library_page.dart';
+import '../library/pattern_thumbnail.dart';
 import '../pattern/pattern_page.dart';
+import 'canvas_page.dart';
 
 class HomePage extends StatefulWidget {
   const HomePage({this.services, super.key});
@@ -101,10 +101,16 @@ class _HomePageState extends State<HomePage> {
                   height: 180,
                   child: PatternThumbnail(record: row),
                 ),
+                const SizedBox(height: 10),
                 Text(
                   '${sheet.width} × ${sheet.height} · ${sheet.inventory.length} 色 · ${sheet.beadCount} 颗',
+                  style: const TextStyle(fontWeight: FontWeight.w700),
                 ),
-                const Text('按格子底色匹配 MARD，请与原图核对。'),
+                const SizedBox(height: 4),
+                Text(
+                  '按格子底色匹配 MARD，请与原图核对。',
+                  style: TextStyle(color: PinDouTheme.subtleInk(ctx)),
+                ),
               ],
             ),
             actions: [
@@ -152,9 +158,15 @@ class _HomePageState extends State<HomePage> {
   static const labels = ['创作', '作品空间', '社区', '我的'];
   static const icons = [
     Icons.auto_awesome_outlined,
-    Icons.grid_view_rounded,
+    Icons.grid_view_outlined,
     Icons.public_outlined,
-    Icons.person_outline,
+    Icons.person_outline_rounded,
+  ];
+  static const activeIcons = [
+    Icons.auto_awesome_rounded,
+    Icons.grid_view_rounded,
+    Icons.public_rounded,
+    Icons.person_rounded,
   ];
   final visited = <int>{0};
   void select(int n) => setState(() {
@@ -172,6 +184,7 @@ class _HomePageState extends State<HomePage> {
           content: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 TextField(
                   autofocus: true,
@@ -179,13 +192,20 @@ class _HomePageState extends State<HomePage> {
                   onChanged: (v) => input = v,
                   decoration: const InputDecoration(labelText: '图片链接或分享文字'),
                 ),
+                const SizedBox(height: 6),
                 CheckboxListTile(
                   contentPadding: EdgeInsets.zero,
                   value: asChart,
                   onChanged: (v) => update(() => asChart = v ?? false),
                   title: const Text('按已有色号网格识别'),
                 ),
-                const Text('仅下载公开图片。分享页需提供公开配图，不读取登录信息。'),
+                Text(
+                  '仅下载公开图片。分享页需提供公开配图，不读取登录信息。',
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    color: PinDouTheme.subtleInk(ctx),
+                  ),
+                ),
               ],
             ),
           ),
@@ -218,222 +238,392 @@ class _HomePageState extends State<HomePage> {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Scaffold(
-      extendBody: true,
-      body: IndexedStack(
-        index: tab,
-        children: [
-          SafeArea(
-            child: Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 720),
-                child: ListView(
-                  padding: const EdgeInsets.all(20),
-                  children: [
-                    Row(
-                      children: [
-                        Image.asset(
-                          'assets/brand/pindou.png',
-                          width: 36,
-                          height: 36,
-                          semanticLabel: 'PinDou 应用图标',
-                        ),
-                        const SizedBox(width: 10),
-                        Text(
-                          'PinDou',
-                          style: Theme.of(context).textTheme.titleLarge,
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 24),
-                    FutureBuilder<BeadPalette>(
-                      future: _paletteFuture,
-                      builder: (ctx, snap) {
-                        if (!snap.hasData) {
-                          return SizedBox(
-                            height: 230,
-                            child: Center(
-                              child: snap.hasError
-                                  ? const Text('色卡暂不可用')
-                                  : const CircularProgressIndicator(),
-                            ),
-                          );
-                        }
-                        return FreeCanvas(
-                          palette: snap.requireData,
-                          repository: _services.patterns,
-                          onSaved: () => select(1),
-                        );
-                      },
-                    ),
-                    const SizedBox(height: 18),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            '导入素材生成',
-                            style: Theme.of(context).textTheme.titleMedium,
-                          ),
-                        ),
-                        if (Platform.isAndroid)
-                          GlassIconAction(
-                            icon: Icons.camera_alt_outlined,
-                            tooltip: '拍照生成',
-                            onPressed: () => _chooseImage(ImageSource.camera),
-                          ),
-                      ],
-                    ),
-                    const SizedBox(height: 8),
-                    if (_busy) const LinearProgressIndicator(),
-                    LayoutBuilder(
-                      builder: (_, box) => Wrap(
-                        spacing: 10,
-                        runSpacing: 10,
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final dark = theme.brightness == Brightness.dark;
+    final subtle = PinDouTheme.subtleInk(context);
+
+    final importEntries = [
+      (
+        '图片生成',
+        Icons.image_outlined,
+        '插画或照片',
+        PinDouTheme.forest,
+        () => _chooseImage(ImageSource.gallery),
+      ),
+      (
+        '像素画生成',
+        Icons.grid_on_rounded,
+        '按像素网格生成',
+        PinDouTheme.slate,
+        () => _chooseImage(ImageSource.gallery, pixel: true),
+      ),
+      (
+        '色号图识别',
+        Icons.palette_outlined,
+        '还原彩色网格',
+        const Color(0xFFC59638),
+        () => _chooseImage(ImageSource.gallery, chart: true),
+      ),
+      ('链接导入', Icons.link_rounded, '粘贴公开分享链接', PinDouTheme.coral, _openLink),
+    ];
+
+    return StudioBackdrop(
+      child: Scaffold(
+        backgroundColor: Colors.transparent,
+        extendBody: true,
+        body: IndexedStack(
+          index: tab,
+          children: [
+            SafeArea(
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 720),
+                  child: ListView(
+                    padding: const EdgeInsets.fromLTRB(20, 14, 20, 28),
+                    children: [
+                      Row(
                         children: [
-                          for (final item in [
-                            (
-                              '图片生成',
-                              Icons.image_outlined,
-                              '插画或照片',
-                              () => _chooseImage(ImageSource.gallery),
+                          DecoratedBox(
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(11),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: dark
+                                      ? const Color(0x40000000)
+                                      : const Color(0x1E253B2E),
+                                  blurRadius: 10,
+                                  offset: const Offset(0, 3),
+                                ),
+                              ],
                             ),
-                            (
-                              '像素画生成',
-                              Icons.grid_on,
-                              '按像素网格生成',
-                              () => _chooseImage(
-                                ImageSource.gallery,
-                                pixel: true,
-                              ),
+                            child: Image.asset(
+                              'assets/brand/pindou.png',
+                              width: 40,
+                              height: 40,
+                              semanticLabel: 'PinDou 应用图标',
                             ),
-                            (
-                              '色号图识别',
-                              Icons.palette_outlined,
-                              '还原彩色网格',
-                              () => _chooseImage(
-                                ImageSource.gallery,
-                                chart: true,
-                              ),
-                            ),
-                            ('链接导入', Icons.link, '粘贴公开分享链接', _openLink),
-                          ])
-                            SizedBox(
-                              width: (box.maxWidth - 10) / 2,
-                              child: GlassSurface(
-                                radius: 18,
-                                child: InkWell(
-                                  onTap: _busy ? null : item.$4,
-                                  child: Padding(
-                                    padding: const EdgeInsets.all(14),
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        Icon(
-                                          item.$2,
-                                          color: scheme.primary,
-                                          size: 24,
-                                        ),
-                                        const SizedBox(height: 9),
-                                        Text(
-                                          item.$1,
-                                          style: Theme.of(context)
-                                              .textTheme
-                                              .titleMedium,
-                                        ),
-                                        Text(
-                                          item.$3,
-                                          style: Theme.of(context)
-                                              .textTheme
-                                              .bodySmall,
-                                        ),
-                                      ],
-                                    ),
+                          ),
+                          const SizedBox(width: 11),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'PinDou',
+                                  style: theme.textTheme.titleLarge?.copyWith(
+                                    fontWeight: FontWeight.w800,
+                                    letterSpacing: -0.4,
+                                    height: 1.1,
                                   ),
                                 ),
-                              ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  '拼豆工作室 · STUDIO',
+                                  style: TextStyle(
+                                    fontSize: 10.5,
+                                    fontWeight: FontWeight.w700,
+                                    letterSpacing: 0.8,
+                                    color: subtle,
+                                  ),
+                                ),
+                              ],
                             ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-          if (visited.contains(1))
-            PatternLibraryPage(services: _services)
-          else
-            const SizedBox(),
-          if (visited.contains(2))
-            ListenableBuilder(
-              listenable: _services.auth,
-              builder: (_, _) => CommunityPage(
-                key: ValueKey(_services.auth.currentUser?.id),
-                services: _services,
-                onAccount: () => select(3),
-              ),
-            )
-          else
-            const SizedBox(),
-          if (visited.contains(3))
-            AccountPage(services: _services)
-          else
-            const SizedBox(),
-        ],
-      ),
-      bottomNavigationBar: SafeArea(
-        top: false,
-        minimum: const EdgeInsets.fromLTRB(12, 4, 12, 8),
-        child: Center(
-          heightFactor: 1,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 520),
-            child: GlassSurface(
-              child: Padding(
-                padding: const EdgeInsets.all(5),
-                child: Row(
-                  children: [
-                    for (var i = 0; i < 4; i++)
-                      Expanded(
-                        child: Semantics(
-                          selected: tab == i,
-                          button: true,
-                          child: InkWell(
-                            borderRadius: BorderRadius.circular(30),
-                            onTap: () => select(i),
-                            child: AnimatedContainer(
-                              duration: const Duration(milliseconds: 160),
-                              decoration: BoxDecoration(
-                                color: tab == i
-                                    ? scheme.primary.withValues(alpha: .15)
-                                    : Colors.transparent,
-                                borderRadius: BorderRadius.circular(30),
+                          ),
+                          GlassSurface(
+                            radius: 999,
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 11,
+                                vertical: 6,
                               ),
-                              padding: const EdgeInsets.symmetric(vertical: 6),
-                              child: Column(
+                              child: Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  Icon(
-                                    icons[i],
-                                    color: tab == i
-                                        ? scheme.primary
-                                        : scheme.onSurface,
+                                  const PerlerBeadSwatch(
+                                    color: PinDouTheme.leaf,
+                                    size: 13,
                                   ),
+                                  const SizedBox(width: 6),
                                   Text(
-                                    labels[i],
-                                    style: Theme.of(context)
-                                        .textTheme
-                                        .labelMedium,
+                                    'MARD 221',
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w700,
+                                      color: subtle,
+                                    ),
                                   ),
                                 ],
                               ),
                             ),
                           ),
+                        ],
+                      ),
+                      const SizedBox(height: 16),
+                      FutureBuilder<BeadPalette>(
+                        future: _paletteFuture,
+                        builder: (ctx, snap) {
+                          if (!snap.hasData) {
+                            return SizedBox(
+                              height: 220,
+                              child: Center(
+                                child: snap.hasError
+                                    ? const Text('色卡暂不可用')
+                                    : const CircularProgressIndicator(),
+                              ),
+                            );
+                          }
+                          return FreeCanvas(
+                            palette: snap.requireData,
+                            repository: _services.patterns,
+                            onSaved: () => select(1),
+                          );
+                        },
+                      ),
+                      const SizedBox(height: 16),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Row(
+                              children: [
+                                Text(
+                                  '导入素材生成',
+                                  style: theme.textTheme.titleMedium?.copyWith(
+                                    fontWeight: FontWeight.w800,
+                                    letterSpacing: -0.2,
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                Text(
+                                  '把灵感拼成一张图纸',
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    color: subtle,
+                                    fontWeight: FontWeight.w500,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          if (Platform.isAndroid)
+                            GlassIconAction(
+                              icon: Icons.camera_alt_outlined,
+                              tooltip: '拍照生成',
+                              onPressed: () => _chooseImage(ImageSource.camera),
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: 10),
+                      if (_busy)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 10),
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(999),
+                            child: const LinearProgressIndicator(minHeight: 4),
+                          ),
+                        ),
+                      LayoutBuilder(
+                        builder: (_, box) => Wrap(
+                          spacing: 10,
+                          runSpacing: 10,
+                          children: [
+                            for (final item in importEntries)
+                              SizedBox(
+                                width: (box.maxWidth - 10) / 2,
+                                child: GlassSurface(
+                                  radius: 22,
+                                  tint: item.$4.withValues(alpha: .16),
+                                  child: InkWell(
+                                    borderRadius: BorderRadius.circular(22),
+                                    onTap: _busy ? null : item.$5,
+                                    child: Padding(
+                                      padding: const EdgeInsets.all(13),
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Row(
+                                            children: [
+                                              Container(
+                                                width: 36,
+                                                height: 36,
+                                                decoration: BoxDecoration(
+                                                  color: item.$4.withValues(
+                                                    alpha: dark ? .24 : .14,
+                                                  ),
+                                                  borderRadius:
+                                                      BorderRadius.circular(12),
+                                                  border: Border.all(
+                                                    color: item.$4.withValues(
+                                                      alpha: dark ? .38 : .22,
+                                                    ),
+                                                  ),
+                                                ),
+                                                child: Icon(
+                                                  item.$2,
+                                                  color: dark
+                                                      ? Color.lerp(
+                                                          item.$4,
+                                                          Colors.white,
+                                                          .32,
+                                                        )
+                                                      : item.$4,
+                                                  size: 20,
+                                                ),
+                                              ),
+                                              const Spacer(),
+                                              Icon(
+                                                Icons.arrow_forward_ios_rounded,
+                                                size: 12,
+                                                color: subtle.withValues(
+                                                  alpha: .65,
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                          const SizedBox(height: 10),
+                                          Text(
+                                            item.$1,
+                                            style: theme.textTheme.titleSmall
+                                                ?.copyWith(
+                                                  fontSize: 15,
+                                                  fontWeight: FontWeight.w800,
+                                                ),
+                                          ),
+                                          const SizedBox(height: 2),
+                                          Text(
+                                            item.$3,
+                                            style: TextStyle(
+                                              fontSize: 12,
+                                              color: subtle,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                          ],
                         ),
                       ),
-                  ],
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            if (visited.contains(1))
+              PatternLibraryPage(services: _services)
+            else
+              const SizedBox(),
+            if (visited.contains(2))
+              ListenableBuilder(
+                listenable: _services.auth,
+                builder: (_, _) => CommunityPage(
+                  key: ValueKey(_services.auth.currentUser?.id),
+                  services: _services,
+                  onAccount: () => select(3),
+                ),
+              )
+            else
+              const SizedBox(),
+            if (visited.contains(3))
+              AccountPage(services: _services)
+            else
+              const SizedBox(),
+          ],
+        ),
+        bottomNavigationBar: SafeArea(
+          top: false,
+          minimum: const EdgeInsets.fromLTRB(14, 4, 14, 10),
+          child: Center(
+            heightFactor: 1,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 520),
+              child: GlassSurface(
+                radius: 34,
+                child: Padding(
+                  padding: const EdgeInsets.all(5),
+                  child: Row(
+                    children: [
+                      for (var i = 0; i < 4; i++)
+                        Expanded(
+                          child: Semantics(
+                            selected: tab == i,
+                            button: true,
+                            child: InkWell(
+                              borderRadius: BorderRadius.circular(28),
+                              onTap: () => select(i),
+                              child: AnimatedContainer(
+                                duration: const Duration(milliseconds: 180),
+                                curve: Curves.easeOutCubic,
+                                decoration: BoxDecoration(
+                                  gradient: tab == i
+                                      ? LinearGradient(
+                                          begin: Alignment.topLeft,
+                                          end: Alignment.bottomRight,
+                                          colors: dark
+                                              ? [
+                                                  scheme.primary.withValues(
+                                                    alpha: .26,
+                                                  ),
+                                                  scheme.primary.withValues(
+                                                    alpha: .14,
+                                                  ),
+                                                ]
+                                              : const [
+                                                  Color(0xE0DCEBE0),
+                                                  Color(0xCCF3E4DA),
+                                                ],
+                                        )
+                                      : null,
+                                  borderRadius: BorderRadius.circular(28),
+                                  border: tab == i
+                                      ? Border.all(
+                                          color: dark
+                                              ? Colors.white.withValues(
+                                                  alpha: .16,
+                                                )
+                                              : Colors.white.withValues(
+                                                  alpha: .90,
+                                                ),
+                                        )
+                                      : null,
+                                ),
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 6,
+                                ),
+                                child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(
+                                      tab == i ? activeIcons[i] : icons[i],
+                                      size: 21,
+                                      color: tab == i ? scheme.primary : subtle,
+                                    ),
+                                    const SizedBox(height: 1.5),
+                                    Text(
+                                      labels[i],
+                                      style: TextStyle(
+                                        fontSize: 11.5,
+                                        fontWeight: tab == i
+                                            ? FontWeight.w800
+                                            : FontWeight.w600,
+                                        color: tab == i
+                                            ? (dark
+                                                  ? scheme.onSurface
+                                                  : PinDouTheme.ink)
+                                            : subtle,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
                 ),
               ),
             ),

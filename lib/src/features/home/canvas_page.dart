@@ -2,10 +2,12 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../data/pattern_repository.dart';
 import '../../domain/bead_color.dart';
 import '../../domain/pattern_sheet.dart';
-import '../../data/pattern_repository.dart';
+import '../../theme.dart';
 import '../../widgets/app_notice.dart';
+import '../../widgets/glass_surface.dart';
 
 class FreeCanvas extends StatefulWidget {
   const FreeCanvas({
@@ -14,9 +16,11 @@ class FreeCanvas extends StatefulWidget {
     required this.repository,
     required this.onSaved,
   });
+
   final BeadPalette palette;
   final PatternRepository repository;
   final VoidCallback onSaved;
+
   @override
   State<FreeCanvas> createState() => _CanvasState();
 }
@@ -26,12 +30,13 @@ class _CanvasState extends State<FreeCanvas> {
   var cells = List<BeadColor?>.filled(w * h, null);
   final history = <List<BeadColor?>>[];
   late final colors = [
-    for (final code in ['F13', 'A4', 'B4', 'C9', 'D7', 'H7', 'H2'])
+    for (final code in ['M14', 'A13', 'B9', 'M2', 'H20', 'F20', 'H19'])
       widget.palette.colors.firstWhere((c) => c.code == code),
   ];
   late BeadColor? ink = colors.first;
   bool saving = false;
   (int, int)? last;
+
   void mark(Offset p, double step) {
     if (saving) return;
     final x = (p.dx / step).floor(), y = (p.dy / step).floor();
@@ -87,107 +92,229 @@ class _CanvasState extends State<FreeCanvas> {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Card(
-      margin: EdgeInsets.zero,
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final dark = theme.brightness == Brightness.dark;
+    final placedCount = cells.whereType<BeadColor>().length;
+    final canSave = !saving && placedCount > 0;
+
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(26),
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: dark
+              ? const [Color(0xDD1E2B24), Color(0xC816201B)]
+              : const [Color(0xF0FFFFFF), Color(0xDDF4F0E8)],
+        ),
+        border: Border.all(
+          width: 1.2,
+          color: dark
+              ? Colors.white.withValues(alpha: .16)
+              : Colors.white.withValues(alpha: .95),
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: dark ? const Color(0x3D040A07) : const Color(0x141C3126),
+            blurRadius: 24,
+            offset: const Offset(0, 10),
+          ),
+          if (!dark)
+            const BoxShadow(
+              color: Color(0x0EC97B5E),
+              blurRadius: 28,
+              offset: Offset(0, 12),
+            ),
+        ],
+      ),
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(14, 8, 14, 10),
+        padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
         child: Column(
           children: [
             Row(
               children: [
-                Expanded(
-                  child: Text(
-                    '自由画布',
-                    style: Theme.of(context).textTheme.titleLarge,
+                const PerlerBeadSwatch(
+                  color: PinDouTheme.coral,
+                  size: 18,
+                  elevated: true,
+                ),
+                const SizedBox(width: 8),
+                Text(
+                  '自由画布',
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -0.2,
                   ),
                 ),
+                const SizedBox(width: 8),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 2.5,
+                  ),
+                  decoration: BoxDecoration(
+                    color: dark
+                        ? Colors.white.withValues(alpha: .08)
+                        : PinDouTheme.forest.withValues(alpha: .09),
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: Text(
+                    placedCount > 0 ? '$placedCount 颗' : '$w×$h',
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      color: dark ? scheme.primary : PinDouTheme.forest,
+                    ),
+                  ),
+                ),
+                const Spacer(),
                 IconButton(
                   tooltip: '撤销',
+                  visualDensity: VisualDensity.compact,
                   onPressed: history.isEmpty || saving
                       ? null
                       : () => setState(() => cells = history.removeLast()),
-                  icon: const Icon(Icons.undo, size: 19),
+                  icon: const Icon(Icons.undo_rounded, size: 19),
                 ),
                 TextButton.icon(
-                  onPressed: saving || cells.every((c) => c == null)
-                      ? null
-                      : save,
-                  icon: const Icon(Icons.check, size: 18),
-                  label: const Text('保存到空间'),
+                  style: TextButton.styleFrom(
+                    visualDensity: VisualDensity.compact,
+                    backgroundColor: canSave
+                        ? (dark
+                              ? scheme.primary.withValues(alpha: .20)
+                              : PinDouTheme.forest)
+                        : Colors.transparent,
+                    foregroundColor: canSave
+                        ? (dark ? scheme.primary : Colors.white)
+                        : scheme.onSurface.withValues(alpha: .36),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 6,
+                    ),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                  ),
+                  onPressed: canSave ? save : null,
+                  icon: const Icon(Icons.check_rounded, size: 16),
+                  label: const Text(
+                    '保存到空间',
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
                 ),
               ],
             ),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(9),
-              child: LayoutBuilder(
-                builder: (_, box) => GestureDetector(
-                  key: const ValueKey('free-board'),
-                  behavior: HitTestBehavior.opaque,
-                  onTapUp: (d) {
-                    last = null;
-                    mark(d.localPosition, box.maxWidth / w);
-                    last = null;
-                  },
-                  onPanDown: (_) => last = null,
-                  onPanStart: (d) => mark(d.localPosition, box.maxWidth / w),
-                  onPanUpdate: (d) => mark(d.localPosition, box.maxWidth / w),
-                  onPanEnd: (_) => last = null,
-                  child: AspectRatio(
-                    aspectRatio: w / h,
-                    child: CustomPaint(painter: _Board(List.of(cells), scheme)),
+            const SizedBox(height: 6),
+            DecoratedBox(
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(
+                  color: dark
+                      ? Colors.white.withValues(alpha: .12)
+                      : Colors.white.withValues(alpha: .92),
+                ),
+                boxShadow: [
+                  BoxShadow(
+                    color: dark
+                        ? const Color(0x33000000)
+                        : const Color(0x0F20352A),
+                    blurRadius: 10,
+                    offset: const Offset(0, 3),
+                  ),
+                ],
+              ),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(15),
+                child: LayoutBuilder(
+                  builder: (_, box) => GestureDetector(
+                    key: const ValueKey('free-board'),
+                    behavior: HitTestBehavior.opaque,
+                    onTapUp: (d) {
+                      last = null;
+                      mark(d.localPosition, box.maxWidth / w);
+                      last = null;
+                    },
+                    onPanDown: (_) => last = null,
+                    onPanStart: (d) => mark(d.localPosition, box.maxWidth / w),
+                    onPanUpdate: (d) => mark(d.localPosition, box.maxWidth / w),
+                    onPanEnd: (_) => last = null,
+                    child: AspectRatio(
+                      aspectRatio: w / h,
+                      child: CustomPaint(
+                        painter: _Board(List.of(cells), scheme, dark: dark),
+                      ),
+                    ),
                   ),
                 ),
               ),
             ),
-            const SizedBox(height: 8),
-            Wrap(
-              alignment: WrapAlignment.center,
-              children: [
-                for (final c in [...colors, null])
-                  Semantics(
-                    selected: ink == c,
-                    child: IconButton(
-                      tooltip: c?.code ?? '擦除',
-                      onPressed: () => setState(() => ink = c),
-                      constraints: const BoxConstraints.tightFor(
-                        width: 34,
-                        height: 40,
-                      ),
-                      padding: EdgeInsets.zero,
-                      icon: c == null
-                          ? Icon(
-                              Icons.auto_fix_normal,
-                              color: ink == null
-                                  ? scheme.primary
-                                  : scheme.outline,
-                            )
-                          : Container(
-                              width: 24,
-                              height: 24,
-                              decoration: BoxDecoration(
-                                shape: BoxShape.circle,
-                                color: c.color,
-                                border: Border.all(
-                                  width: ink == c ? 2 : 1,
-                                  color: ink == c
-                                      ? scheme.onSurface
-                                      : scheme.outlineVariant,
+            const SizedBox(height: 10),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              decoration: BoxDecoration(
+                color: dark
+                    ? Colors.white.withValues(alpha: .05)
+                    : const Color(0x99EDEAE2),
+                borderRadius: BorderRadius.circular(999),
+                border: Border.all(
+                  color: dark
+                      ? Colors.white.withValues(alpha: .09)
+                      : Colors.white.withValues(alpha: .80),
+                ),
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                children: [
+                  for (final c in [...colors, null])
+                    Semantics(
+                      selected: ink == c,
+                      child: IconButton(
+                        tooltip: c?.code ?? '擦除',
+                        style: IconButton.styleFrom(
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        ),
+                        onPressed: () => setState(() => ink = c),
+                        constraints: const BoxConstraints.tightFor(
+                          width: 34,
+                          height: 34,
+                        ),
+                        padding: EdgeInsets.zero,
+                        icon: c == null
+                            ? Container(
+                                width: 25,
+                                height: 25,
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  color: ink == null
+                                      ? PinDouTheme.coral.withValues(alpha: .16)
+                                      : Colors.transparent,
+                                  border: Border.all(
+                                    color: ink == null
+                                        ? PinDouTheme.coral
+                                        : scheme.outlineVariant,
+                                  ),
                                 ),
+                                child: Icon(
+                                  Icons.auto_fix_normal_rounded,
+                                  size: 14.5,
+                                  color: ink == null
+                                      ? PinDouTheme.coral
+                                      : scheme.outline,
+                                ),
+                              )
+                            : PerlerBeadSwatch(
+                                color: c.color,
+                                size: 24,
+                                selected: ink == c,
                               ),
-                              child: ink == c
-                                  ? Icon(
-                                      Icons.check,
-                                      size: 15,
-                                      color: c.color.computeLuminance() > .45
-                                          ? Colors.black
-                                          : Colors.white,
-                                    )
-                                  : null,
-                            ),
+                      ),
                     ),
-                  ),
-              ],
+                ],
+              ),
             ),
           ],
         ),
@@ -197,29 +324,84 @@ class _CanvasState extends State<FreeCanvas> {
 }
 
 class _Board extends CustomPainter {
-  _Board(this.cells, this.scheme);
+  _Board(this.cells, this.scheme, {required this.dark});
+
   final List<BeadColor?> cells;
   final ColorScheme scheme;
+  final bool dark;
+
   @override
   void paint(Canvas canvas, Size size) {
-    final p = Paint(), d = size.width / _CanvasState.w;
-    canvas.drawColor(scheme.surfaceContainerLow, BlendMode.src);
+    final rect = Offset.zero & size;
+    final boardPaint = Paint()
+      ..shader = LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: dark
+            ? const [Color(0xFF1A251F), Color(0xFF141D18)]
+            : const [Color(0xFFF3F1EB), Color(0xFFE9E5DC)],
+      ).createShader(rect);
+    canvas.drawRect(rect, boardPaint);
+
+    final d = size.width / _CanvasState.w;
+    final socketPaint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 0.7
+      ..color = dark
+          ? Colors.white.withValues(alpha: .07)
+          : const Color(0x22495D50);
+    final pegShadowPaint = Paint()
+      ..color = dark ? const Color(0x44000000) : const Color(0x1E3D4F43);
+    final pegPaint = Paint()
+      ..color = dark ? const Color(0xFF2D3C34) : const Color(0xFFFCFBF8);
+
+    final beadPaint = Paint();
+    final rimPaint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 0.85;
+    final holePaint = Paint();
+
     for (int i = 0; i < cells.length; i++) {
-      final x = i % _CanvasState.w * d,
-          y = i ~/ _CanvasState.w * d,
-          c = cells[i];
+      final cx = (i % _CanvasState.w + 0.5) * d;
+      final cy = (i ~/ _CanvasState.w + 0.5) * d;
+      final center = Offset(cx, cy);
+      final c = cells[i];
+
       if (c == null) {
-        p.color = scheme.outlineVariant;
-        canvas.drawCircle(Offset(x + d / 2, y + d / 2), 1, p);
-      } else {
-        p.color = c.color;
-        canvas.drawRRect(
-          RRect.fromRectAndRadius(
-            Rect.fromLTWH(x + .4, y + .4, d - .8, d - .8),
-            Radius.circular(d * .2),
-          ),
-          p,
+        canvas.drawCircle(center, d * 0.34, socketPaint);
+        canvas.drawCircle(
+          center + const Offset(0, 0.6),
+          d * 0.115,
+          pegShadowPaint,
         );
+        canvas.drawCircle(center, d * 0.105, pegPaint);
+      } else {
+        final radius = d * 0.43;
+        // Soft bead contact shadow
+        beadPaint
+          ..shader = null
+          ..color = c.color.withValues(alpha: dark ? .30 : .26);
+        canvas.drawCircle(center + Offset(0, d * 0.06), radius, beadPaint);
+
+        // Plump cylindrical satin perler bead body
+        final hi = Color.lerp(c.color, Colors.white, 0.25)!;
+        final lo = Color.lerp(c.color, Colors.black, 0.15)!;
+        beadPaint.shader = LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [hi, c.color, lo],
+        ).createShader(Rect.fromCircle(center: center, radius: radius));
+        canvas.drawCircle(center, radius, beadPaint);
+
+        // Specular micro-chamfer highlight
+        rimPaint.color = Colors.white.withValues(alpha: dark ? .22 : .45);
+        canvas.drawCircle(center, radius - 0.4, rimPaint);
+
+        // Authentic hollow perler bead center hole
+        holePaint.color = dark
+            ? Color.lerp(const Color(0xFF151E19), c.color, 0.22)!
+            : Color.lerp(const Color(0xFFE7E3DA), c.color, 0.18)!;
+        canvas.drawCircle(center, radius * 0.38, holePaint);
       }
     }
   }

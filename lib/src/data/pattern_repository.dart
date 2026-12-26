@@ -309,10 +309,7 @@ class PatternRepository extends ChangeNotifier {
       if (changed) await _persist();
       notifyListeners();
     } catch (error) {
-      final message = userFacingError(
-        error,
-        fallback: '图纸同步失败，请检查网络后重试。',
-      );
+      final message = userFacingError(error, fallback: '图纸同步失败，请检查网络后重试。');
       _lastSyncError = message;
       var changed = false;
       final userIdNow = _currentUserId();

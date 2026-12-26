@@ -6,7 +6,9 @@ import 'package:image/image.dart' as img;
 import 'package:material_ui/material_ui.dart';
 
 import '../../services/user_facing_error.dart';
+import '../../theme.dart';
 import '../../widgets/app_notice.dart';
+import '../../widgets/glass_surface.dart';
 
 class CropPage extends StatefulWidget {
   const CropPage({required this.imageBytes, this.imageProvider, super.key});
@@ -200,8 +202,9 @@ class _CropPageState extends State<CropPage> {
           height: 16,
           decoration: BoxDecoration(
             color: Colors.white,
-            border: Border.all(color: const Color(0xFF56745F), width: 2),
+            border: Border.all(color: PinDouTheme.forest, width: 2),
             borderRadius: BorderRadius.circular(5),
+            boxShadow: const [BoxShadow(color: Colors.black26, blurRadius: 4)],
           ),
         ),
       ),
@@ -365,146 +368,150 @@ class _CropPageState extends State<CropPage> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('裁剪图案')),
-      body: SafeArea(
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            final viewport = Size(
-              (constraints.maxWidth - 40)
-                  .clamp(200.0, constraints.maxWidth)
-                  .toDouble(),
-              constraints.maxHeight * .62,
-            );
-            final base = _baseImageRect(viewport);
-            final imageRect = _imageRect(base);
-            final crop = _cropRect(imageRect, base, viewport);
-            return ListView(
-              padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
-              children: [
-                Text(
-                  '默认使用整张图；拖动取景框或边缘手柄，可自由调整宽高比例。',
-                  style: Theme.of(context).textTheme.bodyMedium
-                      ?.copyWith(color: Colors.black54),
-                ),
-                const SizedBox(height: 14),
-                SizedBox(
-                  key: const Key('crop-viewport'),
-                  width: viewport.width,
-                  height: viewport.height,
-                  child: Listener(
-                    onPointerSignal: (event) {
-                      if (event is PointerScrollEvent) {
-                        GestureBinding.instance.pointerSignalResolver.register(
-                          event,
-                          (signal) {
-                            if (signal is PointerScrollEvent) {
-                              final factor = math.exp(
-                                -signal.scrollDelta.dy * .0015,
-                              );
-                              _setImageZoom(_imageZoom * factor, viewport);
-                            }
-                          },
-                        );
-                      }
-                    },
-                    child: GestureDetector(
-                      onScaleStart: (details) =>
-                          _handleScaleStart(details, crop, base),
-                      onScaleUpdate: (details) =>
-                          _handleScaleUpdate(details, crop, viewport),
-                      onScaleEnd: (_) => _activeCropHandle = null,
-                      child: Stack(
-                        clipBehavior: Clip.hardEdge,
-                        fit: StackFit.expand,
-                        children: [
-                          Positioned.fromRect(
-                            rect: imageRect,
-                            child: Image(
-                              image: _previewProvider,
-                              key: const Key('crop-source-image'),
-                              fit: BoxFit.fill,
-                              filterQuality: FilterQuality.medium,
-                              frameBuilder:
-                                  (context, child, frame, synchronousCall) {
-                                    if (frame != null || synchronousCall) {
-                                      return child;
-                                    }
-                                    final scheme = Theme.of(context)
-                                        .colorScheme;
-                                    return ColoredBox(
-                                      color: scheme.surfaceContainerHighest,
-                                      child: Center(
-                                        child: CircularProgressIndicator(
-                                          color: scheme.primary,
+    final subtle = PinDouTheme.subtleInk(context);
+    return StudioBackdrop(
+      child: Scaffold(
+        backgroundColor: Colors.transparent,
+        appBar: AppBar(title: const Text('裁剪图案')),
+        body: SafeArea(
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final viewport = Size(
+                (constraints.maxWidth - 40)
+                    .clamp(200.0, constraints.maxWidth)
+                    .toDouble(),
+                constraints.maxHeight * .62,
+              );
+              final base = _baseImageRect(viewport);
+              final imageRect = _imageRect(base);
+              final crop = _cropRect(imageRect, base, viewport);
+              return ListView(
+                padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
+                children: [
+                  Text(
+                    '默认使用整张图；拖动取景框或边缘手柄，可自由调整宽高比例。',
+                    style: Theme.of(context).textTheme.bodyMedium
+                        ?.copyWith(color: subtle),
+                  ),
+                  const SizedBox(height: 14),
+                  SizedBox(
+                    key: const Key('crop-viewport'),
+                    width: viewport.width,
+                    height: viewport.height,
+                    child: Listener(
+                      onPointerSignal: (event) {
+                        if (event is PointerScrollEvent) {
+                          GestureBinding.instance.pointerSignalResolver
+                              .register(event, (signal) {
+                                if (signal is PointerScrollEvent) {
+                                  final factor = math.exp(
+                                    -signal.scrollDelta.dy * .0015,
+                                  );
+                                  _setImageZoom(_imageZoom * factor, viewport);
+                                }
+                              });
+                        }
+                      },
+                      child: GestureDetector(
+                        onScaleStart: (details) =>
+                            _handleScaleStart(details, crop, base),
+                        onScaleUpdate: (details) =>
+                            _handleScaleUpdate(details, crop, viewport),
+                        onScaleEnd: (_) => _activeCropHandle = null,
+                        child: Stack(
+                          clipBehavior: Clip.hardEdge,
+                          fit: StackFit.expand,
+                          children: [
+                            Positioned.fromRect(
+                              rect: imageRect,
+                              child: Image(
+                                image: _previewProvider,
+                                key: const Key('crop-source-image'),
+                                fit: BoxFit.fill,
+                                filterQuality: FilterQuality.medium,
+                                frameBuilder:
+                                    (context, child, frame, synchronousCall) {
+                                      if (frame != null || synchronousCall) {
+                                        return child;
+                                      }
+                                      final scheme = Theme.of(context)
+                                          .colorScheme;
+                                      return ColoredBox(
+                                        color: scheme.surfaceContainerHighest,
+                                        child: Center(
+                                          child: CircularProgressIndicator(
+                                            color: scheme.primary,
+                                          ),
+                                        ),
+                                      );
+                                    },
+                                errorBuilder: (context, error, stackTrace) =>
+                                    ColoredBox(
+                                      color: Theme.of(context)
+                                          .colorScheme
+                                          .surfaceContainerHighest,
+                                      child: const Center(
+                                        child: Icon(
+                                          Icons.broken_image_outlined,
                                         ),
                                       ),
-                                    );
-                                  },
-                              errorBuilder: (context, error, stackTrace) =>
-                                  ColoredBox(
-                                    color: Theme.of(context)
-                                        .colorScheme
-                                        .surfaceContainerHighest,
-                                    child: const Center(
-                                      child: Icon(Icons.broken_image_outlined),
                                     ),
-                                  ),
+                              ),
                             ),
-                          ),
-                          CustomPaint(painter: _CropOverlayPainter(crop)),
-                          Positioned.fromRect(
-                            rect: crop,
-                            child: IgnorePointer(
-                              child: DecoratedBox(
-                                key: const Key('crop-selection'),
-                                decoration: BoxDecoration(
-                                  border: Border.all(
-                                    color: Colors.white,
-                                    width: 2.5,
-                                  ),
-                                  boxShadow: const [
-                                    BoxShadow(
-                                      color: Colors.black26,
-                                      blurRadius: 8,
+                            CustomPaint(painter: _CropOverlayPainter(crop)),
+                            Positioned.fromRect(
+                              rect: crop,
+                              child: IgnorePointer(
+                                child: DecoratedBox(
+                                  key: const Key('crop-selection'),
+                                  decoration: BoxDecoration(
+                                    border: Border.all(
+                                      color: Colors.white,
+                                      width: 2.5,
                                     ),
-                                  ],
+                                    boxShadow: const [
+                                      BoxShadow(
+                                        color: Colors.black26,
+                                        blurRadius: 8,
+                                      ),
+                                    ],
+                                  ),
                                 ),
                               ),
                             ),
-                          ),
-                          for (final handle in const [
-                            'tl',
-                            't',
-                            'tr',
-                            'r',
-                            'br',
-                            'b',
-                            'bl',
-                            'l',
-                          ])
-                            _handle(handle, crop, imageRect, viewport),
-                        ],
+                            for (final handle in const [
+                              'tl',
+                              't',
+                              'tr',
+                              'r',
+                              'br',
+                              'b',
+                              'bl',
+                              'l',
+                            ])
+                              _handle(handle, crop, imageRect, viewport),
+                          ],
+                        ),
                       ),
                     ),
                   ),
-                ),
-                const SizedBox(height: 10),
-                FilledButton.icon(
-                  onPressed: _cropping
-                      ? null
-                      : () => _finishCrop(crop, imageRect),
-                  icon: _cropping
-                      ? const SizedBox.square(
-                          dimension: 18,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : const Icon(Icons.check_rounded),
-                  label: Text(_cropping ? '正在处理…' : '使用此裁剪'),
-                ),
-              ],
-            );
-          },
+                  const SizedBox(height: 14),
+                  FilledButton.icon(
+                    onPressed: _cropping
+                        ? null
+                        : () => _finishCrop(crop, imageRect),
+                    icon: _cropping
+                        ? const SizedBox.square(
+                            dimension: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(Icons.check_rounded),
+                    label: Text(_cropping ? '正在处理…' : '使用此裁剪'),
+                  ),
+                ],
+              );
+            },
+          ),
         ),
       ),
     );

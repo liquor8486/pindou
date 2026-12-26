@@ -6,10 +6,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 /// Converts implementation/network errors to short Chinese UI text.
 /// Raw SDK messages can contain English, schema internals, or transport data.
-String userFacingError(
-  Object error, {
-  String fallback = '操作失败，请稍后重试。',
-}) {
+String userFacingError(Object error, {String fallback = '操作失败，请稍后重试。'}) {
   if (error is PostgrestException) {
     switch (error.code) {
       case 'PGRST204':

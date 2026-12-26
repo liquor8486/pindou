@@ -63,8 +63,7 @@ class AppServices {
         );
         client = Supabase.instance.client;
       } catch (error) {
-        configurationMessage =
-            '云端服务配置无法初始化，已切换为本地模式：${userFacingError(error)}';
+        configurationMessage = '云端服务配置无法初始化，已切换为本地模式：${userFacingError(error)}';
       }
     } else {
       configurationMessage = '未配置 Supabase URL / anon key，当前使用本地模式。';
