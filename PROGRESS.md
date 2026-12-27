@@ -1,8 +1,18 @@
 # 当前进度
 
-更新时间：2026-12-26（Asia/Shanghai）
+更新时间：2026-12-14（Asia/Shanghai）
 
-当前源码版本：0.4.4+19。
+当前源码版本：0.4.5+20。
+
+## v0.4.5 · 作品空间提示布局
+
+- 移除作品空间标题栏右侧的同步按钮；保留下拉刷新及已有自动同步流程。
+- 同步失败不再同时触发底部浮动提示，错误原因和“重试”仅留在标题下方的内联状态栏，避免遮住作品缩略图。
+- 新增 widget 回归测试覆盖同步按钮移除、下拉刷新保留、失败提示不重复及重试点击。
+- `flutter analyze --no-pub` 无问题；`flutter test --no-pub --concurrency=2` 全部 107 项通过；`git diff --check` 通过。
+- Android APK `0.4.5` / versionCode `20`，包名 `com.liquor8486.pindou`；签名证书 SHA-256 `6aa19a71e070c27ea065013e5e8d40aea3477e965018d1b787b53ea30661e3a5`，与 v0.4.4 相同。APK 63,120,594 字节，SHA-256 `61e63c40f6046d805ebf52deb9485879a156eb5f7c4067724052a7faaa7f6e73`。
+- Windows x64 ZIP 14,293,170 字节，SHA-256 `19bfb3db2810e8751380a618b1e9c9ad6f550e257b59a10b274977bba40cbf90`；`SHA256SUMS.txt` 176 字节，自身 SHA-256 `a8b72c6b8063dd17cc4cba0519c9e85bb0518443b02f586b15d4f1bc3ee92342`，已复算匹配两项资产。
+- GitHub CI、Release 发布与远端资产校验待本次推送后完成；Android 真机交互待验证。
 
 ## v0.4.4 · 全图分格、色号聚焦与自由画布同步
 

@@ -34,21 +34,12 @@ class _PatternLibraryPageState extends State<PatternLibraryPage> {
     }
     try {
       await _repository.sync();
-      if (_repository.lastSyncError != null) {
-        throw StateError(_repository.lastSyncError!);
-      }
-      if (mounted) {
+      if (mounted && _repository.lastSyncError == null) {
         showAppNotice(context, '图纸列表已同步。');
       }
-    } catch (error) {
-      if (mounted) {
-        showAppNotice(
-          context,
-          '同步失败，可稍后重试：${userFacingError(error, fallback: '请检查网络连接。')}',
-          kind: NoticeKind.error,
-          action: (label: '重试', onPressed: _refresh),
-        );
-      }
+    } catch (_) {
+      // The repository exposes the failure in the inline banner below.
+      // Avoid stacking a second floating notice over the artwork grid.
     }
   }
 
@@ -108,17 +99,7 @@ class _PatternLibraryPageState extends State<PatternLibraryPage> {
     final subtle = PinDouTheme.subtleInk(context);
     return Scaffold(
       backgroundColor: Colors.transparent,
-      appBar: AppBar(
-        title: const Text('我的作品空间'),
-        actions: [
-          GlassIconAction(
-            tooltip: '同步',
-            onPressed: _refresh,
-            icon: Icons.sync_rounded,
-          ),
-          const SizedBox(width: 10),
-        ],
-      ),
+      appBar: AppBar(title: const Text('我的作品空间')),
       body: SafeArea(
         child: AnimatedBuilder(
           animation: _repository,
@@ -142,7 +123,7 @@ class _PatternLibraryPageState extends State<PatternLibraryPage> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          _SyncBanner(
+                          PatternLibrarySyncBanner(
                             signedIn: widget.services.auth.currentUser != null,
                             configured: widget.services.supabaseConfigured,
                             error: _repository.lastSyncError,
@@ -278,8 +259,9 @@ class _PatternLibraryPageState extends State<PatternLibraryPage> {
   }
 }
 
-class _SyncBanner extends StatelessWidget {
-  const _SyncBanner({
+class PatternLibrarySyncBanner extends StatelessWidget {
+  const PatternLibrarySyncBanner({
+    super.key,
     required this.signedIn,
     required this.configured,
     required this.error,
