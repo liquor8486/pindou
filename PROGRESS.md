@@ -12,7 +12,7 @@
 - **自由画布**：自定义宽高与缩略图缓存上限提高至 256。新增幂等云端 SQL：`supabase/migrations/202612260001_free_canvas_dimensions_256.sql`，解除旧 29/52/104 `grid_size` 检查并把宽、高及兼容尺寸限制设为 1–256。78×78 载荷回归保留 `grid_size`、`width`、`height` 和空格。SQL 需要在 Supabase SQL Editor 执行；本轮只提供迁移，不声称已在线执行或端到端同步通过。
 - **验证**：`flutter analyze --no-pub` 无问题；`flutter test --no-pub --concurrency=2` 全部通过（共 105 项）。合成回归覆盖白色主体、粉色特征与深色眼睛同时存在时仍能保留；不逐张重跑真实图片，自动化同时包含现有算法基准与组件测试。本轮变更仍需用户真机视觉、版本更新提示和实际云端 78×78 同步复核。
 - **本地 Release 构建**：Android APK `0.4.4` / versionCode `19`，包名 `com.liquor8486.pindou`；签名证书 SHA-256 `6aa19a71e070c27ea065013e5e8d40aea3477e965018d1b787b53ea30661e3a5`，与 v0.4.3 相同。APK 63,120,742 字节，SHA-256 `fb5d8a18a9642e69839a21c20022def3e68711234814a1a9e36c607dc932c7bd`；Windows x64 ZIP 14,288,077 字节，SHA-256 `a6a412c50324ee8924a7fa8de4102f9bcb52c28dee57119309961afcf4a225e3`；`SHA256SUMS.txt` 自身 SHA-256 `ff235a1d8fe2983db6836954b855c989880c1ad2b744d33e9e2fc7ca0febee3c`，文件内两资产摘要已复算匹配。
-- **发布**：上述产物尚待 GitHub CI 与 Release 上传/Latest 状态核对；发布说明标注待真机验证，并明确纯色背景会留在画面和用量中。CI、Release 链接与远端 asset digest 在完成后补记。
+- **GitHub CI / Release**：提交 `d48fda665668842e3d7634d566e9023cf88ddb1d` 已推送；GitHub Actions [run 52061191137](https://github.com/liquor8486/pindou/actions/runs/52061191137) Analyze/Test 均通过。[v0.4.4 Release](https://github.com/liquor8486/pindou/releases/tag/v0.4.4) 已发布并确认是 Latest、非预发布，三资产齐全。GitHub API digest 与本地摘要、发布说明 SHA-256 一致；三条 latest 直链均完整下载并复算匹配。发布说明如实标注待真机验证、线上迁移尚未执行以及纯色背景会保留并计入用量。
 
 ## v0.4.3 · 自由画布独立编辑流程
 
