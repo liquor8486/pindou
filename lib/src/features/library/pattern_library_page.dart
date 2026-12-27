@@ -6,7 +6,6 @@ import '../../domain/bead_color.dart';
 import '../../services/app_services.dart';
 import '../../services/user_facing_error.dart';
 import '../../theme.dart';
-import '../../widgets/app_notice.dart';
 import '../../widgets/glass_surface.dart';
 import '../pattern/pattern_page.dart';
 import 'pattern_thumbnail.dart';
@@ -27,19 +26,14 @@ class _PatternLibraryPageState extends State<PatternLibraryPage> {
   Future<void> _refresh() async {
     if (!widget.services.supabaseConfigured ||
         widget.services.auth.currentUser == null) {
-      if (mounted) {
-        showAppNotice(context, '登录后才能同步；本地作品仍可继续使用。', kind: NoticeKind.info);
-      }
       return;
     }
     try {
       await _repository.sync();
-      if (mounted && _repository.lastSyncError == null) {
-        showAppNotice(context, '图纸列表已同步。');
-      }
     } catch (_) {
       // The repository exposes the failure in the inline banner below.
-      // Avoid stacking a second floating notice over the artwork grid.
+      // Keep both success and failure feedback out of floating overlays;
+      // failures remain visible in the inline banner above the artwork grid.
     }
   }
 

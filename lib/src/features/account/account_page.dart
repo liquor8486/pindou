@@ -619,82 +619,203 @@ class _SectionTitle extends StatelessWidget {
   }
 }
 
-class _PreferencesCard extends StatefulWidget {
+class _PreferencesCard extends StatelessWidget {
   const _PreferencesCard({required this.settings, required this.onSave});
 
   final AppSettings settings;
   final ValueChanged<Future<void>> onSave;
 
   @override
-  State<_PreferencesCard> createState() => _PreferencesCardState();
+  Widget build(BuildContext context) {
+    final settings = this.settings;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _PreferencePanel(
+          icon: Icons.palette_outlined,
+          accent: PinDouTheme.forest,
+          title: '外观',
+          subtitle: '选择更适合当前环境的显示方式。',
+          child: InputDecorator(
+            decoration: const InputDecoration(labelText: '主题外观'),
+            child: DropdownButtonHideUnderline(
+              child: DropdownButton<ThemeMode>(
+                isExpanded: true,
+                value: settings.themeMode,
+                items: const [
+                  DropdownMenuItem(
+                    value: ThemeMode.system,
+                    child: Text('跟随系统'),
+                  ),
+                  DropdownMenuItem(value: ThemeMode.light, child: Text('浅色')),
+                  DropdownMenuItem(value: ThemeMode.dark, child: Text('深色')),
+                ],
+                onChanged: (value) {
+                  if (value != null) onSave(settings.setThemeMode(value));
+                },
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
+        _PreferencePanel(
+          icon: Icons.grid_view_rounded,
+          accent: PinDouTheme.slate,
+          title: '图纸生成',
+          subtitle: '调整近似色的合并幅度，主体尺寸仍由系统自动估算。',
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              InputDecorator(
+                decoration: const InputDecoration(labelText: '颜色合并强度'),
+                child: DropdownButtonHideUnderline(
+                  child: DropdownButton<ColorMergeStrength>(
+                    isExpanded: true,
+                    value: settings.colorMergeStrength,
+                    items: [
+                      for (final strength in ColorMergeStrength.values)
+                        DropdownMenuItem(
+                          value: strength,
+                          child: Text(
+                            '${strength.label}（同色系目标 ≤${strength.maxColorsPerHue} 色）',
+                          ),
+                        ),
+                    ],
+                    onChanged: (value) {
+                      if (value != null) {
+                        onSave(settings.setColorMergeStrength(value));
+                      }
+                    },
+                  ),
+                ),
+              ),
+              const SizedBox(height: 10),
+              _PreferenceInfoRow(
+                icon: Icons.aspect_ratio_rounded,
+                title: '图纸尺寸',
+                subtitle: '按主体比例与图片复杂度自动估算',
+                color: PinDouTheme.slate,
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+        _PreferencePanel(
+          icon: Icons.shield_outlined,
+          accent: PinDouTheme.coral,
+          title: '隐私与同步',
+          subtitle: '图片识别在本机完成，原图不会上传。',
+          child: _PreferenceInfoRow(
+            icon: Icons.cloud_sync_outlined,
+            title: '图纸数据同步',
+            subtitle: '登录后同步图纸名称、色格与用量；未登录时保存在本机。',
+            color: PinDouTheme.forest,
+          ),
+        ),
+      ],
+    );
+  }
 }
 
-class _PreferencesCardState extends State<_PreferencesCard> {
+class _PreferencePanel extends StatelessWidget {
+  const _PreferencePanel({
+    required this.icon,
+    required this.accent,
+    required this.title,
+    required this.subtitle,
+    required this.child,
+  });
+
+  final IconData icon;
+  final Color accent;
+  final String title;
+  final String subtitle;
+  final Widget child;
+
   @override
   Widget build(BuildContext context) {
-    final settings = widget.settings;
     final subtle = PinDouTheme.subtleInk(context);
-    return Card(
-      margin: EdgeInsets.zero,
+    return GlassSurface(
+      radius: 23,
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            InputDecorator(
-              decoration: const InputDecoration(labelText: '主题外观'),
-              child: DropdownButtonHideUnderline(
-                child: DropdownButton<ThemeMode>(
-                  isExpanded: true,
-                  value: settings.themeMode,
-                  items: const [
-                    DropdownMenuItem(
-                      value: ThemeMode.system,
-                      child: Text('跟随系统'),
-                    ),
-                    DropdownMenuItem(value: ThemeMode.light, child: Text('浅色')),
-                    DropdownMenuItem(value: ThemeMode.dark, child: Text('深色')),
-                  ],
-                  onChanged: (value) {
-                    if (value != null) {
-                      widget.onSave(settings.setThemeMode(value));
-                    }
-                  },
-                ),
-              ),
-            ),
-            const SizedBox(height: 14),
-            Text(
-              '图纸比例、格数和色数会根据主体自动估算。',
-              style: TextStyle(color: subtle, fontSize: 13),
-            ),
-            const SizedBox(height: 10),
-            InputDecorator(
-              decoration: const InputDecoration(labelText: '颜色合并强度'),
-              child: DropdownButtonHideUnderline(
-                child: DropdownButton<ColorMergeStrength>(
-                  isExpanded: true,
-                  value: settings.colorMergeStrength,
-                  items: [
-                    for (final strength in ColorMergeStrength.values)
-                      DropdownMenuItem(
-                        value: strength,
-                        child: Text(
-                          '${strength.label}（同色系目标 ≤${strength.maxColorsPerHue} 色，保留明显色块/细节）',
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _AboutBadge(icon: icon, color: accent),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        title,
+                        style: const TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w800,
                         ),
                       ),
-                  ],
-                  onChanged: (value) {
-                    if (value != null) {
-                      widget.onSave(settings.setColorMergeStrength(value));
-                    }
-                  },
+                      const SizedBox(height: 3),
+                      Text(
+                        subtitle,
+                        style: TextStyle(
+                          color: subtle,
+                          fontSize: 12.5,
+                          height: 1.4,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
+              ],
             ),
+            const SizedBox(height: 14),
+            child,
           ],
         ),
       ),
+    );
+  }
+}
+
+class _PreferenceInfoRow extends StatelessWidget {
+  const _PreferenceInfoRow({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.color,
+  });
+
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    final subtle = PinDouTheme.subtleInk(context);
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Icon(icon, size: 21, color: color),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
+              const SizedBox(height: 3),
+              Text(
+                subtitle,
+                style: TextStyle(color: subtle, fontSize: 12, height: 1.4),
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }

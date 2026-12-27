@@ -32,8 +32,11 @@ void main() {
       expect(find.text('邮箱'), findsOneWidget);
       expect(find.text('退出登录'), findsNothing);
       expect(find.text('设置'), findsOneWidget);
+      expect(find.text('外观'), findsOneWidget);
+      expect(find.text('图纸生成'), findsOneWidget);
+      expect(find.text('隐私与同步'), findsOneWidget);
       expect(find.text('主题外观'), findsOneWidget);
-      expect(find.text('图纸比例、格数和色数会根据主体自动估算。'), findsOneWidget);
+      expect(find.text('按主体比例与图片复杂度自动估算'), findsOneWidget);
       expect(find.text('默认网格尺寸'), findsNothing);
       expect(find.textContaining('默认颜色数上限'), findsNothing);
       expect(find.text('颜色合并强度'), findsOneWidget);
@@ -84,6 +87,33 @@ void main() {
     expect(installer.calls, 1);
     expect(find.text('假安装器已启动'), findsOneWidget);
   });
+
+  testWidgets(
+    'settings show grouped existing preferences without fake controls',
+    (tester) async {
+      final services = AppServices.offline();
+      addTearDown(services.dispose);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: AccountPage(
+            services: services,
+            packageVersionLoader: () async => '0.4.5',
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.drag(find.byType(ListView), const Offset(0, -620));
+      await tester.pumpAndSettle();
+
+      expect(find.text('外观'), findsOneWidget);
+      expect(find.text('图纸生成'), findsOneWidget);
+      expect(find.text('隐私与同步'), findsOneWidget);
+      expect(find.text('按主体比例与图片复杂度自动估算'), findsOneWidget);
+      expect(find.text('数据清理'), findsNothing);
+      expect(find.text('青少年模式'), findsNothing);
+    },
+  );
 }
 
 class _FakeUpdateInstaller implements UpdateInstallService {
