@@ -12,7 +12,7 @@
 - `flutter analyze --no-pub` 无问题；`flutter test --no-pub --concurrency=2` 全部 107 项通过；`git diff --check` 通过。
 - Android APK `0.4.5` / versionCode `20`，包名 `com.liquor8486.pindou`；签名证书 SHA-256 `6aa19a71e070c27ea065013e5e8d40aea3477e965018d1b787b53ea30661e3a5`，与 v0.4.4 相同。APK 63,120,594 字节，SHA-256 `61e63c40f6046d805ebf52deb9485879a156eb5f7c4067724052a7faaa7f6e73`。
 - Windows x64 ZIP 14,293,170 字节，SHA-256 `19bfb3db2810e8751380a618b1e9c9ad6f550e257b59a10b274977bba40cbf90`；`SHA256SUMS.txt` 176 字节，自身 SHA-256 `a8b72c6b8063dd17cc4cba0519c9e85bb0518443b02f586b15d4f1bc3ee92342`，已复算匹配两项资产。
-- GitHub Actions [run 52067184484](https://github.com/liquor8486/pindou/actions/runs/52067184484) Analyze/Test 均通过；Release 发布与远端资产校验待完成。Android 真机交互待验证。
+- GitHub Actions [run 52067443629](https://github.com/liquor8486/pindou/actions/runs/52067443629) Analyze/Test 均通过。 [v0.4.5 Release](https://github.com/liquor8486/pindou/releases/tag/v0.4.5) 已发布为 Latest、非预发布，三项资产齐全；GitHub API digest、`SHA256SUMS.txt` 与本地文件摘要一致。三条 Latest 直链均 HTTP 200 完整下载并复算匹配。Android 真机交互待验证。
 
 ## v0.4.4 · 全图分格、色号聚焦与自由画布同步
 
