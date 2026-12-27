@@ -178,6 +178,34 @@ void main() {
     expect(remote.toSheet(BeadPalette([bead])).colorAt(0, 1), isNull);
   });
 
+  test('78x78 free-canvas payload keeps legacy size and both dimensions', () {
+    final now = baseTime;
+    final record = PatternRecord(
+      id: 'free-78',
+      userId: userId,
+      name: '78×78 自由画布',
+      gridSize: 78,
+      width: 78,
+      height: 78,
+      cells: List<String?>.filled(78 * 78, null)..[0] = 'A01',
+      colorCounts: const {'A01': 1},
+      createdAt: now,
+      updatedAt: now,
+      deletedAt: null,
+      syncStatus: PatternSyncStatus.pending,
+      lastSyncError: null,
+    );
+
+    final payload = record.toRemoteJson(remoteUserId: userId);
+    final restored = PatternRecord.fromRemoteJson(payload);
+
+    expect(payload['grid_size'], 78);
+    expect(payload['width'], 78);
+    expect(payload['height'], 78);
+    expect(restored.cells, hasLength(78 * 78));
+    expect(restored.beadCount, 1);
+  });
+
   test('legacy grid_size records open as square records', () {
     final now = baseTime.toIso8601String();
     final record = PatternRecord.fromLocalJson({

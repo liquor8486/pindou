@@ -11,8 +11,12 @@ final LinkedHashMap<String, Uint8List> _previewCache =
     LinkedHashMap<String, Uint8List>();
 
 /// Renders the same labeled raster used by PNG export, off the UI isolate.
-Future<Uint8List> renderPatternPreview(PatternSheet sheet) async {
-  final key = _previewKey(sheet);
+Future<Uint8List> renderPatternPreview(
+  PatternSheet sheet, {
+  bool showColorCodes = false,
+  String? highlightedColorCode,
+}) async {
+  final key = _previewKey(sheet, showColorCodes, highlightedColorCode);
   final cached = _previewCache.remove(key);
   if (cached != null) {
     _previewCache[key] = cached;
@@ -30,6 +34,8 @@ Future<Uint8List> renderPatternPreview(PatternSheet sheet) async {
       'width': sheet.width,
       'height': sheet.height,
       'cellPixels': pixelsPerCell,
+      'showColorCodes': showColorCodes,
+      'highlightedColorCode': highlightedColorCode,
       'cells': sheet.cells.map((color) => color?.code).toList(growable: false),
       'palette': sheet.palette.map(_colorToValues).toList(growable: false),
     },
@@ -41,8 +47,14 @@ Future<Uint8List> renderPatternPreview(PatternSheet sheet) async {
   return bytes;
 }
 
-String _previewKey(PatternSheet sheet) {
+String _previewKey(
+  PatternSheet sheet,
+  bool showColorCodes,
+  String? highlightedColorCode,
+) {
   final values = <String>[
+    'codes=$showColorCodes',
+    'highlight=${highlightedColorCode ?? '-'}',
     '${sheet.width}x${sheet.height}',
     ...sheet.cells.map((color) => color?.code ?? '-'),
     ...sheet.palette.map((color) => '${color.code}:${color.hex}'),
@@ -86,5 +98,7 @@ Uint8List _renderPreviewInBackground(Map<String, Object?> message) {
   return PatternExporter.render(
     sheet,
     cellPixels: message['cellPixels']! as int,
+    showColorCodes: message['showColorCodes'] == true,
+    highlightedColorCode: message['highlightedColorCode'] as String?,
   );
 }

@@ -11,6 +11,7 @@ class FreeCanvasConfig {
   final int width, height;
   final Set<String> enabledSeries;
   static const presets = [52, 78, 104];
+  static const maxDimension = 256;
   bool sameAs(FreeCanvasConfig other) =>
       shape == other.shape &&
       width == other.width &&

@@ -56,59 +56,56 @@ class SubjectPatternGenerator {
     final analysis = RegionPatternQuantizer.analyze(source, pixelArt: pixelArt);
 
     final hasTransparency = _hasTransparentPixel(source);
-    final background = hasTransparency ? null : _detectFlatBorder(source);
-    final backgroundChoiceAvailable =
-        !hasTransparency && !(background?.confident ?? false);
-    final keepBackground = hasTransparency
-        ? false
-        : preserveBackground ?? backgroundChoiceAvailable;
-    final spatialForeground = background == null
+    // Opaque images are always mapped as a complete rectangular raster. A
+    // background classifier must never crop a subject or turn a near-white
+    // body region into empty cells. Only source alpha represents empty space.
+    // Keep the legacy argument for callers compiled against the old API, but
+    // do not let it alter opaque image content.
+    final backgroundChoiceAvailable = false;
+    final keepBackground = !hasTransparency;
+    const actualBackgroundRemoved = false;
+    final subjectMask = hasTransparency ? _opaqueMask(source) : null;
+    // Transparent files may contain several intentional disconnected parts;
+    // retain every visible pixel rather than guessing a single largest part.
+    final retainedSubjectMask = subjectMask;
+    // Optional, read-only diagnostics retain the old background evidence for
+    // developers. None of these masks are applied to the generated sheet.
+    final _BorderBackground? background =
+        includeStageDiagnostics && !hasTransparency
+        ? _detectFlatBorder(source)
+        : null;
+    final _SpatialForegroundAnalysis? spatialForeground = background == null
         ? null
         : _analyzeSpatialForeground(source, background.color);
-    final distributedPatternCheck = spatialForeground?.distributedPatternCheck;
-    final removeBackground =
-        hasTransparency ||
-        (!keepBackground && background != null && background.candidate);
-    final borderFlood = removeBackground && !hasTransparency
+    final _DistributedPatternCheck? distributedPatternCheck =
+        spatialForeground?.distributedPatternCheck;
+    final _BackgroundFloodResult? borderFlood =
+        includeStageDiagnostics && background?.candidate == true
         ? _floodBorderBackground(
             source,
             background!.color,
             background.confident,
           )
         : null;
-    var backgroundMask = borderFlood?.mask;
-    if (backgroundMask != null &&
-        background != null &&
-        analysis.type == SubjectImageType.pixelArt) {
+    if (borderFlood != null && analysis.type == SubjectImageType.pixelArt) {
       final rescuedPixels = _rescueNeutralSubjectComponents(
         source,
-        backgroundMask,
-        background.color,
+        Uint8List.fromList(borderFlood.mask),
+        background!.color,
       );
-      if (borderFlood != null) {
-        borderFlood.diagnostics['neutralSubjectRescuedPixels'] = rescuedPixels;
-      }
+      borderFlood.diagnostics['neutralSubjectRescuedPixels'] = rescuedPixels;
     }
-    // A full-frame pixel pattern has no separable subject. If the proposed
-    // border component leaves a foreground pattern spanning the frame, keep
-    // the image instead of mistaking its dominant green/blue tile color for a
-    // removable background.
-    if (backgroundMask != null && distributedPatternCheck?.matches == true) {
-      backgroundMask = null;
-    }
-    final actualBackgroundRemoved = backgroundMask != null;
-    final subjectMask = hasTransparency
-        ? _opaqueMask(source)
-        : backgroundMask == null
+    final diagnosticSubjectMask = borderFlood == null
         ? null
-        : _invertBackgroundMask(backgroundMask);
-    final retainedSubjectMask = subjectMask == null
+        : _invertBackgroundMask(borderFlood.mask);
+    final diagnosticRetainedMask = diagnosticSubjectMask == null
         ? null
         : _largestSubjectWithEnclosedRegions(
-            subjectMask,
+            diagnosticSubjectMask,
             source.width,
             source.height,
           );
+    const removeBackground = false;
 
     final rawSubjectStats = includeStageDiagnostics && subjectMask != null
         ? _maskStats(subjectMask, source.width, source.height)
@@ -139,6 +136,9 @@ class SubjectPatternGenerator {
           'borderFlood': borderFlood?.diagnostics,
           'spatialForeground': spatialForeground?.diagnostics,
           'distributedPatternCheck': distributedPatternCheck?.toJson(),
+          'legacyCandidateRetainedMask': diagnosticRetainedMask == null
+              ? null
+              : _maskStats(diagnosticRetainedMask, source.width, source.height),
           'rawSubjectMask': subjectMask == null
               ? null
               : _maskStats(subjectMask, source.width, source.height),
@@ -252,7 +252,7 @@ class SubjectPatternGenerator {
       height: quantizerHeight,
       palette: colors,
       maxColors: colorBudget,
-      alignContours: isolated && analysis.type != SubjectImageType.pixelArt,
+      alignContours: analysis.type != SubjectImageType.pixelArt,
       analysis: analysis,
       preserveRepeatedPixelTexture: !actualBackgroundRemoved,
     );
@@ -303,6 +303,9 @@ class SubjectPatternGenerator {
         'borderFlood': borderFlood?.diagnostics,
         'spatialForeground': spatialForeground?.diagnostics,
         'distributedPatternCheck': distributedPatternCheck?.toJson(),
+        'legacyCandidateRetainedMask': diagnosticRetainedMask == null
+            ? null
+            : _maskStats(diagnosticRetainedMask, source.width, source.height),
         'rawSubjectMask': rawSubjectStats,
         'retainedSubjectMask': retainedSubjectStats,
         'cropBounds': <int>[bounds.$1, bounds.$2, bounds.$3, bounds.$4],

@@ -17,7 +17,12 @@ void main() {
       addTearDown(tester.view.resetDevicePixelRatio);
 
       await tester.pumpWidget(
-        MaterialApp(home: AccountPage(services: AppServices.offlineForTests)),
+        MaterialApp(
+          home: AccountPage(
+            services: AppServices.offlineForTests,
+            packageVersionLoader: () async => '0.4.4',
+          ),
+        ),
       );
       await tester.pumpAndSettle();
 
@@ -35,7 +40,7 @@ void main() {
       await tester.drag(find.byType(ListView), const Offset(0, -1200));
       await tester.pumpAndSettle();
       expect(find.text('关于'), findsOneWidget);
-      expect(find.text('v$appVersion'), findsOneWidget);
+      expect(find.text('v0.4.4'), findsOneWidget);
       expect(find.text('检查更新'), findsOneWidget);
       expect(find.text('GitHub 仓库'), findsOneWidget);
     },
@@ -54,6 +59,7 @@ void main() {
       MaterialApp(
         home: AccountPage(
           services: AppServices.offlineForTests,
+          packageVersionLoader: () async => '0.4.3',
           updateClientFactory: () => MockClient(
             (_) async => http.Response(
               '{"tag_name":"v0.9.0","body":"- Future update test fixture"}',

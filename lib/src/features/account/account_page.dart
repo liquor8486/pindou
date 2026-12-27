@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 import 'package:pub_semver/pub_semver.dart';
@@ -19,12 +21,14 @@ class AccountPage extends StatefulWidget {
     required this.services,
     this.updateClientFactory,
     this.updateInstallServiceFactory,
+    this.packageVersionLoader,
     super.key,
   });
 
   final AppServices services;
   final http.Client Function()? updateClientFactory;
   final UpdateInstallService Function()? updateInstallServiceFactory;
+  final Future<String> Function()? packageVersionLoader;
 
   @override
   State<AccountPage> createState() => _AccountPageState();
@@ -37,6 +41,28 @@ class _AccountPageState extends State<AccountPage> {
   bool _registerMode = false;
   bool _busy = false;
   bool _checkingUpdates = false;
+  String? _installedVersion;
+  bool _versionUnavailable = false;
+  late final Future<String?> _installedVersionFuture = _loadInstalledVersion();
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_installedVersionFuture);
+  }
+
+  Future<String?> _loadInstalledVersion() async {
+    try {
+      final version =
+          await (widget.packageVersionLoader ?? readInstalledAppVersion)();
+      Version.parse(version);
+      if (mounted) setState(() => _installedVersion = version);
+      return version;
+    } catch (_) {
+      if (mounted) setState(() => _versionUnavailable = true);
+      return null;
+    }
+  }
 
   AuthService get _auth => widget.services.auth;
 
@@ -111,6 +137,18 @@ class _AccountPageState extends State<AccountPage> {
   Future<void> _checkUpdates() async {
     if (_checkingUpdates) return;
     setState(() => _checkingUpdates = true);
+    final currentVersion = await _installedVersionFuture;
+    if (currentVersion == null) {
+      if (mounted) {
+        showAppNotice(
+          context,
+          '无法读取本机应用版本，暂时不能安全比较更新。',
+          kind: NoticeKind.error,
+        );
+        setState(() => _checkingUpdates = false);
+      }
+      return;
+    }
     final client = widget.updateClientFactory?.call() ?? http.Client();
     late final LatestRelease latest;
     try {
@@ -130,7 +168,7 @@ class _AccountPageState extends State<AccountPage> {
     }
     if (!mounted) return;
     try {
-      if (latest.version > Version.parse(appVersion)) {
+      if (latest.version > Version.parse(currentVersion)) {
         final install = await showDialog<bool>(
           context: context,
           builder: (context) => AlertDialog(
@@ -142,7 +180,7 @@ class _AccountPageState extends State<AccountPage> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Text('当前版本 v$appVersion'),
+                    Text('当前版本 v$currentVersion'),
                     const SizedBox(height: 12),
                     const Text(
                       '更新说明',
@@ -179,7 +217,7 @@ class _AccountPageState extends State<AccountPage> {
           );
         }
       } else {
-        showAppNotice(context, '已是最新版 v$appVersion');
+        showAppNotice(context, '已是最新版 v$currentVersion');
       }
     } finally {
       if (mounted) setState(() => _checkingUpdates = false);
@@ -254,7 +292,7 @@ class _AccountPageState extends State<AccountPage> {
                                 style: TextStyle(fontWeight: FontWeight.w700),
                               ),
                               subtitle: Text(
-                                'v$appVersion',
+                                'v${_installedVersion ?? (_versionUnavailable ? '不可用' : '读取中')}',
                                 style: TextStyle(color: subtle),
                               ),
                             ),

@@ -50,8 +50,8 @@ class PatternThumbnailCache {
     final height = record.height;
     if (width < 1 ||
         height < 1 ||
-        width > 104 ||
-        height > 104 ||
+        width > 256 ||
+        height > 256 ||
         record.cells.length != width * height) {
       return null;
     }

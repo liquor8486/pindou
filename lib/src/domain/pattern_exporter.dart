@@ -8,7 +8,12 @@ import 'pattern_sheet.dart';
 class PatternExporter {
   const PatternExporter._();
 
-  static Uint8List render(PatternSheet sheet, {int cellPixels = 34}) {
+  static Uint8List render(
+    PatternSheet sheet, {
+    int cellPixels = 34,
+    bool showColorCodes = true,
+    String? highlightedColorCode,
+  }) {
     final output = img.Image(
       width: sheet.width * cellPixels,
       height: sheet.height * cellPixels,
@@ -22,15 +27,26 @@ class PatternExporter {
         final x = column * cellPixels;
         final y = row * cellPixels;
         if (color != null) {
+          final isHighlighted =
+              highlightedColorCode == null ||
+              color.code == highlightedColorCode;
+          final neutral = highlightedColorCode == null ? 0 : 238;
+          final fill = isHighlighted
+              ? img.ColorRgb8(color.red, color.green, color.blue)
+              : img.ColorRgb8(
+                  ((color.red + neutral * 2) / 3).round(),
+                  ((color.green + neutral * 2) / 3).round(),
+                  ((color.blue + neutral * 2) / 3).round(),
+                );
           img.fillRect(
             output,
             x1: x,
             y1: y,
             x2: x + cellPixels - 1,
             y2: y + cellPixels - 1,
-            color: img.ColorRgb8(color.red, color.green, color.blue),
+            color: fill,
           );
-          if (cellPixels >= 18) {
+          if (showColorCodes && cellPixels >= 18) {
             img.drawString(
               output,
               color.code,

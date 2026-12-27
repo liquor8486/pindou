@@ -524,7 +524,7 @@ class _SummaryCard extends StatelessWidget {
   }
 }
 
-class PatternResultTabs extends StatelessWidget {
+class PatternResultTabs extends StatefulWidget {
   final VoidCallback? onShare;
   const PatternResultTabs({
     this.onShare,
@@ -535,6 +535,23 @@ class PatternResultTabs extends StatelessWidget {
 
   final TabController controller;
   final PatternSheet sheet;
+
+  @override
+  State<PatternResultTabs> createState() => _PatternResultTabsState();
+}
+
+class _PatternResultTabsState extends State<PatternResultTabs> {
+  bool _showColorCodes = false;
+  String? _highlightedColorCode;
+
+  @override
+  void didUpdateWidget(covariant PatternResultTabs oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.sheet != widget.sheet &&
+        !widget.sheet.inventory.containsKey(_highlightedColorCode)) {
+      _highlightedColorCode = null;
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -548,7 +565,7 @@ class PatternResultTabs extends StatelessWidget {
         GlassSurface(
           radius: 20,
           child: TabBar(
-            controller: controller,
+            controller: widget.controller,
             dividerColor: Colors.transparent,
             labelColor: activeColor,
             labelStyle: const TextStyle(fontWeight: FontWeight.w800),
@@ -562,27 +579,15 @@ class PatternResultTabs extends StatelessWidget {
         ),
         const SizedBox(height: 12),
         AnimatedBuilder(
-          animation: controller,
-          builder: (context, _) => controller.index == 0
-              ? Card(
-                  margin: EdgeInsets.zero,
-                  child: Padding(
-                    padding: const EdgeInsets.all(10),
-                    child: SizedBox(
-                      height: 490,
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.circular(16),
-                        child: Center(child: PatternViewer(sheet: sheet)),
-                      ),
-                    ),
-                  ),
-                )
-              : _InventoryList(sheet: sheet),
+          animation: widget.controller,
+          builder: (context, _) => widget.controller.index == 0
+              ? _patternTab(context, activeColor)
+              : _InventoryList(sheet: widget.sheet),
         ),
-        if (onShare != null) ...[
+        if (widget.onShare != null) ...[
           const SizedBox(height: 12),
           OutlinedButton.icon(
-            onPressed: onShare,
+            onPressed: widget.onShare,
             icon: const Icon(Icons.ios_share_rounded),
             label: const Text('导出并分享图纸图片'),
             style: OutlinedButton.styleFrom(
@@ -597,22 +602,131 @@ class PatternResultTabs extends StatelessWidget {
       ],
     );
   }
+
+  Widget _patternTab(BuildContext context, Color activeColor) {
+    final sheet = widget.sheet;
+    final subtle = PinDouTheme.subtleInk(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Card(
+          margin: EdgeInsets.zero,
+          child: Padding(
+            padding: const EdgeInsets.all(10),
+            child: SizedBox(
+              height: 430,
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(16),
+                child: Center(
+                  child: PatternViewer(
+                    sheet: sheet,
+                    showColorCodes: _showColorCodes,
+                    highlightedColorCode: _highlightedColorCode,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+        SwitchListTile.adaptive(
+          key: const Key('pattern-show-color-codes'),
+          contentPadding: const EdgeInsets.symmetric(horizontal: 4),
+          title: const Text(
+            '显示色号',
+            style: TextStyle(fontWeight: FontWeight.w700),
+          ),
+          value: _showColorCodes,
+          onChanged: (value) => setState(() => _showColorCodes = value),
+        ),
+        if (_highlightedColorCode != null)
+          Padding(
+            padding: const EdgeInsets.only(left: 4, bottom: 5),
+            child: Text(
+              '正在突出显示 ${_highlightedColorCode!} · 再点色号可取消',
+              style: TextStyle(color: subtle, fontSize: 12),
+            ),
+          ),
+        SizedBox(
+          height: 58,
+          child: ListView.separated(
+            key: const Key('pattern-color-strip'),
+            scrollDirection: Axis.horizontal,
+            itemCount: sheet.palette.length,
+            separatorBuilder: (_, _) => const SizedBox(width: 7),
+            itemBuilder: (context, index) {
+              final color = sheet.palette[index];
+              final selected = _highlightedColorCode == color.code;
+              return Semantics(
+                button: true,
+                selected: selected,
+                label: '色号 ${color.code}${selected ? '，已选中' : ''}',
+                child: InkWell(
+                  key: Key('pattern-color-${color.code}'),
+                  borderRadius: BorderRadius.circular(14),
+                  onTap: () => setState(
+                    () => _highlightedColorCode = selected ? null : color.code,
+                  ),
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 140),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 9,
+                      vertical: 6,
+                    ),
+                    decoration: BoxDecoration(
+                      color: selected
+                          ? activeColor.withValues(alpha: .13)
+                          : Colors.transparent,
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(
+                        color: selected ? activeColor : Colors.transparent,
+                      ),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        PerlerBeadSwatch(color: color.color, size: 27),
+                        const SizedBox(width: 5),
+                        Text(
+                          color.code,
+                          style: TextStyle(
+                            color: subtle,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
+      ],
+    );
+  }
 }
 
 class PatternViewer extends StatelessWidget {
   const PatternViewer({
     required this.sheet,
     this.transformationController,
+    this.showColorCodes = false,
+    this.highlightedColorCode,
     super.key,
   });
   final PatternSheet sheet;
   final TransformationController? transformationController;
+  final bool showColorCodes;
+  final String? highlightedColorCode;
 
   @override
   Widget build(BuildContext context) {
     return _PatternPreviewImage(
       sheet: sheet,
       transformationController: transformationController,
+      showColorCodes: showColorCodes,
+      highlightedColorCode: highlightedColorCode,
     );
   }
 }
@@ -621,10 +735,14 @@ class _PatternPreviewImage extends StatefulWidget {
   const _PatternPreviewImage({
     required this.sheet,
     this.transformationController,
+    required this.showColorCodes,
+    this.highlightedColorCode,
   });
 
   final PatternSheet sheet;
   final TransformationController? transformationController;
+  final bool showColorCodes;
+  final String? highlightedColorCode;
 
   @override
   State<_PatternPreviewImage> createState() => _PatternPreviewImageState();
@@ -639,17 +757,25 @@ class _PatternPreviewImageState extends State<_PatternPreviewImage> {
   @override
   void initState() {
     super.initState();
-    _previewFuture = renderPatternPreview(widget.sheet);
+    _previewFuture = _render();
   }
 
   @override
   void didUpdateWidget(covariant _PatternPreviewImage oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.sheet != oldWidget.sheet) {
+    if (widget.sheet != oldWidget.sheet ||
+        widget.showColorCodes != oldWidget.showColorCodes ||
+        widget.highlightedColorCode != oldWidget.highlightedColorCode) {
       _transform.value = Matrix4.identity();
-      _previewFuture = renderPatternPreview(widget.sheet);
+      _previewFuture = _render();
     }
   }
+
+  Future<Uint8List> _render() => renderPatternPreview(
+    widget.sheet,
+    showColorCodes: widget.showColorCodes,
+    highlightedColorCode: widget.highlightedColorCode,
+  );
 
   @override
   void dispose() {

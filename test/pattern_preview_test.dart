@@ -36,11 +36,75 @@ void main() {
     expect(TransparencyCheckerboard.darkCell, const Color(0xFFB8BCC2));
   });
 
-  test('preview PNG matches the existing labeled export raster', () async {
-    final sheet = _sheet();
-    final preview = await renderPatternPreview(sheet);
-    final exported = PatternExporter.render(sheet, cellPixels: 44);
-    expect(preview, orderedEquals(exported));
+  test(
+    'preview hides color codes by default while export keeps them',
+    () async {
+      final sheet = _sheet();
+      final preview = await renderPatternPreview(sheet);
+      final unlabeled = PatternExporter.render(
+        sheet,
+        cellPixels: 44,
+        showColorCodes: false,
+      );
+      final exported = PatternExporter.render(sheet, cellPixels: 44);
+      expect(preview, orderedEquals(unlabeled));
+      expect(preview, isNot(orderedEquals(exported)));
+    },
+  );
+
+  test(
+    'highlight preview fades other colors without changing export',
+    () async {
+      final sheet = _sheet();
+      final preview = img.decodePng(
+        await renderPatternPreview(sheet, highlightedColorCode: 'B2'),
+      )!;
+      final export = img.decodePng(PatternExporter.render(sheet))!;
+
+      expect(
+        preview.getPixel(10, 10).r,
+        greaterThan(export.getPixel(10, 10).r),
+      );
+      expect(preview.getPixel(60, 10).g, export.getPixel(60, 10).g);
+    },
+  );
+
+  testWidgets('color strip toggles a highlight and code display starts off', (
+    tester,
+  ) async {
+    final controller = TabController(length: 2, vsync: const TestVSync());
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: ListView(
+            children: [
+              PatternResultTabs(controller: controller, sheet: _sheet()),
+            ],
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final codeSwitch = tester.widget<Switch>(
+      find.descendant(
+        of: find.byKey(const Key('pattern-show-color-codes')),
+        matching: find.byType(Switch),
+      ),
+    );
+    expect(codeSwitch.value, isFalse);
+    expect(find.textContaining('正在突出显示'), findsNothing);
+
+    final colorA1 = find.byKey(const Key('pattern-color-A1'));
+    await tester.ensureVisible(colorA1);
+    await tester.pumpAndSettle();
+    await tester.tap(colorA1);
+    await tester.pump();
+    expect(find.text('正在突出显示 A1 · 再点色号可取消'), findsOneWidget);
+    await tester.tap(colorA1);
+    await tester.pump();
+    expect(find.textContaining('正在突出显示'), findsNothing);
   });
 
   test(
@@ -62,37 +126,40 @@ void main() {
     },
   );
 
-  testWidgets(
-    'rectangular preview keeps the original width-to-height ratio',
-    (tester) async {
-      final coral = _color('A1', 235, 90, 70);
-      final sheet = PatternSheet(
-        width: 3,
-        height: 2,
-        cells: [coral, coral, null, coral, null, coral],
-        palette: [coral],
-      );
-      await tester.runAsync(() => renderPatternPreview(sheet));
-      await tester.pumpWidget(
-        MaterialApp(
-          home: Scaffold(
-            body: Center(
-              child: SizedBox(
-                width: 300,
-                height: 300,
-                child: PatternViewer(sheet: sheet),
-              ),
+  testWidgets('rectangular preview keeps the original width-to-height ratio', (
+    tester,
+  ) async {
+    final coral = _color('A1', 235, 90, 70);
+    final sheet = PatternSheet(
+      width: 3,
+      height: 2,
+      cells: [coral, coral, null, coral, null, coral],
+      palette: [coral],
+    );
+    await tester.runAsync(() => renderPatternPreview(sheet));
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Center(
+            child: SizedBox(
+              width: 300,
+              height: 300,
+              child: PatternViewer(sheet: sheet),
             ),
           ),
         ),
-      );
-      await tester.pumpAndSettle();
-      final image = tester.widget<Image>(find.byKey(const Key('pattern-preview-image')));
-      expect(image.fit, BoxFit.contain);
-      final size = tester.getSize(find.byKey(const Key('pattern-preview-canvas')));
-      expect(size.width / size.height, closeTo(1.5, .001));
-    },
-  );
+      ),
+    );
+    await tester.pumpAndSettle();
+    final image = tester.widget<Image>(
+      find.byKey(const Key('pattern-preview-image')),
+    );
+    expect(image.fit, BoxFit.contain);
+    final size = tester.getSize(
+      find.byKey(const Key('pattern-preview-canvas')),
+    );
+    expect(size.width / size.height, closeTo(1.5, .001));
+  });
 
   testWidgets(
     'pattern preview remains an image through max zoom and resets on double tap',
@@ -234,12 +301,16 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
-          body: Center(
-            child: SizedBox(
-              width: 360,
-              height: 600,
-              child: PatternResultTabs(controller: controller, sheet: _sheet()),
-            ),
+          body: ListView(
+            children: [
+              SizedBox(
+                width: 360,
+                child: PatternResultTabs(
+                  controller: controller,
+                  sheet: _sheet(),
+                ),
+              ),
+            ],
           ),
         ),
       ),

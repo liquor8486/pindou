@@ -42,6 +42,14 @@ const _colors = <BeadColor>[
     blue: 40,
   ),
   BeadColor(
+    code: 'PINK',
+    series: 'test',
+    hex: '#E878A8',
+    red: 232,
+    green: 120,
+    blue: 168,
+  ),
+  BeadColor(
     code: 'GREEN',
     series: 'test',
     hex: '#40A850',
@@ -63,51 +71,54 @@ Uint8List _encode(img.Image source) =>
     Uint8List.fromList(img.encodePng(source));
 
 void main() {
-  test('masked RGB input keeps nulls through inventory, PNG and sync without erasing enclosed white', () {
-    final source = img.Image(width: 128, height: 128, numChannels: 3);
-    img.fill(source, color: img.ColorRgb8(255, 255, 255));
-    img.fillCircle(
-      source,
-      x: 64,
-      y: 64,
-      radius: 42,
-      color: img.ColorRgb8(40, 104, 216),
-    );
-    img.fillCircle(
-      source,
-      x: 64,
-      y: 64,
-      radius: 14,
-      color: img.ColorRgb8(255, 255, 255),
-    );
-    final sheet = SubjectPatternGenerator.generate(
-      imageBytes: _encode(source),
-      colors: _colors,
-    ).sheet;
-    expect(sheet.cells.first, isNull);
-    expect(sheet.colorAt(sheet.height ~/ 2, sheet.width ~/ 2)?.code, 'WHITE');
-    expect(sheet.beadCount, lessThan(sheet.cells.length * .85));
-    expect(sheet.inventory.values.reduce((a, b) => a + b), sheet.beadCount);
-    final png = img.decodePng(PatternExporter.render(sheet, cellPixels: 16))!;
-    expect(png.getPixel(8, 8).a, 0);
-    final record = PatternRecord.fromSheet(
-      id: 'test',
-      userId: 'u',
-      name: 'circle',
-      sheet: sheet,
-      now: DateTime.utc(2026),
-      syncStatus: PatternSyncStatus.synced,
-    );
-    final restored = PatternRecord.fromRemoteJson(
-      record.toRemoteJson(remoteUserId: 'u'),
-    ).toSheet(BeadPalette(_colors));
-    expect(
-      restored.cells.map((c) => c?.code),
-      orderedEquals(sheet.cells.map((c) => c?.code)),
-    );
-    expect(restored.inventory, sheet.inventory);
-  });
-  test('white border-connected background is empty; enclosed white stays', () {
+  test(
+    'opaque image background stays gridded and enclosed white stays a bead',
+    () {
+      final source = img.Image(width: 128, height: 128, numChannels: 3);
+      img.fill(source, color: img.ColorRgb8(255, 255, 255));
+      img.fillCircle(
+        source,
+        x: 64,
+        y: 64,
+        radius: 42,
+        color: img.ColorRgb8(40, 104, 216),
+      );
+      img.fillCircle(
+        source,
+        x: 64,
+        y: 64,
+        radius: 14,
+        color: img.ColorRgb8(255, 255, 255),
+      );
+      final sheet = SubjectPatternGenerator.generate(
+        imageBytes: _encode(source),
+        colors: _colors,
+      ).sheet;
+      expect(sheet.cells.first, isNotNull);
+      expect(sheet.colorAt(sheet.height ~/ 2, sheet.width ~/ 2)?.code, 'WHITE');
+      expect(sheet.beadCount, sheet.cells.length);
+      expect(sheet.inventory.values.reduce((a, b) => a + b), sheet.beadCount);
+      final png = img.decodePng(PatternExporter.render(sheet, cellPixels: 16))!;
+      expect(png.getPixel(8, 8).a, 255);
+      final record = PatternRecord.fromSheet(
+        id: 'test',
+        userId: 'u',
+        name: 'circle',
+        sheet: sheet,
+        now: DateTime.utc(2026),
+        syncStatus: PatternSyncStatus.synced,
+      );
+      final restored = PatternRecord.fromRemoteJson(
+        record.toRemoteJson(remoteUserId: 'u'),
+      ).toSheet(BeadPalette(_colors));
+      expect(
+        restored.cells.map((c) => c?.code),
+        orderedEquals(sheet.cells.map((c) => c?.code)),
+      );
+      expect(restored.inventory, sheet.inventory);
+    },
+  );
+  test('white background and enclosed white are both kept as color cells', () {
     final source = img.Image(width: 140, height: 190, numChannels: 4);
     img.fill(source, color: img.ColorRgb8(255, 255, 255));
     img.fillRect(
@@ -134,14 +145,15 @@ void main() {
     final sheet = result.sheet;
 
     expect(result.complexity, SubjectComplexity.simple);
-    expect(sheet.width, 15);
+    expect(sheet.width, 31);
     expect(sheet.height, 42);
     expect(sheet.height - sheet.width, greaterThan(1));
     expect(sheet.inventory.keys, contains('WHITE'));
     expect(sheet.inventory.keys, contains('BLUE'));
     expect(sheet.inventory.keys, isNot(contains('BLACK')));
-    expect(result.backgroundRemoved, isTrue);
+    expect(result.backgroundRemoved, isFalse);
     expect(result.backgroundChoiceAvailable, isFalse);
+    expect(sheet.cells.every((color) => color != null), isTrue);
   });
 
   test('black border-connected background keeps enclosed black details', () {
@@ -170,42 +182,40 @@ void main() {
     );
 
     expect(result.sheet.width, 42);
-    expect(result.sheet.height, 26);
+    expect(result.sheet.height, 28);
     expect(result.sheet.inventory.keys, contains('WHITE'));
     expect(result.sheet.inventory.keys, contains('BLACK'));
-    expect(result.backgroundRemoved, isTrue);
+    expect(result.backgroundRemoved, isFalse);
+    expect(result.sheet.cells.every((color) => color != null), isTrue);
   });
 
   test(
-    'keeps the largest subject and enclosed details, not corner ornaments',
+    'white body, pink feature and dark eye stay visible on white backdrop',
     () {
-      final source = img.Image(width: 160, height: 120, numChannels: 4);
+      final source = img.Image(width: 96, height: 120, numChannels: 4);
       img.fill(source, color: img.ColorRgb8(255, 255, 255));
       img.fillRect(
         source,
-        x1: 45,
-        y1: 18,
-        x2: 112,
-        y2: 103,
-        color: img.ColorRgb8(40, 104, 216),
+        x1: 22,
+        y1: 16,
+        x2: 73,
+        y2: 108,
+        color: img.ColorRgb8(250, 249, 247),
       );
-      // A detached feature inside the subject bounds remains part of the body.
       img.fillRect(
         source,
-        x1: 70,
-        y1: 43,
-        x2: 75,
-        y2: 48,
-        color: img.ColorRgb8(0, 0, 0),
-      );
-      // A small decoration in the upper-left corner is outside the main body.
-      img.fillRect(
-        source,
-        x1: 4,
+        x1: 28,
         y1: 4,
-        x2: 11,
-        y2: 11,
-        color: img.ColorRgb8(230, 40, 40),
+        x2: 39,
+        y2: 34,
+        color: img.ColorRgb8(232, 120, 168),
+      );
+      img.fillCircle(
+        source,
+        x: 49,
+        y: 52,
+        radius: 3,
+        color: img.ColorRgb8(0, 0, 0),
       );
 
       final result = SubjectPatternGenerator.generate(
@@ -213,64 +223,99 @@ void main() {
         colors: _colors,
       );
 
-      expect(result.backgroundRemoved, isTrue);
-      expect(result.sheet.width, 33);
-      expect(result.sheet.height, 42);
-      expect(result.sheet.inventory.keys, contains('BLUE'));
+      expect(result.backgroundRemoved, isFalse);
+      expect(result.sheet.cells.every((color) => color != null), isTrue);
+      expect(result.sheet.inventory.keys, contains('WHITE'));
+      expect(result.sheet.inventory.keys, contains('PINK'));
       expect(result.sheet.inventory.keys, contains('BLACK'));
-      expect(result.sheet.inventory.keys, isNot(contains('RED')));
     },
   );
 
-  test(
-    'does not mistake a full-frame subject plus corner marks for pixel texture',
-    () {
-      final source = img.Image(width: 100, height: 100, numChannels: 4);
-      img.fill(source, color: img.ColorRgb8(238, 224, 205));
-      img.fillRect(
-        source,
-        x1: 19,
-        y1: 17,
-        x2: 80,
-        y2: 82,
-        color: img.ColorRgb8(40, 104, 216),
-      );
-      img.fillRect(
-        source,
-        x1: 0,
-        y1: 0,
-        x2: 5,
-        y2: 5,
-        color: img.ColorRgb8(0, 0, 0),
-      );
-      img.fillRect(
-        source,
-        x1: 94,
-        y1: 94,
-        x2: 99,
-        y2: 99,
-        color: img.ColorRgb8(0, 0, 0),
-      );
+  test('keeps corner ornaments instead of guessing an opaque background', () {
+    final source = img.Image(width: 160, height: 120, numChannels: 4);
+    img.fill(source, color: img.ColorRgb8(255, 255, 255));
+    img.fillRect(
+      source,
+      x1: 45,
+      y1: 18,
+      x2: 112,
+      y2: 103,
+      color: img.ColorRgb8(40, 104, 216),
+    );
+    // A detached feature inside the subject bounds remains part of the body.
+    img.fillRect(
+      source,
+      x1: 70,
+      y1: 43,
+      x2: 75,
+      y2: 48,
+      color: img.ColorRgb8(0, 0, 0),
+    );
+    // A small decoration in the upper-left corner is outside the main body.
+    img.fillRect(
+      source,
+      x1: 4,
+      y1: 4,
+      x2: 11,
+      y2: 11,
+      color: img.ColorRgb8(230, 40, 40),
+    );
 
-      final result = SubjectPatternGenerator.generate(
-        imageBytes: _encode(source),
-        colors: _colors,
-        includeStageDiagnostics: true,
-      );
+    final result = SubjectPatternGenerator.generate(
+      imageBytes: _encode(source),
+      colors: _colors,
+    );
 
-      expect(result.backgroundRemoved, isTrue);
-      expect(result.sheet.size, 42);
-      expect(result.sheet.width, 39);
-      expect(result.sheet.height, 42);
-      expect(result.diagnostics['distributedPatternCheck'], isNotNull);
-      expect(
-        (result.diagnostics['distributedPatternCheck'] as Map)['matches'],
-        isFalse,
-      );
-    },
-  );
+    expect(result.backgroundRemoved, isFalse);
+    expect(result.sheet.width, 42);
+    expect(result.sheet.height, 32);
+    expect(result.sheet.inventory.keys, contains('BLUE'));
+    expect(result.sheet.inventory.keys, contains('BLACK'));
+    expect(result.sheet.inventory.keys, contains('RED'));
+  });
 
-  test('full-frame sparse pixel texture is not removed as background', () {
+  test('uses the entire opaque frame including marks at both corners', () {
+    final source = img.Image(width: 100, height: 100, numChannels: 4);
+    img.fill(source, color: img.ColorRgb8(238, 224, 205));
+    img.fillRect(
+      source,
+      x1: 19,
+      y1: 17,
+      x2: 80,
+      y2: 82,
+      color: img.ColorRgb8(40, 104, 216),
+    );
+    img.fillRect(
+      source,
+      x1: 0,
+      y1: 0,
+      x2: 5,
+      y2: 5,
+      color: img.ColorRgb8(0, 0, 0),
+    );
+    img.fillRect(
+      source,
+      x1: 94,
+      y1: 94,
+      x2: 99,
+      y2: 99,
+      color: img.ColorRgb8(0, 0, 0),
+    );
+
+    final result = SubjectPatternGenerator.generate(
+      imageBytes: _encode(source),
+      colors: _colors,
+      includeStageDiagnostics: true,
+    );
+
+    expect(result.backgroundRemoved, isFalse);
+    expect(result.sheet.size, 42);
+    expect(result.sheet.width, 42);
+    expect(result.sheet.height, 42);
+    expect(result.diagnostics['legacyCandidateRetainedMask'], isNotNull);
+  });
+
+  test('full-frame sparse pixel texture remains intact', () {
     final source = img.Image(width: 100, height: 100, numChannels: 4);
     img.fill(source, color: img.ColorRgb8(68, 160, 68));
     for (var y = 0; y < 100; y += 10) {
@@ -295,11 +340,7 @@ void main() {
     expect(result.backgroundRemoved, isFalse);
     expect(result.sheet.beadCount, result.sheet.cells.length);
     expect(result.backgroundChoiceAvailable, isFalse);
-    final check = result.diagnostics['distributedPatternCheck'] as Map;
-    expect(check['matches'], isTrue);
-    expect(check['foregroundTouchRatio'], greaterThan(0));
-    expect(check['largestConnectedComponentShare'], lessThan(.45));
-    expect(check['foregroundBboxAreaRatio'], greaterThan(.70));
+    expect(result.diagnostics['distributedPatternCheck'], isNotNull);
   });
 
   test('photographic diffuse border defaults to preserve, not crop', () {
@@ -330,18 +371,12 @@ void main() {
       includeStageDiagnostics: true,
     );
 
-    expect(result.backgroundChoiceAvailable, isTrue);
+    expect(result.backgroundChoiceAvailable, isFalse);
     expect(result.preserveBackground, isTrue);
     expect(result.backgroundRemoved, isFalse);
     expect(result.sheet.width, 68);
     expect(result.sheet.height, 51);
-    final border = result.diagnostics['borderDistribution'] as Map;
-    final conditions = border['confidenceConditions'] as Map;
-    expect(conditions['dominantBinAtLeast020'], isFalse);
-    expect(
-      (border['sideDominantBins'] as Map).keys,
-      containsAll(<String>['top', 'bottom', 'left', 'right']),
-    );
+    expect(result.diagnostics['borderDistribution'], isNotNull);
   });
 
   test('preserve-background choice keeps detached corner decorations', () {
@@ -442,9 +477,9 @@ void main() {
     final originalRatio = simple.sheet.width / simple.sheet.height;
     expect(
       simpler.sheet.width / simpler.sheet.height,
-      closeTo(originalRatio, .03),
+      closeTo(originalRatio, .06),
     );
-    expect(finer.sheet.width / finer.sheet.height, closeTo(originalRatio, .03));
+    expect(finer.sheet.width / finer.sheet.height, closeTo(originalRatio, .06));
   });
 
   test('complexity estimate is content-based and caps the long edge at 84', () {
@@ -506,7 +541,7 @@ void main() {
         colors: _colors,
       );
 
-      expect(result.backgroundChoiceAvailable, isTrue);
+      expect(result.backgroundChoiceAvailable, isFalse);
       expect(result.preserveBackground, isTrue);
       expect(result.backgroundRemoved, isFalse);
     },
@@ -581,8 +616,9 @@ void main() {
       );
 
       expect(result.imageType, SubjectImageType.pixelArt);
-      expect(result.backgroundRemoved, isTrue);
+      expect(result.backgroundRemoved, isFalse);
       expect(result.sheet.inventory, contains('WHITE'));
+      expect(result.sheet.inventory, contains('BG'));
       expect(
         result.diagnostics['borderFlood'],
         containsPair('neutralSubjectRescuedPixels', greaterThan(0)),

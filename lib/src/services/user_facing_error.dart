@@ -8,10 +8,26 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 /// Raw SDK messages can contain English, schema internals, or transport data.
 String userFacingError(Object error, {String fallback = '操作失败，请稍后重试。'}) {
   if (error is PostgrestException) {
+    final diagnostic =
+        '${error.message} ${error.details ?? ''} ${error.hint ?? ''}'
+            .toLowerCase();
     switch (error.code) {
       case 'PGRST204':
       case '42703':
-        return '云端图纸数据结构缺少必要字段（如高度），作品已保存在本机；请升级云端数据库后重试同步。';
+        for (final entry in const <String, String>{
+          'height': '高度',
+          'width': '宽度',
+          'grid_size': '兼容网格尺寸',
+          'cells': '格子数据',
+          'color_counts': '用量数据',
+          'user_id': '账号归属',
+        }.entries) {
+          if (diagnostic.contains("'${entry.key}'") ||
+              diagnostic.contains('"${entry.key}"')) {
+            return '云端图纸表缺少「${entry.value}」字段，请执行 v0.4.4 云端迁移 SQL 后重试；作品已保存在本机。';
+          }
+        }
+        return '云端图纸表缺少 v0.4.4 所需字段，请执行云端迁移 SQL 后重试；作品已保存在本机。';
       case 'PGRST205':
       case '42P01':
         return '云端图纸表尚未就绪，作品已保存在本机；请完成数据库升级后重试同步。';
@@ -20,6 +36,17 @@ String userFacingError(Object error, {String fallback = '操作失败，请稍�
       case '23505':
         return '云端已有相同记录，请刷新图纸列表后重试。';
       case '23514':
+        if (diagnostic.contains('patterns_grid_size_check') ||
+            diagnostic.contains('patterns_grid_size_range')) {
+          return '云端仍限制旧网格尺寸（29、52、104），78×78 自由画布无法同步；请执行 v0.4.4 云端迁移 SQL。作品已保存在本机。';
+        }
+        if (diagnostic.contains('patterns_width_range')) {
+          return '云端图纸宽度范围仍未升级到 256 格，请执行 v0.4.4 云端迁移 SQL。作品已保存在本机。';
+        }
+        if (diagnostic.contains('patterns_height_range')) {
+          return '云端图纸高度范围仍未升级到 256 格，请执行 v0.4.4 云端迁移 SQL。作品已保存在本机。';
+        }
+        return '云端拒绝了图纸尺寸或格子数量约束，请执行 v0.4.4 云端迁移 SQL 并重试；作品已保存在本机。';
       case '22P02':
         return '图纸数据格式不符合云端要求，请更新应用后重试。';
       default:

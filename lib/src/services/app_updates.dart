@@ -4,11 +4,11 @@ import 'dart:io';
 
 import 'package:crypto/crypto.dart';
 import 'package:http/http.dart' as http;
+import 'package:package_info_plus/package_info_plus.dart';
 import 'package:pub_semver/pub_semver.dart';
 
 import 'user_facing_error.dart';
 
-const appVersion = '0.4.1';
 const updateTimeout = Duration(seconds: 20);
 const updateDownloadTimeout = Duration(seconds: 45);
 final repositoryUri = Uri.https('github.com', '/liquor8486/pindou');
@@ -23,6 +23,10 @@ final _apiUri = Uri.https(
   'api.github.com',
   '/repos/liquor8486/pindou/releases/latest',
 );
+
+/// Reads the installed package version from Android/Windows package metadata.
+Future<String> readInstalledAppVersion() async =>
+    (await PackageInfo.fromPlatform()).version;
 
 class UpdateCheckException implements Exception {
   const UpdateCheckException(this.reason);
@@ -95,7 +99,7 @@ Future<http.Response> _request(
         )
         ..followRedirects = false
         ..headers['Accept'] = head ? 'text/html' : 'application/vnd.github+json'
-        ..headers['User-Agent'] = 'PinDou/$appVersion';
+        ..headers['User-Agent'] = 'PinDou';
 
   return client
       .send(request)
@@ -224,7 +228,7 @@ Future<void> _downloadAssetFromSource({
     }),
   );
   final request = http.AbortableRequest('GET', uri, abortTrigger: abort.future)
-    ..headers['User-Agent'] = 'PinDou/$appVersion';
+    ..headers['User-Agent'] = 'PinDou';
   final response = await client.send(request).timeout(timeout);
   if (cancellation.isCancelled) throw const UpdateDownloadCancelled();
   if (response.statusCode != 200) {
@@ -329,7 +333,7 @@ Future<File> downloadAndVerifyReleaseAsset({
     final sumsResponse = await client
         .get(
           latestAssetUri('SHA256SUMS.txt'),
-          headers: {'User-Agent': 'PinDou/$appVersion'},
+          headers: {'User-Agent': 'PinDou'},
         )
         .timeout(timeout);
     if (cancellation.isCancelled) throw const UpdateDownloadCancelled();

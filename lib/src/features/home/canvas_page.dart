@@ -938,8 +938,17 @@ class _CanvasDimensionsDialogState extends State<_CanvasDimensionsDialog> {
       FilledButton(
         onPressed: () {
           final w = int.tryParse(width.text), h = int.tryParse(height.text);
-          if (w == null || h == null || w < 1 || h < 1 || w > 104 || h > 104) {
-            showAppNotice(context, '宽和高需为 1–104 颗。', kind: NoticeKind.error);
+          if (w == null ||
+              h == null ||
+              w < 1 ||
+              h < 1 ||
+              w > FreeCanvasConfig.maxDimension ||
+              h > FreeCanvasConfig.maxDimension) {
+            showAppNotice(
+              context,
+              '宽和高需为 1–${FreeCanvasConfig.maxDimension} 颗。',
+              kind: NoticeKind.error,
+            );
             return;
           }
           Navigator.pop(context, (w, h));
