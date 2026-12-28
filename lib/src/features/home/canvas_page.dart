@@ -728,11 +728,23 @@ class _CanvasSetupState extends State<_CanvasSetup> {
               child: Row(
                 children: [
                   Expanded(
-                    child: Text(
-                      '画布设置',
-                      style: theme.textTheme.headlineSmall?.copyWith(
-                        fontWeight: FontWeight.w700,
-                      ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          '画布设置',
+                          style: theme.textTheme.headlineSmall?.copyWith(
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          '选择板型与尺寸，实时预览可用豆位',
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: PinDouTheme.subtleInk(context),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                   IconButton(
@@ -747,68 +759,147 @@ class _CanvasSetupState extends State<_CanvasSetup> {
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(22, 8, 22, 16),
                 children: [
-                  SegmentedButton<CanvasShape>(
-                    showSelectedIcon: false,
-                    segments: [
-                      for (final shape in CanvasShape.values)
-                        ButtonSegment(
-                          value: shape,
-                          icon: Icon(shape.icon),
-                          label: Text(shape.label),
-                        ),
-                    ],
-                    selected: {value.shape},
-                    onSelectionChanged: (s) =>
-                        setState(() => value = value.copyWith(shape: s.first)),
+                  const _CanvasSectionLabel(
+                    title: '选择板型',
+                    subtitle: '不同形状会自动调整可落豆区域',
                   ),
-                  const SizedBox(height: 14),
-                  Container(
-                    height: 112,
-                    decoration: BoxDecoration(
-                      color: scheme.surfaceContainerLow,
-                      borderRadius: BorderRadius.circular(20),
-                      border: Border.all(
-                        color: scheme.outlineVariant.withValues(alpha: .6),
-                      ),
-                    ),
-                    child: CustomPaint(painter: _ShapePreview(value)),
-                  ),
-                  Card(
+                  const SizedBox(height: 9),
+                  GlassSurface(
+                    radius: 22,
                     child: Padding(
-                      padding: const EdgeInsets.all(15),
+                      padding: const EdgeInsets.all(7),
                       child: Row(
                         children: [
-                          const Icon(Icons.grid_on),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
+                          for (final shape in CanvasShape.values)
+                            Expanded(
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 3,
+                                ),
+                                child: _CanvasShapeOption(
+                                  key: ValueKey('canvas-shape-${shape.name}'),
+                                  shape: shape,
+                                  selected: value.shape == shape,
+                                  onTap: () => setState(
+                                    () => value = value.copyWith(shape: shape),
+                                  ),
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 13),
+                  GlassSurface(
+                    radius: 26,
+                    tint: PinDouTheme.coral.withValues(alpha: .12),
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(14, 13, 14, 14),
+                      child: Column(
+                        children: [
+                          Row(
+                            children: [
+                              Icon(
+                                Icons.visibility_outlined,
+                                size: 18,
+                                color: scheme.primary,
+                              ),
+                              const SizedBox(width: 7),
+                              Text(
+                                '实时预览',
+                                style: theme.textTheme.titleSmall?.copyWith(
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              const Spacer(),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 5,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: scheme.primary.withValues(alpha: .09),
+                                  borderRadius: BorderRadius.circular(999),
+                                ),
+                                child: Text(
                                   '${value.shape.label}拼豆板',
-                                  style: theme.textTheme.titleMedium,
-                                ),
-                                Text(
-                                  '宽 ${value.width} 颗 · 高 ${value.height} 颗',
-                                  style: theme.textTheme.bodyMedium,
-                                ),
-                                Text(
-                                  '有效豆位  ${value.validBeads} 颗',
-                                  style: theme.textTheme.titleSmall?.copyWith(
+                                  style: theme.textTheme.labelSmall?.copyWith(
+                                    color: scheme.primary,
                                     fontWeight: FontWeight.w700,
                                   ),
                                 ),
-                              ],
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 10),
+                          Container(
+                            height: 112,
+                            decoration: BoxDecoration(
+                              color: scheme.surface.withValues(alpha: .58),
+                              borderRadius: BorderRadius.circular(18),
+                              border: Border.all(
+                                color: scheme.outlineVariant.withValues(
+                                  alpha: .48,
+                                ),
+                              ),
                             ),
+                            child: CustomPaint(
+                              painter: _ShapePreview(
+                                value,
+                                dotColor: scheme.primary.withValues(alpha: .72),
+                                boardColor: scheme.primary.withValues(
+                                  alpha: .055,
+                                ),
+                                outlineColor: scheme.primary.withValues(
+                                  alpha: .25,
+                                ),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: _CanvasMetric(
+                                  icon: Icons.grid_4x4_rounded,
+                                  label: '画布尺寸',
+                                  value: '${value.width} × ${value.height} 颗',
+                                ),
+                              ),
+                              Container(
+                                width: 1,
+                                height: 34,
+                                margin: const EdgeInsets.symmetric(
+                                  horizontal: 11,
+                                ),
+                                color: scheme.outlineVariant.withValues(
+                                  alpha: .55,
+                                ),
+                              ),
+                              Expanded(
+                                child: _CanvasMetric(
+                                  icon: Icons.radio_button_checked_rounded,
+                                  label: '有效豆位',
+                                  value: '${value.validBeads} 颗',
+                                ),
+                              ),
+                            ],
                           ),
                         ],
                       ),
                     ),
                   ),
+                  const SizedBox(height: 15),
                   Row(
                     children: [
                       Expanded(
-                        child: Text('常用尺寸', style: theme.textTheme.titleMedium),
+                        child: Text(
+                          '常用尺寸',
+                          style: theme.textTheme.titleMedium?.copyWith(
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
                       ),
                       TextButton.icon(
                         onPressed: dimensions,
@@ -886,6 +977,147 @@ class _CanvasSetupState extends State<_CanvasSetup> {
           ],
         ),
       ),
+    );
+  }
+}
+
+class _CanvasSectionLabel extends StatelessWidget {
+  const _CanvasSectionLabel({required this.title, required this.subtitle});
+
+  final String title;
+  final String subtitle;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          title,
+          style: theme.textTheme.titleSmall?.copyWith(
+            fontWeight: FontWeight.w800,
+          ),
+        ),
+        const SizedBox(height: 2),
+        Text(
+          subtitle,
+          style: theme.textTheme.bodySmall?.copyWith(
+            color: PinDouTheme.subtleInk(context),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _CanvasShapeOption extends StatelessWidget {
+  const _CanvasShapeOption({
+    required this.shape,
+    required this.selected,
+    required this.onTap,
+    super.key,
+  });
+
+  final CanvasShape shape;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final radius = BorderRadius.circular(17);
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: '${shape.label}画布',
+      child: InkWell(
+        borderRadius: radius,
+        onTap: onTap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 160),
+          curve: Curves.easeOutCubic,
+          height: 68,
+          decoration: BoxDecoration(
+            color: selected
+                ? scheme.primary.withValues(alpha: .13)
+                : scheme.surface.withValues(alpha: .16),
+            borderRadius: radius,
+            border: Border.all(
+              color: selected
+                  ? scheme.primary.withValues(alpha: .45)
+                  : scheme.outlineVariant.withValues(alpha: .30),
+              width: selected ? 1.3 : 1,
+            ),
+          ),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(
+                shape.icon,
+                size: 21,
+                color: selected ? scheme.primary : scheme.onSurfaceVariant,
+              ),
+              const SizedBox(height: 4),
+              Text(
+                shape.label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                  color: selected ? scheme.primary : scheme.onSurface,
+                  fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _CanvasMetric extends StatelessWidget {
+  const _CanvasMetric({
+    required this.icon,
+    required this.label,
+    required this.value,
+  });
+
+  final IconData icon;
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return Row(
+      children: [
+        Icon(icon, size: 19, color: scheme.primary),
+        const SizedBox(width: 7),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                label,
+                style: theme.textTheme.labelSmall?.copyWith(
+                  color: PinDouTheme.subtleInk(context),
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                value,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.labelLarge?.copyWith(
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }
@@ -1053,20 +1285,63 @@ class _SeriesPickerState extends State<_SeriesPicker> {
 }
 
 class _ShapePreview extends CustomPainter {
-  const _ShapePreview(this.config);
+  const _ShapePreview(
+    this.config, {
+    required this.dotColor,
+    required this.boardColor,
+    required this.outlineColor,
+  });
+
   final FreeCanvasConfig config;
+  final Color dotColor;
+  final Color boardColor;
+  final Color outlineColor;
+
   @override
   void paint(Canvas canvas, Size size) {
     final step =
-        math.min(size.width / config.width, size.height / config.height) * .8;
+        math.min(size.width / config.width, size.height / config.height) * .84;
     final board = Size(config.width * step, config.height * step),
         origin = Offset(
           (size.width - board.width) / 2,
           (size.height - board.height) / 2,
         );
-    final dot = Paint()..color = const Color(0xff89998d);
-    for (int y = 0; y < config.height; y++) {
-      for (int x = 0; x < config.width; x++) {
+    final bounds = origin & board;
+    final shapePath = Path();
+    switch (config.shape) {
+      case CanvasShape.square:
+        shapePath.addRRect(
+          RRect.fromRectAndRadius(bounds, Radius.circular(step * .30)),
+        );
+      case CanvasShape.circle:
+        shapePath.addOval(bounds);
+      case CanvasShape.hexagon:
+        shapePath
+          ..moveTo(bounds.center.dx, bounds.top + bounds.height * .125)
+          ..lineTo(bounds.right, bounds.top + bounds.height * .25)
+          ..lineTo(bounds.right, bounds.bottom - bounds.height * .25)
+          ..lineTo(bounds.center.dx, bounds.bottom - bounds.height * .125)
+          ..lineTo(bounds.left, bounds.bottom - bounds.height * .25)
+          ..lineTo(bounds.left, bounds.top + bounds.height * .25)
+          ..close();
+    }
+    canvas.drawPath(shapePath, Paint()..color = boardColor);
+    canvas.drawPath(
+      shapePath,
+      Paint()
+        ..color = outlineColor
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.1,
+    );
+
+    // Keep the preview readable and inexpensive for large custom boards.
+    final stride = math.max(
+      1,
+      (math.max(config.width, config.height) / 90).ceil(),
+    );
+    final dot = Paint()..color = dotColor;
+    for (int y = 0; y < config.height; y += stride) {
+      for (int x = 0; x < config.width; x += stride) {
         if (config.contains(x, y)) {
           canvas.drawCircle(
             Offset(origin.dx + (x + .5) * step, origin.dy + (y + .5) * step),
@@ -1079,7 +1354,11 @@ class _ShapePreview extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_ShapePreview old) => old.config != config;
+  bool shouldRepaint(_ShapePreview old) =>
+      old.config != config ||
+      old.dotColor != dotColor ||
+      old.boardColor != boardColor ||
+      old.outlineColor != outlineColor;
 }
 
 class _Board extends CustomPainter {

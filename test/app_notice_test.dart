@@ -85,4 +85,56 @@ void main() {
     expect(snackBar.action!.textColor, PinDouTheme.dark.colorScheme.primary);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('update notice sits close above the bottom navigation', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: PinDouTheme.light,
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: Center(
+              child: FilledButton(
+                onPressed: () => showAppNotice(
+                  context,
+                  '已是最新版 v0.4.7',
+                  placement: AppNoticePlacement.aboveBottomNavigation,
+                ),
+                child: const Text('检查完成'),
+              ),
+            ),
+            bottomNavigationBar: SizedBox(
+              key: const ValueKey('bottom-navigation'),
+              height: 76,
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('检查完成'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 250));
+
+    final navigationRect = tester.getRect(
+      find.byKey(const ValueKey('bottom-navigation')),
+    );
+    final noticeRect = tester.getRect(find.byType(SnackBar));
+    expect(navigationRect.top - noticeRect.bottom, inInclusiveRange(0, 12));
+    expect(
+      tester
+          .widget<SnackBar>(find.byType(SnackBar))
+          .margin!
+          .resolve(TextDirection.ltr)
+          .bottom,
+      4,
+    );
+    expect(tester.takeException(), isNull);
+  });
 }

@@ -105,6 +105,54 @@ void main() {
     expect(find.text('假安装器已启动'), findsOneWidget);
   });
 
+  testWidgets('up-to-date notice is placed just above the app navigation', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(430, 932);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: AccountPage(
+            services: AppServices.offlineForTests,
+            onOpenLibrary: _noop,
+            onOpenFreeCanvas: _noop,
+            onOpenCommunity: _noop,
+            packageVersionLoader: () async => '0.4.7',
+            updateClientFactory: () => MockClient(
+              (_) async =>
+                  http.Response('{"tag_name":"v0.4.7","body":""}', 200),
+            ),
+          ),
+          bottomNavigationBar: SizedBox(
+            key: const ValueKey('shell-navigation'),
+            height: 84,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.byKey(const ValueKey('account-action-3')),
+      180,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(find.byKey(const ValueKey('account-action-3')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 250));
+
+    expect(find.text('已是最新版 v0.4.7'), findsOneWidget);
+    final navRect = tester.getRect(
+      find.byKey(const ValueKey('shell-navigation')),
+    );
+    final noticeRect = tester.getRect(find.byType(SnackBar));
+    expect(navRect.top - noticeRect.bottom, inInclusiveRange(0, 12));
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets(
     'settings show grouped existing preferences without fake controls',
     (tester) async {

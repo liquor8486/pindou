@@ -2,7 +2,18 @@
 
 更新时间：2026-12-14（Asia/Shanghai）
 
-当前源码版本：0.4.6+21。
+当前源码版本：0.4.8+23。
+
+## v0.4.8 · 画布设置与提示栏布局优化（本次）
+
+- 自由画布设置保留原有板型、尺寸、色系和创建流程，仅重排为「选择板型—实时预览—常用尺寸—豆子品牌与色系」的分区式玻璃态布局。
+- 实时预览显示板型轮廓、网格点阵、实际宽高与有效豆位；大尺寸预览限制点阵绘制步长，不改变画布数据或落豆逻辑。
+- “已是最新版”提示使用专用定位，贴近应用底部导航栏上方；普通成功、错误和信息提示仍使用原有浮动位置。
+- 新增画布设置布局与底部导航上方更新提示的 widget 回归测试。
+- `flutter analyze --no-pub` 无问题；`flutter test --no-pub --concurrency=1` 全部 112 项通过。
+- Android Release APK：`build/release-v0.4.8/PinDou-android.apk`，62,547,530 字节，SHA-256 `d39919b8ac95604081e36786eefaa1131b9340a076e6b3e324cd7cfffb09513b`；包名 `com.liquor8486.pindou`、versionCode `23`、versionName `0.4.8`。Android 真机视觉效果待验证。
+- Windows x64 ZIP：`build/release-v0.4.8/PinDou-windows-x64.zip`，14,216,507 字节，SHA-256 `639422df4603fdce13828d0838eb2ab1806b453ba0292d2bc35267401c788c06`；`SHA256SUMS.txt` 自身 SHA-256 `b63bc1e71f4a71c40fea9096faa282fbb93c44ad970883b0f167465ec10f1255`，清单内 APK/ZIP 摘要已与产物复算匹配。
+- Android/Windows 本机 Release 构建成功；Windows 桌面交互、Android 真机视觉效果待验证。发布后补记 CI、提交和 Release 链接。
 
 ## v0.4.7 · 个人中心信息架构整理（本次）
 

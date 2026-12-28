@@ -237,7 +237,11 @@ class _AccountPageState extends State<AccountPage> {
           );
         }
       } else {
-        showAppNotice(context, '已是最新版 v$currentVersion');
+        showAppNotice(
+          context,
+          '已是最新版 v$currentVersion',
+          placement: AppNoticePlacement.aboveBottomNavigation,
+        );
       }
     } finally {
       if (mounted) setState(() => _checkingUpdates = false);

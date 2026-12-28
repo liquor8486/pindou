@@ -4,6 +4,8 @@ import '../theme.dart';
 
 enum NoticeKind { success, error, info }
 
+enum AppNoticePlacement { standard, aboveBottomNavigation }
+
 typedef AppNoticeAction = ({String label, VoidCallback onPressed});
 
 /// Shows the app-wide themed floating notice used by every feature.
@@ -12,6 +14,7 @@ void showAppNotice(
   String message, {
   NoticeKind kind = NoticeKind.success,
   AppNoticeAction? action,
+  AppNoticePlacement placement = AppNoticePlacement.standard,
 }) {
   final messenger = ScaffoldMessenger.maybeOf(context);
   if (messenger == null) return;
@@ -19,6 +22,10 @@ void showAppNotice(
   final theme = Theme.of(context);
   final colors = theme.colorScheme;
   final isError = kind == NoticeKind.error;
+  final bottomMargin = switch (placement) {
+    AppNoticePlacement.standard => 16 + MediaQuery.paddingOf(context).bottom,
+    AppNoticePlacement.aboveBottomNavigation => 4.0,
+  };
   final accent = isError ? colors.error : colors.primary;
   final icon = switch (kind) {
     NoticeKind.success => Icons.check_circle_outline,
@@ -43,12 +50,7 @@ void showAppNotice(
           borderRadius: BorderRadius.circular(16),
           side: BorderSide(color: colors.outlineVariant.withAlpha(90)),
         ),
-        margin: EdgeInsets.fromLTRB(
-          16,
-          0,
-          16,
-          16 + MediaQuery.paddingOf(context).bottom,
-        ),
+        margin: EdgeInsets.fromLTRB(16, 0, 16, bottomMargin),
         content: TweenAnimationBuilder<double>(
           tween: Tween(begin: 0, end: 1),
           duration: const Duration(milliseconds: 220),

@@ -18,6 +18,16 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));
       expect(find.text('画布设置'), findsOneWidget);
+      expect(find.byKey(const ValueKey('canvas-shape-square')), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('canvas-shape-hexagon')),
+        findsOneWidget,
+      );
+      expect(find.byKey(const ValueKey('canvas-shape-circle')), findsOneWidget);
+      expect(find.text('实时预览'), findsOneWidget);
+      expect(find.text('画布尺寸'), findsOneWidget);
+      expect(find.text('有效豆位'), findsOneWidget);
+      expect(tester.takeException(), isNull);
       await tester.binding.handlePopRoute();
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));
