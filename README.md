@@ -157,6 +157,8 @@ flutter run --dart-define-from-file=supabase.local.json
 
 不配置该文件也可使用图纸生成、保存和查看等本地功能；账号与云同步在完成 Supabase 配置后启用。真实项目上的注册、RLS 和多设备验收需使用项目维护者的 Supabase 环境完成。
 
+**正式发布禁止省略配置**：发布包必须使用仓库内的 `tool/build_release.ps1`，它会在构建前检查 `supabase.local.json` 是否存在且只含 `SUPABASE_URL` 与公开 `SUPABASE_ANON_KEY`，并在构建后检查两个资产是否带入公开配置、未带入 `service_role` 或其他服务端高权限凭据。缺少配置或检查失败时脚本会直接中止，禁止发布本地模式包。
+
 ## 下载
 
 可从 [最新 Release](https://github.com/liquor8486/pindou/releases/latest) 下载，也可使用稳定直链：
@@ -176,6 +178,8 @@ cd D:\T3code\pindou
 flutter pub get
 flutter build apk --release --dart-define-from-file=supabase.local.json
 flutter build windows --release --dart-define-from-file=supabase.local.json
+# 正式发布（会阻止缺少 Supabase 配置或包含高权限密钥的构建）
+.\tool\build_release.ps1 -Version 0.4.8
 ```
 
 APK 输出位置：`build\app\outputs\flutter-apk\app-release.apk`。正式商店分发前需配置自己的 Android 签名密钥。

@@ -16,6 +16,15 @@
 - Android/Windows 本机 Release 构建成功；GitHub Actions [run 52298997669](https://github.com/liquor8486/pindou/actions/runs/52298997669) 与最终文档提交 [run 52299370443](https://github.com/liquor8486/pindou/actions/runs/52299370443) 的 Analyze/Test 均通过。
 - [v0.4.8 Release](https://github.com/liquor8486/pindou/releases/tag/v0.4.8) 已发布为 Latest、非预发布，目标提交为本节代码与文档记录提交。APK、Windows ZIP、SHA256SUMS 三资产齐全；GitHub API 的三项资产摘要与本地文件/校验清单一致。Android 真机视觉效果与 Windows 桌面交互仍待验证。
 
+### v0.4.8 打包配置修正版
+
+- **问题根因**：上一版发布命令没有传入 `--dart-define-from-file=supabase.local.json`，所以包内未编译 Supabase Project URL/公开 key，应用启动后按预期进入本地模式；不是登录或同步代码回归。
+- 新增 `tool/build_release.ps1` 作为正式发布入口。脚本在构建前强制检查本地 `supabase.local.json` 存在、字段只能是 `SUPABASE_URL` 与 `SUPABASE_ANON_KEY`、URL 为 HTTPS 且 key 为公开 anon/publishable key；缺配置、字段异常或服务端高权限密钥时直接中止，不允许发布。
+- APK 与 Windows ZIP 已用同一份本地配置重新构建，并扫描编译产物确认两项公开配置存在；未发现 `service_role` 或 `SUPABASE_SERVICE_ROLE_KEY`。`supabase.local.json` 仍被 Git 忽略，未进入仓库或资产。应用内登录入口不再因缺少编译配置而默认进入本地模式；Android 真机登录仍待验证。
+- 本次只修打包配置，未修改 UI、图纸生成、数据同步或更新下载逻辑。
+- 本地复核：`flutter analyze --no-pub` 无问题；`flutter test --no-pub --concurrency=1` 全部 112 项通过；Android/Windows Release 构建成功。
+- 修正版资产（待推送后刷新同一 v0.4.8 Release）：APK `dad64ce859d3fabeb45547507003e14bdbc4f9d85f35ca2cd13446e5a7be37d9`；Windows ZIP `e251e0664cc3f78a1f1883442e868c85a96d14f32aedbe274421e7a4e512c191`；`SHA256SUMS.txt` 已包含并复算匹配两项资产。
+
 ## v0.4.7 · 个人中心信息架构整理（本次）
 
 - 个人中心按「账号—实时摘要—常用功能—现有设置—关于」重新排版，继续使用 PinDou 暖砂玻璃态样式；未加入竞品功能或占位入口。
