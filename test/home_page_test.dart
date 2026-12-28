@@ -59,7 +59,7 @@ void main() {
       expect(find.text('社区尚未连接'), findsOneWidget);
       await tester.tap(find.text('发布作品'));
       await tester.pumpAndSettle();
-      expect(find.text('登录 PinDou'), findsOneWidget);
+      expect(find.text('未登录'), findsOneWidget);
     },
   );
 }

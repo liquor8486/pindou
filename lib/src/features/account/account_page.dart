@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:pub_semver/pub_semver.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../data/pattern_record.dart';
 import '../../domain/color_merge_strength.dart';
 import '../../services/app_services.dart';
 import '../../services/app_settings.dart';
@@ -19,6 +20,9 @@ import 'update_install_dialog.dart';
 class AccountPage extends StatefulWidget {
   const AccountPage({
     required this.services,
+    required this.onOpenLibrary,
+    required this.onOpenFreeCanvas,
+    required this.onOpenCommunity,
     this.updateClientFactory,
     this.updateInstallServiceFactory,
     this.packageVersionLoader,
@@ -26,6 +30,9 @@ class AccountPage extends StatefulWidget {
   });
 
   final AppServices services;
+  final VoidCallback onOpenLibrary;
+  final VoidCallback onOpenFreeCanvas;
+  final VoidCallback onOpenCommunity;
   final http.Client Function()? updateClientFactory;
   final UpdateInstallService Function()? updateInstallServiceFactory;
   final Future<String> Function()? packageVersionLoader;
@@ -67,7 +74,20 @@ class _AccountPageState extends State<AccountPage> {
   AuthService get _auth => widget.services.auth;
 
   Future<void> _submit() async {
-    if (!_formKey.currentState!.validate() || _busy) return;
+    if (_busy) return;
+    final form = _formKey.currentState;
+    if (form == null || !form.validate()) {
+      final formContext = _formKey.currentContext;
+      if (formContext != null) {
+        unawaited(
+          Scrollable.ensureVisible(
+            formContext,
+            duration: const Duration(milliseconds: 220),
+          ),
+        );
+      }
+      return;
+    }
     setState(() => _busy = true);
     try {
       final message = _registerMode
@@ -224,6 +244,36 @@ class _AccountPageState extends State<AccountPage> {
     }
   }
 
+  String _syncStatusLabel({
+    required String? userId,
+    required List<PatternRecord> records,
+  }) {
+    final repository = widget.services.patterns;
+    if (repository.lastSyncError != null ||
+        records.any(
+          (record) => record.syncStatus == PatternSyncStatus.failed,
+        )) {
+      return '同步失败';
+    }
+    if (!widget.services.supabaseConfigured) return '仅本地';
+    if (userId == null) return '未登录';
+    if (records.any(
+      (record) => record.syncStatus == PatternSyncStatus.pending,
+    )) {
+      return '待同步';
+    }
+    final accountRecords = records
+        .where((record) => record.userId == userId)
+        .toList(growable: false);
+    if (accountRecords.isEmpty) return '暂无记录';
+    if (accountRecords.every(
+      (record) => record.syncStatus == PatternSyncStatus.synced,
+    )) {
+      return '已同步';
+    }
+    return '本地保存';
+  }
+
   @override
   void dispose() {
     _emailController.dispose();
@@ -243,22 +293,76 @@ class _AccountPageState extends State<AccountPage> {
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 680),
               child: ListenableBuilder(
-                listenable: Listenable.merge([_auth, widget.services.settings]),
+                listenable: Listenable.merge([
+                  _auth,
+                  widget.services.patterns,
+                  widget.services.settings,
+                ]),
                 builder: (context, _) {
                   final user = _auth.currentUser;
                   final settings = widget.services.settings;
+                  final records = widget.services.patterns.visibleRecords;
+                  final beadCount = records.fold<int>(
+                    0,
+                    (sum, record) => sum + record.beadCount,
+                  );
                   return ListView(
                     padding: const EdgeInsets.fromLTRB(20, 10, 20, 96),
                     children: [
-                      const _SectionTitle('账号', beadColor: PinDouTheme.forest),
-                      if (user != null)
-                        _SignedInView(
-                          email: user.email ?? '已登录账号',
-                          configured: widget.services.supabaseConfigured,
-                          busy: _busy,
-                          onSignOut: _signOut,
-                        )
-                      else
+                      _AccountHeader(
+                        email: user?.email,
+                        signedIn: user != null,
+                        configured: widget.services.supabaseConfigured,
+                        busy: _busy,
+                        onSignIn: _submit,
+                        onSignOut: _signOut,
+                      ),
+                      const SizedBox(height: 16),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: _AccountStatCard(
+                              icon: Icons.grid_view_rounded,
+                              label: '图纸总数',
+                              value: _formatCount(records.length),
+                              accent: PinDouTheme.slate,
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: _AccountStatCard(
+                              icon: Icons.circle_outlined,
+                              label: '总豆数',
+                              value: _formatCount(beadCount),
+                              accent: PinDouTheme.coral,
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: _AccountStatCard(
+                              icon: Icons.cloud_sync_outlined,
+                              label: '最近同步',
+                              value: _syncStatusLabel(
+                                userId: user?.id,
+                                records: records,
+                              ),
+                              accent: PinDouTheme.forest,
+                              compact: true,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 22),
+                      const _SectionTitle('常用功能', beadColor: PinDouTheme.amber),
+                      _AccountActions(
+                        checkingUpdates: _checkingUpdates,
+                        onOpenLibrary: widget.onOpenLibrary,
+                        onOpenFreeCanvas: widget.onOpenFreeCanvas,
+                        onOpenCommunity: widget.onOpenCommunity,
+                        onCheckUpdates: _checkUpdates,
+                      ),
+                      if (user == null) ...[
+                        const SizedBox(height: 16),
                         _SignedOutView(
                           formKey: _formKey,
                           emailController: _emailController,
@@ -270,6 +374,7 @@ class _AccountPageState extends State<AccountPage> {
                               setState(() => _registerMode = register),
                           onSubmit: _submit,
                         ),
+                      ],
                       const SizedBox(height: 22),
                       const _SectionTitle('设置', beadColor: PinDouTheme.slate),
                       _PreferencesCard(
@@ -295,19 +400,6 @@ class _AccountPageState extends State<AccountPage> {
                                 'v${_installedVersion ?? (_versionUnavailable ? '不可用' : '读取中')}',
                                 style: TextStyle(color: subtle),
                               ),
-                            ),
-                            ListTile(
-                              leading: _AboutBadge(
-                                icon: Icons.system_update_alt_rounded,
-                                color: PinDouTheme.slate,
-                              ),
-                              title: Text(
-                                _checkingUpdates ? '正在检查…' : '检查更新',
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                              onTap: _checkingUpdates ? null : _checkUpdates,
                             ),
                             ListTile(
                               leading: _AboutBadge(
@@ -357,75 +449,263 @@ class _AboutBadge extends StatelessWidget {
   );
 }
 
-class _SignedInView extends StatelessWidget {
-  const _SignedInView({
+class _AccountHeader extends StatelessWidget {
+  const _AccountHeader({
     required this.email,
+    required this.signedIn,
     required this.configured,
     required this.busy,
+    required this.onSignIn,
     required this.onSignOut,
   });
 
-  final String email;
+  final String? email;
+  final bool signedIn;
   final bool configured;
   final bool busy;
+  final VoidCallback onSignIn;
   final VoidCallback onSignOut;
 
   @override
   Widget build(BuildContext context) {
     final subtle = PinDouTheme.subtleInk(context);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Card(
-          margin: EdgeInsets.zero,
-          child: Padding(
-            padding: const EdgeInsets.all(20),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Container(
-                  width: 56,
-                  height: 56,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: PinDouTheme.forest.withValues(alpha: .14),
-                  ),
-                  child: const Icon(
-                    Icons.person_rounded,
-                    size: 30,
-                    color: PinDouTheme.forest,
-                  ),
+    return GlassSurface(
+      radius: 25,
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Row(
+          children: [
+            Container(
+              width: 54,
+              height: 54,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: PinDouTheme.forest.withValues(alpha: .15),
+                border: Border.all(
+                  color: PinDouTheme.forest.withValues(alpha: .20),
                 ),
-                const SizedBox(height: 16),
-                Text('当前账号', style: TextStyle(color: subtle, fontSize: 12.5)),
-                const SizedBox(height: 4),
-                Text(
-                  email,
-                  style: const TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-                const SizedBox(height: 12),
-                Text(
-                  configured
-                      ? '已登录，图纸数据会在网络可用时同步。'
-                      : '当前仅本地模式，配置 Supabase 后可同步图纸。',
-                  style: TextStyle(height: 1.45, color: subtle),
-                ),
-              ],
+              ),
+              child: const Icon(
+                Icons.person_rounded,
+                size: 29,
+                color: PinDouTheme.forest,
+              ),
             ),
-          ),
+            const SizedBox(width: 13),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    signedIn ? '当前账号' : '我的 PinDou',
+                    style: TextStyle(color: subtle, fontSize: 12.5),
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    signedIn ? (email ?? '已登录账号') : '未登录',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    signedIn
+                        ? (configured ? '图纸数据可随账号同步' : '当前仅保存在本机')
+                        : (configured ? '登录后可同步图纸数据' : '本地模式 · 图纸保存在此设备'),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(color: subtle, fontSize: 11.5),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            if (signedIn)
+              TextButton.icon(
+                onPressed: busy ? null : onSignOut,
+                icon: const Icon(Icons.logout_rounded, size: 17),
+                label: Text(busy ? '退出中' : '退出'),
+              )
+            else
+              FilledButton.tonal(
+                onPressed: busy ? null : onSignIn,
+                child: Text(busy ? '登录中' : '登录'),
+              ),
+          ],
         ),
-        const SizedBox(height: 14),
-        FilledButton.icon(
-          onPressed: busy ? null : onSignOut,
-          icon: const Icon(Icons.logout_rounded),
-          label: Text(busy ? '正在退出…' : '退出登录'),
-        ),
-      ],
+      ),
     );
   }
+}
+
+class _AccountStatCard extends StatelessWidget {
+  const _AccountStatCard({
+    required this.icon,
+    required this.label,
+    required this.value,
+    required this.accent,
+    this.compact = false,
+  });
+
+  final IconData icon;
+  final String label;
+  final String value;
+  final Color accent;
+  final bool compact;
+
+  @override
+  Widget build(BuildContext context) {
+    final subtle = PinDouTheme.subtleInk(context);
+    return GlassSurface(
+      radius: 19,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(icon, size: 18, color: accent),
+            const SizedBox(height: 7),
+            Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontSize: 10.5, color: subtle),
+            ),
+            const SizedBox(height: 2),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Text(
+                value,
+                maxLines: 1,
+                style: TextStyle(
+                  fontSize: compact ? 13 : 17,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _AccountActions extends StatelessWidget {
+  const _AccountActions({
+    required this.checkingUpdates,
+    required this.onOpenLibrary,
+    required this.onOpenFreeCanvas,
+    required this.onOpenCommunity,
+    required this.onCheckUpdates,
+  });
+
+  final bool checkingUpdates;
+  final VoidCallback onOpenLibrary;
+  final VoidCallback onOpenFreeCanvas;
+  final VoidCallback onOpenCommunity;
+  final VoidCallback onCheckUpdates;
+
+  @override
+  Widget build(BuildContext context) {
+    final actions = <(String, IconData, Color, VoidCallback)>[
+      ('作品空间', Icons.grid_view_rounded, PinDouTheme.slate, onOpenLibrary),
+      (
+        '自由画布',
+        Icons.dashboard_customize_rounded,
+        PinDouTheme.forest,
+        onOpenFreeCanvas,
+      ),
+      ('社区', Icons.public_rounded, PinDouTheme.coral, onOpenCommunity),
+      (
+        checkingUpdates ? '正在检查…' : '检查更新',
+        Icons.system_update_alt_rounded,
+        PinDouTheme.amber,
+        onCheckUpdates,
+      ),
+    ];
+    return LayoutBuilder(
+      builder: (context, constraints) => Wrap(
+        spacing: 10,
+        runSpacing: 10,
+        children: [
+          for (var index = 0; index < actions.length; index++)
+            SizedBox(
+              width: (constraints.maxWidth - 10) / 2,
+              child: _AccountActionTile(
+                key: ValueKey('account-action-$index'),
+                label: actions[index].$1,
+                icon: actions[index].$2,
+                accent: actions[index].$3,
+                onTap: index == 3 && checkingUpdates ? null : actions[index].$4,
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _AccountActionTile extends StatelessWidget {
+  const _AccountActionTile({
+    super.key,
+    required this.label,
+    required this.icon,
+    required this.accent,
+    required this.onTap,
+  });
+
+  final String label;
+  final IconData icon;
+  final Color accent;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) => GlassSurface(
+    radius: 20,
+    child: Material(
+      color: Colors.transparent,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(20),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 15),
+          child: Row(
+            children: [
+              _AboutBadge(icon: icon, color: accent),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontWeight: FontWeight.w700),
+                ),
+              ),
+              Icon(
+                Icons.arrow_forward_ios_rounded,
+                size: 13,
+                color: PinDouTheme.subtleInk(context),
+              ),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+String _formatCount(int value) {
+  final digits = value.toString();
+  final formatted = StringBuffer();
+  for (var index = 0; index < digits.length; index++) {
+    if (index > 0 && (digits.length - index) % 3 == 0) formatted.write(',');
+    formatted.write(digits[index]);
+  }
+  return formatted.toString();
 }
 
 class _SignedOutView extends StatelessWidget {
@@ -451,145 +731,92 @@ class _SignedOutView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final dark = Theme.of(context).brightness == Brightness.dark;
     final subtle = PinDouTheme.subtleInk(context);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        DecoratedBox(
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(24),
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: dark
-                  ? const [Color(0xDD25211E), Color(0xCC271F1B)]
-                  : const [
-                      Color(0xF0F6F1EA),
-                      Color(0xF5FAF8F4),
-                      Color(0xEEF4E4D9),
-                    ],
+    return GlassSurface(
+      radius: 24,
+      child: Padding(
+        padding: const EdgeInsets.all(17),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              configured ? '邮箱账号' : '本地使用',
+              style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
             ),
-            border: Border.all(
-              width: 1.2,
-              color: dark
-                  ? Colors.white.withValues(alpha: .16)
-                  : Colors.white.withValues(alpha: .94),
+            const SizedBox(height: 4),
+            Text(
+              configured ? '登录后可同步图纸数据；原图始终留在本机。' : '当前云端账号服务未配置，图纸仍可在本机正常使用。',
+              style: TextStyle(fontSize: 12, height: 1.4, color: subtle),
             ),
-          ),
-          child: Padding(
-            padding: const EdgeInsets.all(20),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Image.asset(
-                      'assets/brand/pindou.png',
-                      width: 44,
-                      height: 44,
-                      semanticLabel: 'PinDou 图标',
-                    ),
-                    const Spacer(),
-                    Icon(
-                      configured
-                          ? Icons.cloud_outlined
-                          : Icons.cloud_off_rounded,
-                      size: 24,
-                      color: subtle,
-                    ),
-                  ],
+            const SizedBox(height: 14),
+            SegmentedButton<bool>(
+              segments: const [
+                ButtonSegment<bool>(
+                  value: false,
+                  label: Text('登录'),
+                  icon: Icon(Icons.login_rounded),
                 ),
-                const SizedBox(height: 14),
-                Text(
-                  registerMode ? '创建 PinDou 账号' : '登录 PinDou',
-                  style: const TextStyle(
-                    fontSize: 22,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: -0.3,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  configured
-                      ? '登录后可在手机与 Windows 之间同步图纸；原图不会上传。'
-                      : '未登录也可以完整生成和查看图纸。当前尚未配置云端账号服务。',
-                  style: TextStyle(height: 1.45, color: subtle),
+                ButtonSegment<bool>(
+                  value: true,
+                  label: Text('注册'),
+                  icon: Icon(Icons.person_add_alt_1_rounded),
                 ),
               ],
+              selected: {registerMode},
+              onSelectionChanged: (selection) => onModeChanged(selection.first),
             ),
-          ),
-        ),
-        const SizedBox(height: 14),
-        SegmentedButton<bool>(
-          segments: const [
-            ButtonSegment<bool>(
-              value: false,
-              label: Text('登录'),
-              icon: Icon(Icons.login_rounded),
-            ),
-            ButtonSegment<bool>(
-              value: true,
-              label: Text('注册'),
-              icon: Icon(Icons.person_add_alt_1_rounded),
+            const SizedBox(height: 14),
+            Form(
+              key: formKey,
+              child: Column(
+                children: [
+                  TextFormField(
+                    controller: emailController,
+                    keyboardType: TextInputType.emailAddress,
+                    autofillHints: const [AutofillHints.email],
+                    decoration: const InputDecoration(labelText: '邮箱'),
+                    validator: (value) {
+                      final email = value?.trim() ?? '';
+                      if (email.isEmpty || !email.contains('@')) {
+                        return '请输入有效邮箱';
+                      }
+                      return null;
+                    },
+                  ),
+                  const SizedBox(height: 10),
+                  TextFormField(
+                    controller: passwordController,
+                    obscureText: true,
+                    autofillHints: const [AutofillHints.password],
+                    decoration: const InputDecoration(labelText: '密码（至少 6 位）'),
+                    validator: (value) =>
+                        (value?.length ?? 0) < 6 ? '密码至少 6 位' : null,
+                  ),
+                  const SizedBox(height: 15),
+                  SizedBox(
+                    width: double.infinity,
+                    child: FilledButton.icon(
+                      onPressed: busy ? null : onSubmit,
+                      icon: Icon(
+                        registerMode
+                            ? Icons.person_add_alt_1_rounded
+                            : Icons.login_rounded,
+                      ),
+                      label: Text(
+                        busy
+                            ? '处理中…'
+                            : registerMode
+                            ? '注册账号'
+                            : '登录',
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ],
-          selected: {registerMode},
-          onSelectionChanged: (selection) => onModeChanged(selection.first),
         ),
-        const SizedBox(height: 16),
-        Form(
-          key: formKey,
-          child: Column(
-            children: [
-              TextFormField(
-                controller: emailController,
-                keyboardType: TextInputType.emailAddress,
-                autofillHints: const [AutofillHints.email],
-                decoration: const InputDecoration(labelText: '邮箱'),
-                validator: (value) {
-                  final email = value?.trim() ?? '';
-                  if (email.isEmpty || !email.contains('@')) return '请输入有效邮箱';
-                  return null;
-                },
-              ),
-              const SizedBox(height: 12),
-              TextFormField(
-                controller: passwordController,
-                obscureText: true,
-                autofillHints: const [AutofillHints.password],
-                decoration: const InputDecoration(labelText: '密码（至少 6 位）'),
-                validator: (value) =>
-                    (value?.length ?? 0) < 6 ? '密码至少 6 位' : null,
-              ),
-              const SizedBox(height: 18),
-              SizedBox(
-                width: double.infinity,
-                child: FilledButton.icon(
-                  onPressed: busy ? null : onSubmit,
-                  icon: Icon(
-                    registerMode
-                        ? Icons.person_add_alt_1_rounded
-                        : Icons.login_rounded,
-                  ),
-                  label: Text(
-                    busy
-                        ? '处理中…'
-                        : registerMode
-                        ? '注册账号'
-                        : '登录',
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 16),
-        Text(
-          '图纸生成始终在本机完成；登录后仅同步图纸数据、色号数组和用量统计。',
-          style: TextStyle(fontSize: 12, height: 1.5, color: subtle),
-        ),
-      ],
+      ),
     );
   }
 }

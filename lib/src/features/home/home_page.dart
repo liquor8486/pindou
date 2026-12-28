@@ -607,7 +607,12 @@ class _HomePageState extends State<HomePage> {
             else
               const SizedBox(),
             if (visited.contains(3))
-              AccountPage(services: _services)
+              AccountPage(
+                services: _services,
+                onOpenLibrary: () => select(1),
+                onOpenFreeCanvas: _openFreeCanvas,
+                onOpenCommunity: () => select(2),
+              )
             else
               const SizedBox(),
           ],

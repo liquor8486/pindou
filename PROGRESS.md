@@ -4,6 +4,18 @@
 
 当前源码版本：0.4.6+21。
 
+## v0.4.7 · 个人中心信息架构整理（本次）
+
+- 个人中心按「账号—实时摘要—常用功能—现有设置—关于」重新排版，继续使用 PinDou 暖砂玻璃态样式；未加入竞品功能或占位入口。
+- 顶部账号卡显示头像占位、邮箱/未登录状态及登录/退出。未登录时邮箱表单保留在页内；顶部登录会将表单滚入视口。
+- 摘要从当前可见图纸记录实时计算图纸数、色格总数和实际同步状态；数据仓库变更会刷新摘要，不使用演示数字。
+- 作品空间、自由画布、社区和检查更新入口接入现有页面流程与更新校验逻辑。外观、图纸生成、隐私与同步三组偏好及版本/GitHub 信息保留。
+- 回归测试覆盖真实图纸/豆数/本地状态与三个页面入口；检查更新沿用原有单测。
+- 源码版本升至 `0.4.7+22`。`flutter analyze --no-pub` 无问题；`flutter test --no-pub --concurrency=2` 全部 110 项通过；`git diff --check` 通过。
+- Android Release APK：`build/release-v0.4.7/PinDou-android.apk`，63,137,234 字节，SHA-256 `c1604a39284e7c6cd00b498637f78065f49931b6a596b18515cdc524ecc3e251`；包名 `com.liquor8486.pindou`、versionCode `22`、versionName `0.4.7`。签名证书 SHA-256 `6aa19a71e070c27ea065013e5e8d40aea3477e965018d1b787b53ea30661e3a5`，与 v0.4.6 及既有发布签名一致。
+- Windows x64 ZIP：`build/release-v0.4.7/PinDou-windows-x64.zip`，14,294,706 字节，SHA-256 `f93c05d0bc1c2fe723708a96473d0f1a3a7be0fdffdcb2011e2fc4b56e036504`。`SHA256SUMS.txt` 为 176 字节，SHA-256 `b14a5051644970c1192da1277290b73ae40163605117475e68dbc661a3885be1`；清单内 APK/ZIP 摘要已与产物重算匹配。
+- APK/Windows 本机 Release 构建及 Android 验签已通过；Windows 桌面运行和 Android 真机交互仍**待真机/设备验证**。GitHub CI 和线上 Release 状态待推送后复核。
+
 ## v0.4.6 · 作品广场与设置页整理
 
 - 作品广场移除标题栏刷新图标，改用下拉刷新；错误状态继续在列表内容区显示并支持重试。
