@@ -13,7 +13,7 @@
 - `flutter analyze --no-pub` 无问题；`flutter test --no-pub --concurrency=1` 全部 112 项通过。
 - Android Release APK：`build/release-v0.4.8/PinDou-android.apk`，62,547,530 字节，SHA-256 `d39919b8ac95604081e36786eefaa1131b9340a076e6b3e324cd7cfffb09513b`；包名 `com.liquor8486.pindou`、versionCode `23`、versionName `0.4.8`。Android 真机视觉效果待验证。
 - Windows x64 ZIP：`build/release-v0.4.8/PinDou-windows-x64.zip`，14,216,507 字节，SHA-256 `639422df4603fdce13828d0838eb2ab1806b453ba0292d2bc35267401c788c06`；`SHA256SUMS.txt` 自身 SHA-256 `b63bc1e71f4a71c40fea9096faa282fbb93c44ad970883b0f167465ec10f1255`，清单内 APK/ZIP 摘要已与产物复算匹配。
-- Android/Windows 本机 Release 构建成功；Windows 桌面交互、Android 真机视觉效果待验证。发布后补记 CI、提交和 Release 链接。
+- Android/Windows 本机 Release 构建成功；GitHub Actions [run 52298997669](https://github.com/liquor8486/pindou/actions/runs/52298997669) 的 Analyze/Test 均通过。Windows 桌面交互、Android 真机视觉效果待验证；Release 链接在发布后补记。
 
 ## v0.4.7 · 个人中心信息架构整理（本次）
 
