@@ -23,7 +23,7 @@
 - APK 与 Windows ZIP 已用同一份本地配置重新构建，并扫描编译产物确认两项公开配置存在；未发现 `service_role` 或 `SUPABASE_SERVICE_ROLE_KEY`。`supabase.local.json` 仍被 Git 忽略，未进入仓库或资产。应用内登录入口不再因缺少编译配置而默认进入本地模式；Android 真机登录仍待验证。
 - 本次只修打包配置，未修改 UI、图纸生成、数据同步或更新下载逻辑。
 - 本地复核：`flutter analyze --no-pub` 无问题；`flutter test --no-pub --concurrency=1` 全部 112 项通过；Android/Windows Release 构建成功。
-- 修正版资产（待推送后刷新同一 v0.4.8 Release）：APK `dad64ce859d3fabeb45547507003e14bdbc4f9d85f35ca2cd13446e5a7be37d9`；Windows ZIP `e251e0664cc3f78a1f1883442e868c85a96d14f32aedbe274421e7a4e512c191`；`SHA256SUMS.txt` 已包含并复算匹配两项资产。
+- 修正版资产已刷新到同一 v0.4.8 Release：APK `dad64ce859d3fabeb45547507003e14bdbc4f9d85f35ca2cd13446e5a7be37d9`；Windows ZIP `e251e0664cc3f78a1f1883442e868c85a96d14f32aedbe274421e7a4e512c191`；`SHA256SUMS.txt` `d5fcc09add1a52365716aa893e02c73133617b04b5f10cca6333d8eaed9d4af9`，三项均与 GitHub Release API digest 和发布说明一致。
 
 ## v0.4.7 · 个人中心信息架构整理（本次）
 
