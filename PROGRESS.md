@@ -14,7 +14,7 @@
 - 源码版本升至 `0.4.7+22`。`flutter analyze --no-pub` 无问题；`flutter test --no-pub --concurrency=2` 全部 110 项通过；`git diff --check` 通过。
 - Android Release APK：`build/release-v0.4.7/PinDou-android.apk`，63,137,234 字节，SHA-256 `c1604a39284e7c6cd00b498637f78065f49931b6a596b18515cdc524ecc3e251`；包名 `com.liquor8486.pindou`、versionCode `22`、versionName `0.4.7`。签名证书 SHA-256 `6aa19a71e070c27ea065013e5e8d40aea3477e965018d1b787b53ea30661e3a5`，与 v0.4.6 及既有发布签名一致。
 - Windows x64 ZIP：`build/release-v0.4.7/PinDou-windows-x64.zip`，14,294,706 字节，SHA-256 `f93c05d0bc1c2fe723708a96473d0f1a3a7be0fdffdcb2011e2fc4b56e036504`。`SHA256SUMS.txt` 为 176 字节，SHA-256 `b14a5051644970c1192da1277290b73ae40163605117475e68dbc661a3885be1`；清单内 APK/ZIP 摘要已与产物重算匹配。
-- APK/Windows 本机 Release 构建及 Android 验签已通过；Windows 桌面运行和 Android 真机交互仍**待真机/设备验证**。GitHub CI 和线上 Release 状态待推送后复核。
+- APK/Windows 本机 Release 构建及 Android 验签已通过；GitHub Actions [run 52249941204](https://github.com/liquor8486/pindou/actions/runs/52249941204) Analyze/Test 均通过。Windows 桌面运行和 Android 真机交互仍**待真机/设备验证**；v0.4.7 Release 创建与远端三资产核对待完成。
 
 ## v0.4.6 · 作品广场与设置页整理
 
