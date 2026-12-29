@@ -2,7 +2,18 @@
 
 更新时间：2026-12-14（Asia/Shanghai）
 
-当前源码版本：0.4.10+25。
+当前源码版本：0.4.11+26。
+
+## v0.4.11 · 自由画布操作区整理
+
+- 移除自由画布设置页整块实时预览，板型、尺寸与色系配置保留。
+- 编辑画布取消圆角裁剪，方形画布四角可直接点按落豆。
+- 撤销、适配、设置从标题栏菜单移至画布下方，改为独立玻璃态横向操作卡；相应操作行为未变。
+- 新增 widget 回归：设置页不显示实时预览；编辑页三个操作入口位于画布下方且可用；方形画布左上角能落豆。
+- `flutter analyze --no-pub` 无问题；`flutter test --no-pub --concurrency=1` 全部 113 项通过；`git diff --check` 通过。
+- Android/Windows Release 构建成功，包内 Supabase 公开配置检查通过；APK versionName `0.4.11` / versionCode `26`。签名证书 SHA-256 `6aa19a71e070c27ea065013e5e8d40aea3477e965018d1b787b53ea30661e3a5`，与既有发布签名一致。
+- `build/release-v0.4.11/`：APK（63,120,942 字节）SHA-256 `0065f2e4fbfd03f22aaed76f6f6454218cfe2e1c416797bfaae94299f0770b35`；Windows x64 ZIP（14,296,767 字节）SHA-256 `f668bbde7db8cfc0a6e6632415e047bd0f37e182eae28f01d39c23ab19efc5ef`；`SHA256SUMS.txt` 内两项值已复算匹配。
+- GitHub CI 与 Release 状态：待提交推送后核验；Android 真机视觉与四角触控体验待设备验证。
 
 ## v0.4.10 · 自由画布编辑页布局优化
 

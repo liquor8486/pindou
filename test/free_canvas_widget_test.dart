@@ -1,6 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pindou/main.dart';
+import 'package:pindou/src/domain/bead_color.dart';
+import 'package:pindou/src/domain/free_canvas_config.dart';
+import 'package:pindou/src/features/home/canvas_page.dart';
 import 'package:pindou/src/services/app_services.dart';
 
 void main() {
@@ -24,9 +27,9 @@ void main() {
         findsOneWidget,
       );
       expect(find.byKey(const ValueKey('canvas-shape-circle')), findsOneWidget);
-      expect(find.text('实时预览'), findsOneWidget);
-      expect(find.text('画布尺寸'), findsOneWidget);
-      expect(find.text('有效豆位'), findsOneWidget);
+      expect(find.text('实时预览'), findsNothing);
+      expect(find.text('画布尺寸'), findsNothing);
+      expect(find.text('有效豆位'), findsNothing);
       expect(tester.takeException(), isNull);
       for (final size in [36, 52, 78, 104, 156, 200]) {
         expect(find.text('$size × $size', skipOffstage: false), findsOneWidget);
@@ -78,14 +81,33 @@ void main() {
       await firstFinger.up();
       await secondFinger.up();
       await tester.pump();
-      await tester.tap(find.byTooltip('画布工具'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('适配画布'));
+      expect(find.byKey(const ValueKey('canvas-action-undo')), findsOneWidget);
+      expect(find.byKey(const ValueKey('canvas-action-fit')), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('canvas-action-settings')),
+        findsOneWidget,
+      );
+      expect(
+        tester.getRect(find.byKey(const ValueKey('canvas-action-undo'))).top,
+        greaterThan(tester.getRect(board).bottom),
+      );
+      await tester.tap(find.byKey(const ValueKey('canvas-action-settings')));
       await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.text('画布设置'), findsOneWidget);
+      await tester.tap(find.byTooltip('关闭'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('canvas-action-fit')));
+      await tester.pumpAndSettle();
       final viewport = tester.getRect(
         find.byKey(const ValueKey('free-board-viewport')),
       );
       expect(viewport.width / viewport.height, closeTo(31 / 19, .08));
+      await tester.tapAt(tester.getCenter(board));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('canvas-action-undo')));
+      await tester.pumpAndSettle();
+      expect(find.text('0 颗已落豆'), findsNothing);
       await tester.tapAt(tester.getCenter(board));
       await tester.pumpAndSettle();
       await tester.tap(find.textContaining('保存到作品空间'));
@@ -97,4 +119,46 @@ void main() {
       expect(record.cells.any((c) => c == null), isTrue);
     },
   );
+
+  testWidgets('square canvas corners remain directly drawable', (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final services = AppServices.offline();
+    final palette = BeadPalette([
+      const BeadColor(
+        code: 'A1',
+        series: 'A',
+        hex: '#30241F',
+        red: 48,
+        green: 36,
+        blue: 31,
+      ),
+    ]);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: FreeCanvasEditorPage(
+          initialConfig: const FreeCanvasConfig(width: 36, height: 36),
+          palette: palette,
+          repository: services.patterns,
+          onSaved: () {},
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+
+    final board = tester.getRect(find.byKey(const ValueKey('free-board')));
+    for (final point in [
+      board.topLeft + const Offset(2, 2),
+      board.topRight + const Offset(-2, 2),
+      board.bottomRight + const Offset(-2, -2),
+      board.bottomLeft + const Offset(2, -2),
+    ]) {
+      await tester.tapAt(point);
+    }
+    await tester.pump();
+    expect(find.text('4 颗已落豆'), findsOneWidget);
+  });
 }

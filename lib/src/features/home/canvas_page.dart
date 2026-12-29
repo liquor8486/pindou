@@ -61,8 +61,6 @@ class FreeCanvas extends StatefulWidget {
   State<FreeCanvas> createState() => _CanvasState();
 }
 
-enum _CanvasAction { undo, fit, settings }
-
 class _CanvasState extends State<FreeCanvas> {
   late FreeCanvasConfig config = widget.initialConfig;
   late List<BeadColor?> cells = List<BeadColor?>.filled(
@@ -336,6 +334,11 @@ class _CanvasState extends State<FreeCanvas> {
     });
   }
 
+  void _undo() {
+    if (history.isEmpty || saving) return;
+    setState(() => cells = history.removeLast());
+  }
+
   Future<void> save() async {
     setState(() => saving = true);
     try {
@@ -446,56 +449,6 @@ class _CanvasState extends State<FreeCanvas> {
                         ],
                       ),
                     ),
-                    PopupMenuButton<_CanvasAction>(
-                      tooltip: '画布工具',
-                      padding: EdgeInsets.zero,
-                      icon: const Icon(Icons.more_horiz_rounded),
-                      onSelected: (action) {
-                        switch (action) {
-                          case _CanvasAction.undo:
-                            if (history.isNotEmpty && !saving) {
-                              setState(() => cells = history.removeLast());
-                            }
-                          case _CanvasAction.fit:
-                            _resetView();
-                          case _CanvasAction.settings:
-                            configure();
-                        }
-                      },
-                      itemBuilder: (_) => [
-                        PopupMenuItem<_CanvasAction>(
-                          value: _CanvasAction.undo,
-                          enabled: history.isNotEmpty && !saving,
-                          child: const Row(
-                            children: [
-                              Icon(Icons.undo_rounded, size: 19),
-                              SizedBox(width: 10),
-                              Text('撤销上一步'),
-                            ],
-                          ),
-                        ),
-                        const PopupMenuItem<_CanvasAction>(
-                          value: _CanvasAction.fit,
-                          child: Row(
-                            children: [
-                              Icon(Icons.fit_screen_rounded, size: 19),
-                              SizedBox(width: 10),
-                              Text('适配画布'),
-                            ],
-                          ),
-                        ),
-                        const PopupMenuItem<_CanvasAction>(
-                          value: _CanvasAction.settings,
-                          child: Row(
-                            children: [
-                              Icon(Icons.tune_rounded, size: 19),
-                              SizedBox(width: 10),
-                              Text('画布设置'),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
                   ],
                 ),
                 Padding(
@@ -557,71 +510,68 @@ class _CanvasState extends State<FreeCanvas> {
                           key: const ValueKey('free-board-viewport'),
                           width: panelWidth,
                           height: panelHeight,
-                          child: ClipRRect(
-                            borderRadius: BorderRadius.circular(22),
-                            child: DecoratedBox(
-                              decoration: BoxDecoration(
-                                gradient: LinearGradient(
-                                  begin: Alignment.topLeft,
-                                  end: Alignment.bottomRight,
-                                  colors: dark
-                                      ? const [
-                                          Color(0xFF1E1B19),
-                                          Color(0xFF171513),
-                                        ]
-                                      : const [
-                                          Color(0xFFF3F0EA),
-                                          Color(0xFFEAE5DC),
-                                        ],
-                                ),
-                                border: Border.all(
-                                  color: dark
-                                      ? Colors.white.withValues(alpha: .10)
-                                      : const Color(0x665C5046),
-                                ),
-                                boxShadow: [
-                                  BoxShadow(
-                                    color: Colors.black.withValues(
-                                      alpha: dark ? .18 : .08,
-                                    ),
-                                    blurRadius: 18,
-                                    offset: const Offset(0, 7),
-                                  ),
-                                ],
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                              gradient: LinearGradient(
+                                begin: Alignment.topLeft,
+                                end: Alignment.bottomRight,
+                                colors: dark
+                                    ? const [
+                                        Color(0xFF1E1B19),
+                                        Color(0xFF171513),
+                                      ]
+                                    : const [
+                                        Color(0xFFF3F0EA),
+                                        Color(0xFFEAE5DC),
+                                      ],
                               ),
-                              child: Listener(
-                                key: const ValueKey('free-board'),
-                                behavior: HitTestBehavior.opaque,
-                                onPointerDown: _pointerDown,
-                                onPointerMove: (event) =>
-                                    _pointerMove(event, viewport, boardSize),
-                                onPointerUp: (event) =>
-                                    _pointerUp(event, boardSize),
-                                onPointerCancel: _pointerCancel,
-                                child: Stack(
-                                  clipBehavior: Clip.hardEdge,
-                                  children: [
-                                    Positioned(
-                                      left: 0,
-                                      top: 0,
-                                      child: Transform(
-                                        alignment: Alignment.topLeft,
-                                        transform: _boardTransform,
-                                        child: SizedBox.fromSize(
-                                          size: boardSize,
-                                          child: CustomPaint(
-                                            painter: _Board(
-                                              config,
-                                              List.of(cells),
-                                              scheme,
-                                              dark: dark,
-                                            ),
+                              border: Border.all(
+                                color: dark
+                                    ? Colors.white.withValues(alpha: .10)
+                                    : const Color(0x665C5046),
+                              ),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: Colors.black.withValues(
+                                    alpha: dark ? .18 : .08,
+                                  ),
+                                  blurRadius: 18,
+                                  offset: const Offset(0, 7),
+                                ),
+                              ],
+                            ),
+                            child: Listener(
+                              key: const ValueKey('free-board'),
+                              behavior: HitTestBehavior.opaque,
+                              onPointerDown: _pointerDown,
+                              onPointerMove: (event) =>
+                                  _pointerMove(event, viewport, boardSize),
+                              onPointerUp: (event) =>
+                                  _pointerUp(event, boardSize),
+                              onPointerCancel: _pointerCancel,
+                              child: Stack(
+                                clipBehavior: Clip.hardEdge,
+                                children: [
+                                  Positioned(
+                                    left: 0,
+                                    top: 0,
+                                    child: Transform(
+                                      alignment: Alignment.topLeft,
+                                      transform: _boardTransform,
+                                      child: SizedBox.fromSize(
+                                        size: boardSize,
+                                        child: CustomPaint(
+                                          painter: _Board(
+                                            config,
+                                            List.of(cells),
+                                            scheme,
+                                            dark: dark,
                                           ),
                                         ),
                                       ),
                                     ),
-                                  ],
-                                ),
+                                  ),
+                                ],
                               ),
                             ),
                           ),
@@ -630,9 +580,40 @@ class _CanvasState extends State<FreeCanvas> {
                     },
                   ),
                 ),
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    Expanded(
+                      child: _CanvasToolAction(
+                        key: const ValueKey('canvas-action-undo'),
+                        icon: Icons.undo_rounded,
+                        label: '撤销',
+                        onPressed: history.isEmpty || saving ? null : _undo,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: _CanvasToolAction(
+                        key: const ValueKey('canvas-action-fit'),
+                        icon: Icons.center_focus_strong_rounded,
+                        label: '适配',
+                        onPressed: _resetView,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: _CanvasToolAction(
+                        key: const ValueKey('canvas-action-settings'),
+                        icon: Icons.settings_suggest_rounded,
+                        label: '设置',
+                        onPressed: saving ? null : configure,
+                      ),
+                    ),
+                  ],
+                ),
                 const SizedBox(height: 7),
                 Text(
-                  '单指落豆 · 双指缩放/平移 · 画布工具可还原视图',
+                  '单指落豆 · 双指缩放/平移',
                   style: theme.textTheme.labelSmall?.copyWith(
                     color: scheme.onSurfaceVariant,
                   ),
@@ -717,6 +698,75 @@ class _CanvasState extends State<FreeCanvas> {
                           )
                         : const Icon(Icons.check_rounded),
                     label: Text(saving ? '正在保存…' : '保存到作品空间 · $placedCount 颗'),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _CanvasToolAction extends StatelessWidget {
+  const _CanvasToolAction({
+    required this.icon,
+    required this.label,
+    required this.onPressed,
+    super.key,
+  });
+
+  final IconData icon;
+  final String label;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final enabled = onPressed != null;
+    final radius = BorderRadius.circular(17);
+    return Semantics(
+      button: true,
+      enabled: enabled,
+      label: label,
+      child: GlassSurface(
+        radius: 17,
+        tint: scheme.primary.withValues(alpha: enabled ? .075 : .025),
+        child: InkWell(
+          borderRadius: radius,
+          onTap: onPressed,
+          child: SizedBox(
+            height: 56,
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Container(
+                  width: 30,
+                  height: 30,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: enabled
+                        ? scheme.primary.withValues(alpha: .12)
+                        : scheme.onSurfaceVariant.withValues(alpha: .06),
+                  ),
+                  alignment: Alignment.center,
+                  child: Icon(
+                    icon,
+                    size: 18,
+                    color: enabled
+                        ? scheme.primary
+                        : scheme.onSurfaceVariant.withValues(alpha: .42),
+                  ),
+                ),
+                const SizedBox(width: 6),
+                Text(
+                  label,
+                  style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                    color: enabled
+                        ? scheme.onSurface
+                        : scheme.onSurfaceVariant.withValues(alpha: .50),
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
               ],
@@ -820,7 +870,7 @@ class _CanvasSetupState extends State<_CanvasSetup> {
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          '选择板型与尺寸，实时预览可用豆位',
+                          '选择板型与尺寸，创建后进入自由绘制',
                           style: theme.textTheme.bodySmall?.copyWith(
                             color: PinDouTheme.subtleInk(context),
                           ),
@@ -863,107 +913,7 @@ class _CanvasSetupState extends State<_CanvasSetup> {
                         ),
                     ],
                   ),
-                  const SizedBox(height: 13),
-                  GlassSurface(
-                    radius: 26,
-                    tint: PinDouTheme.coral.withValues(alpha: .12),
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(14, 13, 14, 14),
-                      child: Column(
-                        children: [
-                          Row(
-                            children: [
-                              Icon(
-                                Icons.visibility_outlined,
-                                size: 18,
-                                color: scheme.primary,
-                              ),
-                              const SizedBox(width: 7),
-                              Text(
-                                '实时预览',
-                                style: theme.textTheme.titleSmall?.copyWith(
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                              const Spacer(),
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 10,
-                                  vertical: 5,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: scheme.primary.withValues(alpha: .09),
-                                  borderRadius: BorderRadius.circular(999),
-                                ),
-                                child: Text(
-                                  '${value.shape.label}拼豆板',
-                                  style: theme.textTheme.labelSmall?.copyWith(
-                                    color: scheme.primary,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 10),
-                          Container(
-                            height: 154,
-                            decoration: BoxDecoration(
-                              color: scheme.surface.withValues(alpha: .58),
-                              borderRadius: BorderRadius.circular(18),
-                              border: Border.all(
-                                color: scheme.outlineVariant.withValues(
-                                  alpha: .48,
-                                ),
-                              ),
-                            ),
-                            child: CustomPaint(
-                              painter: _ShapePreview(
-                                value,
-                                dotColor: scheme.primary.withValues(alpha: .86),
-                                boardColor: scheme.primary.withValues(
-                                  alpha: .11,
-                                ),
-                                outlineColor: scheme.primary.withValues(
-                                  alpha: .48,
-                                ),
-                              ),
-                            ),
-                          ),
-                          const SizedBox(height: 12),
-                          Row(
-                            children: [
-                              Expanded(
-                                child: _CanvasMetric(
-                                  icon: Icons.grid_4x4_rounded,
-                                  label: '画布尺寸',
-                                  value: '${value.width} × ${value.height} 颗',
-                                ),
-                              ),
-                              Container(
-                                width: 1,
-                                height: 34,
-                                margin: const EdgeInsets.symmetric(
-                                  horizontal: 11,
-                                ),
-                                color: scheme.outlineVariant.withValues(
-                                  alpha: .55,
-                                ),
-                              ),
-                              Expanded(
-                                child: _CanvasMetric(
-                                  icon: Icons.radio_button_checked_rounded,
-                                  label: '有效豆位',
-                                  value: '${value.validBeads} 颗',
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 15),
+                  const SizedBox(height: 18),
                   Row(
                     children: [
                       Expanded(
@@ -1209,52 +1159,6 @@ class _CanvasSizeOption extends StatelessWidget {
   }
 }
 
-class _CanvasMetric extends StatelessWidget {
-  const _CanvasMetric({
-    required this.icon,
-    required this.label,
-    required this.value,
-  });
-
-  final IconData icon;
-  final String label;
-  final String value;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    return Row(
-      children: [
-        Icon(icon, size: 19, color: scheme.primary),
-        const SizedBox(width: 7),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                label,
-                style: theme.textTheme.labelSmall?.copyWith(
-                  color: PinDouTheme.subtleInk(context),
-                ),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                value,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.labelLarge?.copyWith(
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-}
-
 class _CanvasDimensionsDialog extends StatefulWidget {
   const _CanvasDimensionsDialog({required this.width, required this.height});
   final int width, height;
@@ -1415,115 +1319,6 @@ class _SeriesPickerState extends State<_SeriesPicker> {
       ),
     );
   }
-}
-
-class _ShapePreview extends CustomPainter {
-  const _ShapePreview(
-    this.config, {
-    required this.dotColor,
-    required this.boardColor,
-    required this.outlineColor,
-  });
-
-  final FreeCanvasConfig config;
-  final Color dotColor;
-  final Color boardColor;
-  final Color outlineColor;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final step =
-        math.min(size.width / config.width, size.height / config.height) * .94;
-    final board = Size(config.width * step, config.height * step),
-        origin = Offset(
-          (size.width - board.width) / 2,
-          (size.height - board.height) / 2,
-        );
-    final bounds = origin & board;
-    final shapePath = Path();
-    switch (config.shape) {
-      case CanvasShape.square:
-        shapePath.addRRect(
-          RRect.fromRectAndRadius(bounds, Radius.circular(step * .30)),
-        );
-      case CanvasShape.circle:
-        shapePath.addOval(bounds);
-      case CanvasShape.hexagon:
-        shapePath
-          ..moveTo(bounds.center.dx, bounds.top + bounds.height * .125)
-          ..lineTo(bounds.right, bounds.top + bounds.height * .25)
-          ..lineTo(bounds.right, bounds.bottom - bounds.height * .25)
-          ..lineTo(bounds.center.dx, bounds.bottom - bounds.height * .125)
-          ..lineTo(bounds.left, bounds.bottom - bounds.height * .25)
-          ..lineTo(bounds.left, bounds.top + bounds.height * .25)
-          ..close();
-    }
-    canvas.drawPath(shapePath, Paint()..color = boardColor);
-    canvas.save();
-    canvas.clipPath(shapePath);
-
-    // A preview made only of tiny dots disappears on a small phone. Draw a
-    // readable board grid first, then place the sockets on top. Large boards
-    // are decimated deterministically so the setup sheet stays responsive.
-    final stride = math.max(
-      1,
-      (math.max(config.width, config.height) / 72).ceil(),
-    );
-    final grid = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = math.max(.55, math.min(1.2, step * .055))
-      ..color = dotColor.withValues(alpha: .20);
-    for (var x = 0; x <= config.width; x += stride) {
-      final dx = origin.dx + x * step;
-      canvas.drawLine(
-        Offset(dx, origin.dy),
-        Offset(dx, origin.dy + board.height),
-        grid,
-      );
-    }
-    for (var y = 0; y <= config.height; y += stride) {
-      final dy = origin.dy + y * step;
-      canvas.drawLine(
-        Offset(origin.dx, dy),
-        Offset(origin.dx + board.width, dy),
-        grid,
-      );
-    }
-
-    final socket = Paint()..color = dotColor.withValues(alpha: .78);
-    final socketRadius = math.max(1.35, math.min(4.5, step * .22));
-    for (int y = 0; y < config.height; y += stride) {
-      for (int x = 0; x < config.width; x += stride) {
-        if (config.contains(x, y)) {
-          final spanX = math.min(stride, config.width - x);
-          final spanY = math.min(stride, config.height - y);
-          canvas.drawCircle(
-            Offset(
-              origin.dx + (x + spanX / 2) * step,
-              origin.dy + (y + spanY / 2) * step,
-            ),
-            socketRadius,
-            socket,
-          );
-        }
-      }
-    }
-    canvas.restore();
-    canvas.drawPath(
-      shapePath,
-      Paint()
-        ..color = outlineColor
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.1,
-    );
-  }
-
-  @override
-  bool shouldRepaint(_ShapePreview old) =>
-      old.config != config ||
-      old.dotColor != dotColor ||
-      old.boardColor != boardColor ||
-      old.outlineColor != outlineColor;
 }
 
 class _Board extends CustomPainter {
