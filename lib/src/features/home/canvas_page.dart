@@ -764,31 +764,23 @@ class _CanvasSetupState extends State<_CanvasSetup> {
                     subtitle: '不同形状会自动调整可落豆区域',
                   ),
                   const SizedBox(height: 9),
-                  GlassSurface(
-                    radius: 22,
-                    child: Padding(
-                      padding: const EdgeInsets.all(7),
-                      child: Row(
-                        children: [
-                          for (final shape in CanvasShape.values)
-                            Expanded(
-                              child: Padding(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 3,
-                                ),
-                                child: _CanvasShapeOption(
-                                  key: ValueKey('canvas-shape-${shape.name}'),
-                                  shape: shape,
-                                  selected: value.shape == shape,
-                                  onTap: () => setState(
-                                    () => value = value.copyWith(shape: shape),
-                                  ),
-                                ),
+                  Row(
+                    children: [
+                      for (final shape in CanvasShape.values)
+                        Expanded(
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 3),
+                            child: _CanvasShapeOption(
+                              key: ValueKey('canvas-shape-${shape.name}'),
+                              shape: shape,
+                              selected: value.shape == shape,
+                              onTap: () => setState(
+                                () => value = value.copyWith(shape: shape),
                               ),
                             ),
-                        ],
-                      ),
-                    ),
+                          ),
+                        ),
+                    ],
                   ),
                   const SizedBox(height: 13),
                   GlassSurface(
@@ -834,7 +826,7 @@ class _CanvasSetupState extends State<_CanvasSetup> {
                           ),
                           const SizedBox(height: 10),
                           Container(
-                            height: 112,
+                            height: 154,
                             decoration: BoxDecoration(
                               color: scheme.surface.withValues(alpha: .58),
                               borderRadius: BorderRadius.circular(18),
@@ -847,12 +839,12 @@ class _CanvasSetupState extends State<_CanvasSetup> {
                             child: CustomPaint(
                               painter: _ShapePreview(
                                 value,
-                                dotColor: scheme.primary.withValues(alpha: .72),
+                                dotColor: scheme.primary.withValues(alpha: .86),
                                 boardColor: scheme.primary.withValues(
-                                  alpha: .055,
+                                  alpha: .11,
                                 ),
                                 outlineColor: scheme.primary.withValues(
-                                  alpha: .25,
+                                  alpha: .48,
                                 ),
                               ),
                             ),
@@ -908,35 +900,27 @@ class _CanvasSetupState extends State<_CanvasSetup> {
                       ),
                     ],
                   ),
-                  Row(
-                    children: [
-                      for (final n in FreeCanvasConfig.presets)
-                        Expanded(
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 3),
-                            child: OutlinedButton(
-                              style: OutlinedButton.styleFrom(
-                                backgroundColor:
-                                    value.width == n && value.height == n
-                                    ? scheme.primary
-                                    : null,
-                                foregroundColor:
-                                    value.width == n && value.height == n
-                                    ? scheme.onPrimary
-                                    : scheme.onSurface,
-                                padding: const EdgeInsets.symmetric(
-                                  vertical: 14,
-                                ),
-                              ),
-                              onPressed: () => setState(
-                                () =>
-                                    value = value.copyWith(width: n, height: n),
-                              ),
-                              child: FittedBox(child: Text('$n × $n')),
-                            ),
-                          ),
+                  GridView.builder(
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    itemCount: FreeCanvasConfig.presets.length,
+                    gridDelegate:
+                        const SliverGridDelegateWithFixedCrossAxisCount(
+                          crossAxisCount: 3,
+                          mainAxisSpacing: 8,
+                          crossAxisSpacing: 8,
+                          childAspectRatio: 1.2,
                         ),
-                    ],
+                    itemBuilder: (_, index) {
+                      final n = FreeCanvasConfig.presets[index];
+                      return _CanvasSizeOption(
+                        size: n,
+                        selected: value.width == n && value.height == n,
+                        onTap: () => setState(
+                          () => value = value.copyWith(width: n, height: n),
+                        ),
+                      );
+                    },
                   ),
                   Card(
                     child: ListTile(
@@ -1037,7 +1021,7 @@ class _CanvasShapeOption extends StatelessWidget {
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 160),
           curve: Curves.easeOutCubic,
-          height: 68,
+          height: 94,
           decoration: BoxDecoration(
             color: selected
                 ? scheme.primary.withValues(alpha: .13)
@@ -1055,7 +1039,7 @@ class _CanvasShapeOption extends StatelessWidget {
             children: [
               Icon(
                 shape.icon,
-                size: 21,
+                size: 28,
                 color: selected ? scheme.primary : scheme.onSurfaceVariant,
               ),
               const SizedBox(height: 4),
@@ -1066,6 +1050,74 @@ class _CanvasShapeOption extends StatelessWidget {
                 style: Theme.of(context).textTheme.labelMedium?.copyWith(
                   color: selected ? scheme.primary : scheme.onSurface,
                   fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _CanvasSizeOption extends StatelessWidget {
+  const _CanvasSizeOption({
+    required this.size,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final int size;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: '$size × $size 画布',
+      child: InkWell(
+        borderRadius: BorderRadius.circular(18),
+        onTap: onTap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 160),
+          decoration: BoxDecoration(
+            color: selected
+                ? scheme.primary.withValues(alpha: .13)
+                : scheme.surface.withValues(alpha: .76),
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(
+              color: selected
+                  ? scheme.primary.withValues(alpha: .72)
+                  : scheme.outlineVariant.withValues(alpha: .34),
+              width: selected ? 1.6 : 1,
+            ),
+            boxShadow: selected
+                ? [
+                    BoxShadow(
+                      color: scheme.primary.withValues(alpha: .12),
+                      blurRadius: 12,
+                      offset: const Offset(0, 5),
+                    ),
+                  ]
+                : null,
+          ),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(
+                Icons.grid_4x4_rounded,
+                size: 24,
+                color: selected ? scheme.primary : scheme.onSurfaceVariant,
+              ),
+              const SizedBox(height: 5),
+              Text(
+                '$size × $size',
+                style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                  fontWeight: FontWeight.w800,
+                  color: selected ? scheme.primary : scheme.onSurface,
                 ),
               ),
             ],
@@ -1300,7 +1352,7 @@ class _ShapePreview extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final step =
-        math.min(size.width / config.width, size.height / config.height) * .84;
+        math.min(size.width / config.width, size.height / config.height) * .94;
     final board = Size(config.width * step, config.height * step),
         origin = Offset(
           (size.width - board.width) / 2,
@@ -1326,6 +1378,56 @@ class _ShapePreview extends CustomPainter {
           ..close();
     }
     canvas.drawPath(shapePath, Paint()..color = boardColor);
+    canvas.save();
+    canvas.clipPath(shapePath);
+
+    // A preview made only of tiny dots disappears on a small phone. Draw a
+    // readable board grid first, then place the sockets on top. Large boards
+    // are decimated deterministically so the setup sheet stays responsive.
+    final stride = math.max(
+      1,
+      (math.max(config.width, config.height) / 72).ceil(),
+    );
+    final grid = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = math.max(.55, math.min(1.2, step * .055))
+      ..color = dotColor.withValues(alpha: .20);
+    for (var x = 0; x <= config.width; x += stride) {
+      final dx = origin.dx + x * step;
+      canvas.drawLine(
+        Offset(dx, origin.dy),
+        Offset(dx, origin.dy + board.height),
+        grid,
+      );
+    }
+    for (var y = 0; y <= config.height; y += stride) {
+      final dy = origin.dy + y * step;
+      canvas.drawLine(
+        Offset(origin.dx, dy),
+        Offset(origin.dx + board.width, dy),
+        grid,
+      );
+    }
+
+    final socket = Paint()..color = dotColor.withValues(alpha: .78);
+    final socketRadius = math.max(1.35, math.min(4.5, step * .22));
+    for (int y = 0; y < config.height; y += stride) {
+      for (int x = 0; x < config.width; x += stride) {
+        if (config.contains(x, y)) {
+          final spanX = math.min(stride, config.width - x);
+          final spanY = math.min(stride, config.height - y);
+          canvas.drawCircle(
+            Offset(
+              origin.dx + (x + spanX / 2) * step,
+              origin.dy + (y + spanY / 2) * step,
+            ),
+            socketRadius,
+            socket,
+          );
+        }
+      }
+    }
+    canvas.restore();
     canvas.drawPath(
       shapePath,
       Paint()
@@ -1333,24 +1435,6 @@ class _ShapePreview extends CustomPainter {
         ..style = PaintingStyle.stroke
         ..strokeWidth = 1.1,
     );
-
-    // Keep the preview readable and inexpensive for large custom boards.
-    final stride = math.max(
-      1,
-      (math.max(config.width, config.height) / 90).ceil(),
-    );
-    final dot = Paint()..color = dotColor;
-    for (int y = 0; y < config.height; y += stride) {
-      for (int x = 0; x < config.width; x += stride) {
-        if (config.contains(x, y)) {
-          canvas.drawCircle(
-            Offset(origin.dx + (x + .5) * step, origin.dy + (y + .5) * step),
-            math.max(1, step * .11),
-            dot,
-          );
-        }
-      }
-    }
   }
 
   @override
@@ -1385,6 +1469,75 @@ class _Board extends CustomPainter {
     final cellW = size.width / config.width;
     final cellH = size.height / config.height;
     final d = math.min(cellW, cellH);
+    final gridPaint = Paint()..style = PaintingStyle.stroke;
+    final majorGridPaint = Paint()..style = PaintingStyle.stroke;
+    for (var x = 0; x <= config.width; x++) {
+      final major = x > 0 && x < config.width && x % 10 == 0;
+      gridPaint
+        ..strokeWidth = math.max(.45, math.min(1.1, d * .045))
+        ..color = dark
+            ? Colors.white.withValues(alpha: major ? .18 : .075)
+            : (major ? const Color(0xAAAE655C) : const Color(0x445C5046));
+      majorGridPaint
+        ..strokeWidth = math.max(1.0, math.min(1.8, d * .085))
+        ..color = gridPaint.color;
+      canvas.drawLine(
+        Offset(x * cellW, 0),
+        Offset(x * cellW, size.height),
+        major ? majorGridPaint : gridPaint,
+      );
+    }
+    for (var y = 0; y <= config.height; y++) {
+      final major = y > 0 && y < config.height && y % 10 == 0;
+      gridPaint
+        ..strokeWidth = math.max(.45, math.min(1.1, d * .045))
+        ..color = dark
+            ? Colors.white.withValues(alpha: major ? .18 : .075)
+            : (major ? const Color(0xAAAE655C) : const Color(0x445C5046));
+      majorGridPaint
+        ..strokeWidth = math.max(1.0, math.min(1.8, d * .085))
+        ..color = gridPaint.color;
+      canvas.drawLine(
+        Offset(0, y * cellH),
+        Offset(size.width, y * cellH),
+        major ? majorGridPaint : gridPaint,
+      );
+    }
+    // Small coordinate marks make a large blank board usable instead of
+    // looking like an empty rectangle. Keep them sparse on dense boards.
+    final labelStep = config.width > 120 || config.height > 120 ? 20 : 5;
+    if (d >= 5) {
+      final labelColor = dark
+          ? Colors.white.withValues(alpha: .52)
+          : const Color(0x995C5046);
+      final fontSize = math.max(6.0, math.min(10.0, d * .58));
+      for (var x = 0; x < config.width; x += labelStep) {
+        final painter = TextPainter(
+          text: TextSpan(
+            text: '${x + 1}',
+            style: TextStyle(color: labelColor, fontSize: fontSize),
+          ),
+          textDirection: TextDirection.ltr,
+        )..layout();
+        painter.paint(
+          canvas,
+          Offset(x * cellW + (cellW - painter.width) / 2, 1),
+        );
+      }
+      for (var y = 0; y < config.height; y += labelStep) {
+        final painter = TextPainter(
+          text: TextSpan(
+            text: '${y + 1}',
+            style: TextStyle(color: labelColor, fontSize: fontSize),
+          ),
+          textDirection: TextDirection.ltr,
+        )..layout();
+        painter.paint(
+          canvas,
+          Offset(1, y * cellH + (cellH - painter.height) / 2),
+        );
+      }
+    }
     final socketPaint = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = 0.7

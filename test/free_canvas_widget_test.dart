@@ -28,6 +28,9 @@ void main() {
       expect(find.text('画布尺寸'), findsOneWidget);
       expect(find.text('有效豆位'), findsOneWidget);
       expect(tester.takeException(), isNull);
+      for (final size in [36, 52, 78, 104, 156, 200]) {
+        expect(find.text('$size × $size', skipOffstage: false), findsOneWidget);
+      }
       await tester.binding.handlePopRoute();
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));
@@ -45,7 +48,10 @@ void main() {
       await tester.enterText(find.widgetWithText(TextField, '高').first, '19');
       await tester.tap(find.text('应用'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('豆子品牌与色系'));
+      final paletteEntry = find.text('豆子品牌与色系', skipOffstage: false);
+      await tester.ensureVisible(paletteEntry);
+      await tester.pumpAndSettle();
+      await tester.tap(paletteEntry);
       await tester.pumpAndSettle();
       await tester.tap(find.text('B 色系'));
       await tester.pumpAndSettle();

@@ -10,7 +10,9 @@ class FreeCanvasConfig {
   final CanvasShape shape;
   final int width, height;
   final Set<String> enabledSeries;
-  static const presets = [52, 78, 104];
+  // Common board sizes are shown as visual cards in the setup sheet. Custom
+  // dimensions remain available up to maxDimension.
+  static const presets = [36, 52, 78, 104, 156, 200];
   static const maxDimension = 256;
   bool sameAs(FreeCanvasConfig other) =>
       shape == other.shape &&

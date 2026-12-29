@@ -37,7 +37,7 @@ void main() {
     }
   });
   test('size limits and included colour series are explicit', () {
-    expect(FreeCanvasConfig.presets, [52, 78, 104]);
+    expect(FreeCanvasConfig.presets, [36, 52, 78, 104, 156, 200]);
     expect(FreeCanvasConfig.maxDimension, 256);
     const maximum = FreeCanvasConfig(width: 256, height: 256);
     expect(maximum.validBeads, 256 * 256);
