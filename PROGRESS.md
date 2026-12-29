@@ -2,7 +2,16 @@
 
 更新时间：2026-12-14（Asia/Shanghai）
 
-当前源码版本：0.4.9+24。
+当前源码版本：0.4.10+25。
+
+## v0.4.10 · 自由画布编辑页布局优化
+
+- 自由画布预览区改为按画布实际宽高比紧凑布局，去掉上下多余空白边；方形、横向和纵向画布均保持比例，缩放/平移与落豆逻辑不变。
+- 标题栏只保留一个“画布工具”入口，撤销、适配画布和画布设置收纳其中；元信息行改为轻量豆数摘要，避免右上角小按钮堆叠。
+- 快捷豆色栏改为统一玻璃卡片，快捷色减少为六个代表色并保留当前色与“更多豆色”入口。
+- `flutter analyze --no-pub` 通过；全量 `flutter test --no-pub --concurrency=1` 112 项通过；Android 真机视觉效果待验证。
+- 本机 APK/Windows Release 构建及包内 Supabase 公开配置检查通过。APK 为 versionName `0.4.10` / versionCode `25`，证书 SHA-256 `6aa19a71e070c27ea065013e5e8d40aea3477e965018d1b787b53ea30661e3a5`，与既有版本一致。
+- 资产位于 `build/release-v0.4.10/`：APK（63,120,970 字节）SHA-256 `88cddc4a00082a0fac68394f55ee21eaabc5e87f5a3b715c69cc8ef4dba0df09`；Windows x64 ZIP（14,294,151 字节）SHA-256 `5160fc53f49e95a8dc33d1f61a2099b1405b885904f3a099919c55ea1147229b`；`SHA256SUMS.txt` SHA-256 `3c5520e55cf85326b6e88fb6359f8fcd3e92bce4848c056f48a434fa9aaad89a`，清单内 APK/ZIP 值已复算一致。
 
 ## v0.4.9 · 自由画布预览清晰化
 

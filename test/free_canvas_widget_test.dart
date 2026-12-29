@@ -78,8 +78,14 @@ void main() {
       await firstFinger.up();
       await secondFinger.up();
       await tester.pump();
-      await tester.tap(find.byTooltip('适配画布'));
+      await tester.tap(find.byTooltip('画布工具'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('适配画布'));
       await tester.pump();
+      final viewport = tester.getRect(
+        find.byKey(const ValueKey('free-board-viewport')),
+      );
+      expect(viewport.width / viewport.height, closeTo(31 / 19, .08));
       await tester.tapAt(tester.getCenter(board));
       await tester.pumpAndSettle();
       await tester.tap(find.textContaining('保存到作品空间'));

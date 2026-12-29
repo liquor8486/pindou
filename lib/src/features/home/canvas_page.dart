@@ -61,6 +61,8 @@ class FreeCanvas extends StatefulWidget {
   State<FreeCanvas> createState() => _CanvasState();
 }
 
+enum _CanvasAction { undo, fit, settings }
+
 class _CanvasState extends State<FreeCanvas> {
   late FreeCanvasConfig config = widget.initialConfig;
   late List<BeadColor?> cells = List<BeadColor?>.filled(
@@ -90,9 +92,9 @@ class _CanvasState extends State<FreeCanvas> {
 
   List<BeadColor> get quickColors {
     final all = availableColors;
-    if (all.length <= 8) return all;
+    if (all.length <= 6) return all;
     return {
-      for (var i = 0; i < 8; i++) all[i * (all.length - 1) ~/ 7],
+      for (var i = 0; i < 6; i++) all[i * (all.length - 1) ~/ 5],
       ?ink,
     }.toList();
   }
@@ -404,10 +406,11 @@ class _CanvasState extends State<FreeCanvas> {
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 980),
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(14, 4, 14, 12),
+            padding: const EdgeInsets.symmetric(horizontal: 14),
             child: Column(
               children: [
                 Row(
+                  key: const ValueKey('canvas-toolbar'),
                   children: [
                     IconButton(
                       tooltip: '返回创作',
@@ -421,26 +424,77 @@ class _CanvasState extends State<FreeCanvas> {
                     ),
                     const SizedBox(width: 10),
                     Expanded(
-                      child: Text(
-                        '自由画布${placedCount > 0 ? ' · $placedCount 颗' : ''}',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.titleLarge?.copyWith(
-                          fontWeight: FontWeight.w800,
-                        ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            '自由画布',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.titleLarge?.copyWith(
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                          if (placedCount > 0)
+                            Text(
+                              '$placedCount 颗已落豆',
+                              style: theme.textTheme.labelSmall?.copyWith(
+                                color: scheme.onSurfaceVariant,
+                              ),
+                            ),
+                        ],
                       ),
                     ),
-                    IconButton(
-                      tooltip: '撤销',
-                      onPressed: history.isEmpty || saving
-                          ? null
-                          : () => setState(() => cells = history.removeLast()),
-                      icon: const Icon(Icons.undo_rounded),
-                    ),
-                    IconButton(
-                      tooltip: '画布设置',
-                      onPressed: configure,
-                      icon: const Icon(Icons.tune_rounded),
+                    PopupMenuButton<_CanvasAction>(
+                      tooltip: '画布工具',
+                      padding: EdgeInsets.zero,
+                      icon: const Icon(Icons.more_horiz_rounded),
+                      onSelected: (action) {
+                        switch (action) {
+                          case _CanvasAction.undo:
+                            if (history.isNotEmpty && !saving) {
+                              setState(() => cells = history.removeLast());
+                            }
+                          case _CanvasAction.fit:
+                            _resetView();
+                          case _CanvasAction.settings:
+                            configure();
+                        }
+                      },
+                      itemBuilder: (_) => [
+                        PopupMenuItem<_CanvasAction>(
+                          value: _CanvasAction.undo,
+                          enabled: history.isNotEmpty && !saving,
+                          child: const Row(
+                            children: [
+                              Icon(Icons.undo_rounded, size: 19),
+                              SizedBox(width: 10),
+                              Text('撤销上一步'),
+                            ],
+                          ),
+                        ),
+                        const PopupMenuItem<_CanvasAction>(
+                          value: _CanvasAction.fit,
+                          child: Row(
+                            children: [
+                              Icon(Icons.fit_screen_rounded, size: 19),
+                              SizedBox(width: 10),
+                              Text('适配画布'),
+                            ],
+                          ),
+                        ),
+                        const PopupMenuItem<_CanvasAction>(
+                          value: _CanvasAction.settings,
+                          child: Row(
+                            children: [
+                              Icon(Icons.tune_rounded, size: 19),
+                              SizedBox(width: 10),
+                              Text('画布设置'),
+                            ],
+                          ),
+                        ),
+                      ],
                     ),
                   ],
                 ),
@@ -456,30 +510,41 @@ class _CanvasState extends State<FreeCanvas> {
                           ),
                         ),
                       ),
-                      IconButton(
-                        tooltip: '适配画布',
-                        visualDensity: VisualDensity.compact,
-                        onPressed: _resetView,
-                        icon: const Icon(Icons.fit_screen_rounded, size: 19),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 9,
+                          vertical: 5,
+                        ),
+                        decoration: BoxDecoration(
+                          color: scheme.primary.withValues(alpha: .08),
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                        child: Text(
+                          '$placedCount 颗',
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            color: scheme.primary,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
                       ),
                     ],
                   ),
                 ),
-                Expanded(
+                Flexible(
+                  fit: FlexFit.loose,
                   child: LayoutBuilder(
                     builder: (context, constraints) {
-                      final fit = math.min(
-                        constraints.maxWidth / config.width,
-                        constraints.maxHeight / config.height,
-                      );
-                      final boardSize = Size(
-                        config.width * fit,
-                        config.height * fit,
-                      );
-                      final viewport = Size(
+                      final aspect = config.width / config.height;
+                      final maxHeight = constraints.hasBoundedHeight
+                          ? constraints.maxHeight
+                          : constraints.maxWidth / aspect;
+                      final panelWidth = math.min(
                         constraints.maxWidth,
-                        constraints.maxHeight,
+                        maxHeight * aspect,
                       );
+                      final panelHeight = panelWidth / aspect;
+                      final boardSize = Size(panelWidth, panelHeight);
+                      final viewport = boardSize;
                       if (_lastViewport != null && _lastViewport != viewport) {
                         _scale = 1;
                         _pan = Offset.zero;
@@ -487,54 +552,76 @@ class _CanvasState extends State<FreeCanvas> {
                       _lastViewport = viewport;
                       _lastBoard = boardSize;
                       _syncTransform(viewport, boardSize);
-                      return ClipRRect(
-                        borderRadius: BorderRadius.circular(22),
-                        child: DecoratedBox(
-                          decoration: BoxDecoration(
-                            gradient: LinearGradient(
-                              begin: Alignment.topLeft,
-                              end: Alignment.bottomRight,
-                              colors: dark
-                                  ? const [Color(0xFF1E1B19), Color(0xFF171513)]
-                                  : const [
-                                      Color(0xFFF3F0EA),
-                                      Color(0xFFEAE5DC),
-                                    ],
-                            ),
-                          ),
-                          child: SizedBox.expand(
-                            child: Listener(
-                              key: const ValueKey('free-board'),
-                              behavior: HitTestBehavior.opaque,
-                              onPointerDown: _pointerDown,
-                              onPointerMove: (event) =>
-                                  _pointerMove(event, viewport, boardSize),
-                              onPointerUp: (event) =>
-                                  _pointerUp(event, boardSize),
-                              onPointerCancel: _pointerCancel,
-                              child: Stack(
-                                clipBehavior: Clip.hardEdge,
-                                children: [
-                                  Positioned(
-                                    left: 0,
-                                    top: 0,
-                                    child: Transform(
-                                      alignment: Alignment.topLeft,
-                                      transform: _boardTransform,
-                                      child: SizedBox.fromSize(
-                                        size: boardSize,
-                                        child: CustomPaint(
-                                          painter: _Board(
-                                            config,
-                                            List.of(cells),
-                                            scheme,
-                                            dark: dark,
+                      return Center(
+                        child: SizedBox(
+                          key: const ValueKey('free-board-viewport'),
+                          width: panelWidth,
+                          height: panelHeight,
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(22),
+                            child: DecoratedBox(
+                              decoration: BoxDecoration(
+                                gradient: LinearGradient(
+                                  begin: Alignment.topLeft,
+                                  end: Alignment.bottomRight,
+                                  colors: dark
+                                      ? const [
+                                          Color(0xFF1E1B19),
+                                          Color(0xFF171513),
+                                        ]
+                                      : const [
+                                          Color(0xFFF3F0EA),
+                                          Color(0xFFEAE5DC),
+                                        ],
+                                ),
+                                border: Border.all(
+                                  color: dark
+                                      ? Colors.white.withValues(alpha: .10)
+                                      : const Color(0x665C5046),
+                                ),
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: Colors.black.withValues(
+                                      alpha: dark ? .18 : .08,
+                                    ),
+                                    blurRadius: 18,
+                                    offset: const Offset(0, 7),
+                                  ),
+                                ],
+                              ),
+                              child: Listener(
+                                key: const ValueKey('free-board'),
+                                behavior: HitTestBehavior.opaque,
+                                onPointerDown: _pointerDown,
+                                onPointerMove: (event) =>
+                                    _pointerMove(event, viewport, boardSize),
+                                onPointerUp: (event) =>
+                                    _pointerUp(event, boardSize),
+                                onPointerCancel: _pointerCancel,
+                                child: Stack(
+                                  clipBehavior: Clip.hardEdge,
+                                  children: [
+                                    Positioned(
+                                      left: 0,
+                                      top: 0,
+                                      child: Transform(
+                                        alignment: Alignment.topLeft,
+                                        transform: _boardTransform,
+                                        child: SizedBox.fromSize(
+                                          size: boardSize,
+                                          child: CustomPaint(
+                                            painter: _Board(
+                                              config,
+                                              List.of(cells),
+                                              scheme,
+                                              dark: dark,
+                                            ),
                                           ),
                                         ),
                                       ),
                                     ),
-                                  ),
-                                ],
+                                  ],
+                                ),
                               ),
                             ),
                           ),
@@ -545,81 +632,75 @@ class _CanvasState extends State<FreeCanvas> {
                 ),
                 const SizedBox(height: 7),
                 Text(
-                  '单指落豆 · 双指缩放/平移 · 点右侧按钮还原视图',
+                  '单指落豆 · 双指缩放/平移 · 画布工具可还原视图',
                   style: theme.textTheme.labelSmall?.copyWith(
                     color: scheme.onSurfaceVariant,
                   ),
                 ),
                 const SizedBox(height: 5),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 4,
-                  ),
-                  decoration: BoxDecoration(
-                    color: dark
-                        ? Colors.white.withValues(alpha: .05)
-                        : const Color(0x99EDEAE2),
-                    borderRadius: BorderRadius.circular(999),
-                    border: Border.all(
-                      color: dark
-                          ? Colors.white.withValues(alpha: .09)
-                          : Colors.white.withValues(alpha: .80),
-                    ),
-                  ),
+                GlassSurface(
+                  radius: 23,
+                  tint: scheme.primary.withValues(alpha: .08),
                   child: SingleChildScrollView(
                     scrollDirection: Axis.horizontal,
-                    child: Row(
-                      children: [
-                        for (final c in [...quickColors, null])
-                          Semantics(
-                            selected: ink == c,
-                            child: IconButton(
-                              tooltip: c?.code ?? '擦除',
-                              onPressed: () => setState(() => ink = c),
-                              constraints: const BoxConstraints.tightFor(
-                                width: 40,
-                                height: 42,
-                              ),
-                              padding: EdgeInsets.zero,
-                              icon: c == null
-                                  ? Container(
-                                      width: 27,
-                                      height: 27,
-                                      decoration: BoxDecoration(
-                                        shape: BoxShape.circle,
-                                        color: ink == null
-                                            ? PinDouTheme.coral.withValues(
-                                                alpha: .16,
-                                              )
-                                            : Colors.transparent,
-                                        border: Border.all(
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 4,
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          for (final c in [...quickColors, null])
+                            Semantics(
+                              selected: ink == c,
+                              child: IconButton(
+                                tooltip: c?.code ?? '擦除',
+                                onPressed: () => setState(() => ink = c),
+                                constraints: const BoxConstraints.tightFor(
+                                  width: 40,
+                                  height: 42,
+                                ),
+                                padding: EdgeInsets.zero,
+                                icon: c == null
+                                    ? Container(
+                                        width: 27,
+                                        height: 27,
+                                        decoration: BoxDecoration(
+                                          shape: BoxShape.circle,
+                                          color: ink == null
+                                              ? PinDouTheme.coral.withValues(
+                                                  alpha: .16,
+                                                )
+                                              : Colors.transparent,
+                                          border: Border.all(
+                                            color: ink == null
+                                                ? PinDouTheme.coral
+                                                : scheme.outlineVariant,
+                                          ),
+                                        ),
+                                        child: Icon(
+                                          Icons.auto_fix_normal_rounded,
+                                          size: 15,
                                           color: ink == null
                                               ? PinDouTheme.coral
-                                              : scheme.outlineVariant,
+                                              : scheme.outline,
                                         ),
+                                      )
+                                    : PerlerBeadSwatch(
+                                        color: c.color,
+                                        size: 26,
+                                        selected: ink == c,
                                       ),
-                                      child: Icon(
-                                        Icons.auto_fix_normal_rounded,
-                                        size: 15,
-                                        color: ink == null
-                                            ? PinDouTheme.coral
-                                            : scheme.outline,
-                                      ),
-                                    )
-                                  : PerlerBeadSwatch(
-                                      color: c.color,
-                                      size: 26,
-                                      selected: ink == c,
-                                    ),
+                              ),
                             ),
+                          IconButton(
+                            tooltip: '更多豆色',
+                            onPressed: moreColors,
+                            icon: const Icon(Icons.add_rounded),
                           ),
-                        IconButton(
-                          tooltip: '更多豆色',
-                          onPressed: moreColors,
-                          icon: const Icon(Icons.more_horiz_rounded),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
                 ),
