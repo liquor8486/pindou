@@ -213,36 +213,40 @@ class SubjectPatternGenerator {
     }
     final complexity = _estimateComplexity(complexitySource);
     final visibleOccupancy = _visibleOccupancy(complexitySource);
+    final separatedRegions = _spatiallySeparatedColorRegions(complexitySource);
     var sizingComplexity = complexity;
-    var sizingReason = 'base-complexity';
+    var sizingReason = 'content-complexity-score';
     if (visibleOccupancy < .45 &&
         sizingComplexity == SubjectComplexity.simple) {
       sizingComplexity = SubjectComplexity.medium;
       sizingReason = 'sparse-visible-subject';
     }
-    // High effective color variety and local edge density are independent
-    // evidence of small facial/feature regions. The main palette complexity
-    // estimate intentionally suppresses anti-alias bins, but the grid sizing
-    // should still reserve enough cells to express their important boundaries.
-    if (analysis.effectiveColorBins >= 24 &&
-        sizingComplexity != SubjectComplexity.complex) {
-      sizingComplexity = SubjectComplexity.complex;
-      sizingReason = 'high-effective-color-detail';
-    } else if (analysis.edgeDensity >= .18 &&
-        sizingComplexity == SubjectComplexity.simple) {
-      sizingComplexity = SubjectComplexity.medium;
-      sizingReason = 'high-edge-detail';
-    }
-    final referenceLongEdge = _referenceLongEdge(
-      analysis.type,
-      sizingComplexity,
-      isolatedSubject: actualBackgroundRemoved,
+    // Select resolution continuously from independent content evidence rather
+    // than promoting every image over a single color-bin cutoff to 78 cells.
+    // Durable palette variety, real edge density and the structural estimate
+    // each contribute; file dimensions do not. Simple flat art consequently
+    // stays near 52, while genuinely detailed/multi-region artwork can use the
+    // full 104-cell ceiling.
+    final colorSignal = ((analysis.effectiveColorBins - 5) / 50).clamp(
+      0.0,
+      1.0,
     );
-    final limits = _longEdgeLimits(
-      analysis.type,
-      sizingComplexity,
-      isolatedSubject: actualBackgroundRemoved,
-    );
+    final edgeSignal = ((analysis.edgeDensity - .04) / .42).clamp(0.0, 1.0);
+    final occupancySignal = (1 - visibleOccupancy).clamp(0.0, 1.0);
+    final multiplicitySignal = (separatedRegions / 4).clamp(0.0, 1.0);
+    final structureSignal = switch (complexity) {
+      SubjectComplexity.simple => 0.0,
+      SubjectComplexity.medium => .5,
+      SubjectComplexity.complex => 1.0,
+    };
+    final contentScore =
+        .37 * colorSignal +
+        .28 * edgeSignal +
+        .15 * structureSignal +
+        .05 * occupancySignal +
+        .15 * multiplicitySignal;
+    final referenceLongEdge = (52 + (52 * contentScore).round()).clamp(52, 104);
+    final limits = (52, 104);
     final longEdge = (referenceLongEdge + detailAdjustment)
         .clamp(limits.$1, limits.$2)
         .toInt();
@@ -315,8 +319,10 @@ class SubjectPatternGenerator {
             (bounds.$4 - bounds.$2 + 1) /
             (source.width * source.height),
         'visibleOccupancyWithinBounds': visibleOccupancy,
+        'separatedProminentColorRegions': separatedRegions,
         'effectiveColorBins95Percent': analysis.effectiveColorBins,
         'edgeDensity': analysis.edgeDensity,
+        'contentComplexityScore': contentScore,
         'complexity': complexity.name,
         'sizingComplexity': sizingComplexity.name,
         'sizingReason': sizingReason,
@@ -401,50 +407,6 @@ class SubjectPatternGenerator {
       }
     }
     return List<BeadColor?>.unmodifiable(padded);
-  }
-
-  static int _referenceLongEdge(
-    SubjectImageType type,
-    SubjectComplexity complexity, {
-    bool isolatedSubject = false,
-  }) {
-    if (type == SubjectImageType.photograph && isolatedSubject) {
-      return switch (complexity) {
-        SubjectComplexity.simple => 60,
-        SubjectComplexity.medium => 72,
-        SubjectComplexity.complex => 78,
-      };
-    }
-    return switch (type) {
-      SubjectImageType.flatIllustration => switch (complexity) {
-        SubjectComplexity.simple => 54,
-        SubjectComplexity.medium => 72,
-        SubjectComplexity.complex => 78,
-      },
-      SubjectImageType.lineArt => switch (complexity) {
-        SubjectComplexity.simple => 58,
-        SubjectComplexity.medium => 68,
-        SubjectComplexity.complex => 78,
-      },
-      SubjectImageType.pixelArt => switch (complexity) {
-        SubjectComplexity.simple => 54,
-        SubjectComplexity.medium => 72,
-        SubjectComplexity.complex => 78,
-      },
-      SubjectImageType.photograph => switch (complexity) {
-        SubjectComplexity.simple => 60,
-        SubjectComplexity.medium => 72,
-        SubjectComplexity.complex => 78,
-      },
-    };
-  }
-
-  static (int, int) _longEdgeLimits(
-    SubjectImageType type,
-    SubjectComplexity complexity, {
-    bool isolatedSubject = false,
-  }) {
-    return (52, 104);
   }
 
   static double _visibleOccupancy(img.Image source) {
@@ -1370,6 +1332,74 @@ class SubjectPatternGenerator {
   static int _median(List<int> values) {
     values.sort();
     return values[values.length ~/ 2];
+  }
+
+  /// Counts extra sizeable connected regions of prominent colors beyond one
+  /// component per color. Repeated, spatially separated subject-color regions
+  /// provide a general multi-part complexity signal without face detection or
+  /// image-specific rules. Tiny anti-alias/noise components are ignored.
+  static int _spatiallySeparatedColorRegions(img.Image source) {
+    const probeEdge = 80;
+    final longest = math.max(source.width, source.height);
+    final probe = longest > probeEdge
+        ? img.copyResize(
+            source,
+            width: math.max(1, (source.width * probeEdge / longest).round()),
+            height: math.max(1, (source.height * probeEdge / longest).round()),
+            interpolation: img.Interpolation.nearest,
+          )
+        : source;
+    final labels = List<int>.filled(probe.width * probe.height, -1);
+    final counts = <int, int>{};
+    final reusable = probe.getPixel(0, 0);
+    for (var y = 0; y < probe.height; y++) {
+      for (var x = 0; x < probe.width; x++) {
+        final pixel = probe.getPixel(x, y, reusable);
+        if (pixel.a.toInt() <= 8) continue;
+        final key =
+            ((pixel.r.toInt() >> 4) << 8) |
+            ((pixel.g.toInt() >> 4) << 4) |
+            (pixel.b.toInt() >> 4);
+        labels[y * probe.width + x] = key;
+        counts.update(key, (value) => value + 1, ifAbsent: () => 1);
+      }
+    }
+    final visible = labels.where((value) => value >= 0).length;
+    if (visible == 0) return 0;
+    final minimumColorMass = math.max(4, (visible * .02).ceil());
+    final minimumComponent = math.max(4, (visible * .005).ceil());
+    final prominent = counts.entries
+        .where((entry) => entry.value >= minimumColorMass)
+        .map((entry) => entry.key)
+        .toList(growable: false);
+    if (prominent.isEmpty) return 0;
+    final prominentSet = prominent.toSet();
+    final visited = List<bool>.filled(labels.length, false);
+    var sizeableComponents = 0;
+    for (var start = 0; start < labels.length; start++) {
+      final key = labels[start];
+      if (!prominentSet.contains(key) || visited[start]) continue;
+      visited[start] = true;
+      final queue = <int>[start];
+      for (var cursor = 0; cursor < queue.length; cursor++) {
+        final index = queue[cursor];
+        final x = index % probe.width;
+        final y = index ~/ probe.width;
+        for (final next in <int>[
+          if (x > 0) index - 1,
+          if (x + 1 < probe.width) index + 1,
+          if (y > 0) index - probe.width,
+          if (y + 1 < probe.height) index + probe.width,
+        ]) {
+          if (!visited[next] && labels[next] == key) {
+            visited[next] = true;
+            queue.add(next);
+          }
+        }
+      }
+      if (queue.length >= minimumComponent) sizeableComponents++;
+    }
+    return (sizeableComponents - prominent.length).clamp(0, 8);
   }
 
   static (double, double, double) _toLab((int, int, int) rgb) {

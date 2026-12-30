@@ -273,7 +273,18 @@ class RegionPatternQuantizer {
         .toList(growable: false);
     final regionBudget = math.min(maxColors, points.length);
     final centers = alignContours
-        ? _subjectCenters(points, regionBudget)
+        ? _subjectCenters(
+            points,
+            regionBudget,
+            protectedSeeds: _compactSourceModeSeeds(
+              points: points,
+              source: work,
+              width: width,
+              height: height,
+              samplesPerCell: samplesPerCell,
+              budget: regionBudget,
+            ),
+          )
         : _medianCut(points, regionBudget);
     final pixelRegions = List<int>.filled(work.width * work.height, -1);
     final regionWeights = List<int>.filled(centers.length, 0);
@@ -445,7 +456,12 @@ class RegionPatternQuantizer {
     // A continuous high-contrast source region that crosses a cell boundary
     // may occupy less than half a cell. Preserve that line/detail only when a
     // neighboring cell independently supports the same segmented region.
-    if (alignContours || analysis.type != SubjectImageType.photograph) {
+    // Spatial contour locking is for illustration/line semantics. In photos,
+    // dark fur, hair and foliage are texture rather than outlines; the compact
+    // high-contrast feature pass below remains available without locking those
+    // broad natural-image edges into peppered cells.
+    if (analysis.type == SubjectImageType.flatIllustration ||
+        analysis.type == SubjectImageType.lineArt) {
       _preserveSupportedContours(
         output,
         selectedRoots,
@@ -453,6 +469,13 @@ class RegionPatternQuantizer {
         opaqueCounts,
         regionColors,
         parent,
+        protectedFeatureCells,
+        pixelRegions,
+        work.width,
+        work.height,
+        phase.$1,
+        phase.$2,
+        samplesPerCell,
         width,
         height,
         analysis.type == SubjectImageType.lineArt ? .075 : .11,
@@ -1372,8 +1395,18 @@ class RegionPatternQuantizer {
   // Seed with the most frequent source bin, then prioritize colors which
   // represent real area and are poorly explained by the current palette.
   // This avoids spending median-cut boxes on subtle shades of the same fill.
-  static List<_Lab> _subjectCenters(List<_Point> points, int budget) {
+  static List<_Lab> _subjectCenters(
+    List<_Point> points,
+    int budget, {
+    List<_Point> protectedSeeds = const <_Point>[],
+  }) {
     final centers = [points.reduce((a, b) => a.weight >= b.weight ? a : b).lab];
+    for (final seed in protectedSeeds) {
+      if (centers.length >= budget) break;
+      if (centers.every((center) => _distanceSquared(center, seed.lab) > .01)) {
+        centers.add(seed.lab);
+      }
+    }
     final distances = List.filled(points.length, double.infinity);
     while (centers.length < budget) {
       var best = -1.0, selected = 0;
@@ -1392,6 +1425,107 @@ class RegionPatternQuantizer {
       centers.add(points[selected].lab);
     }
     return centers;
+  }
+
+  /// Reserves a few palette centers for compact, high-contrast minority modes
+  /// demonstrated inside real grid cells. This happens before palette
+  /// reduction, so a small nose/cheek/inner-ear color is not irreversibly
+  /// swallowed by the global color budget. Connectedness, coverage and Lab
+  /// contrast are generic; no color name or image location is privileged.
+  static List<_Point> _compactSourceModeSeeds({
+    required List<_Point> points,
+    required img.Image source,
+    required int width,
+    required int height,
+    required int samplesPerCell,
+    required int budget,
+  }) {
+    if (budget < 2) return const <_Point>[];
+    final byKey = <int, _Point>{for (final point in points) point.key: point};
+    final candidates = <int, double>{};
+    final reusable = source.getPixel(0, 0);
+    for (var row = 0; row < height; row++) {
+      for (var column = 0; column < width; column++) {
+        final counts = <int, int>{};
+        final cellKeys = List<int>.filled(samplesPerCell * samplesPerCell, -1);
+        var opaque = 0;
+        for (var dy = 0; dy < samplesPerCell; dy++) {
+          for (var dx = 0; dx < samplesPerCell; dx++) {
+            final x = column * samplesPerCell + dx;
+            final y = row * samplesPerCell + dy;
+            final pixel = source.getPixel(x, y, reusable);
+            if (pixel.a.toInt() <= 1) continue;
+            final key =
+                ((pixel.r.toInt() >> 3) << 10) |
+                ((pixel.g.toInt() >> 3) << 5) |
+                (pixel.b.toInt() >> 3);
+            cellKeys[dy * samplesPerCell + dx] = key;
+            counts.update(key, (value) => value + 1, ifAbsent: () => 1);
+            opaque++;
+          }
+        }
+        if (opaque < 4 || counts.length < 2) continue;
+        final dominant = counts.entries.reduce(
+          (first, second) => first.value >= second.value ? first : second,
+        );
+        final dominantPoint = byKey[dominant.key];
+        if (dominantPoint == null) continue;
+        for (final entry in counts.entries) {
+          if (entry.key == dominant.key) continue;
+          final share = entry.value / opaque;
+          if (share < .10 || share > .45) continue;
+          final point = byKey[entry.key];
+          if (point == null) continue;
+          final contrast = math.sqrt(
+            _distanceSquared(point.lab, dominantPoint.lab),
+          );
+          if (contrast < 20) continue;
+
+          final remaining = <int>{
+            for (var index = 0; index < cellKeys.length; index++)
+              if (cellKeys[index] == entry.key) index,
+          };
+          if (remaining.length < 2) continue;
+          var largest = 0;
+          while (remaining.isNotEmpty) {
+            final start = remaining.first;
+            remaining.remove(start);
+            final queue = <int>[start];
+            for (var cursor = 0; cursor < queue.length; cursor++) {
+              final index = queue[cursor];
+              final x = index % samplesPerCell;
+              final y = index ~/ samplesPerCell;
+              for (final next in <int>[
+                if (x > 0) index - 1,
+                if (x + 1 < samplesPerCell) index + 1,
+                if (y > 0) index - samplesPerCell,
+                if (y + 1 < samplesPerCell) index + samplesPerCell,
+              ]) {
+                if (remaining.remove(next)) queue.add(next);
+              }
+            }
+            largest = math.max(largest, queue.length);
+          }
+          if (largest < math.max(2, (entry.value * .65).ceil())) continue;
+          final score = contrast * share;
+          candidates.update(
+            entry.key,
+            (existing) => math.max(existing, score),
+            ifAbsent: () => score,
+          );
+        }
+      }
+    }
+    final ordered = candidates.entries.toList()
+      ..sort((first, second) {
+        final score = second.value.compareTo(first.value);
+        return score != 0 ? score : first.key.compareTo(second.key);
+      });
+    final seedLimit = math.max(1, math.min(8, budget ~/ 4));
+    return ordered
+        .take(seedLimit)
+        .map((entry) => byKey[entry.key]!)
+        .toList(growable: false);
   }
 
   static Set<int> _repeatedCompactRegionRoots({
@@ -1639,6 +1773,13 @@ class RegionPatternQuantizer {
     List<int> opaqueCounts,
     List<BeadColor> regionColors,
     List<int> parent,
+    List<bool> protectedCells,
+    List<int> pixelRegions,
+    int sourceWidth,
+    int sourceHeight,
+    int phaseX,
+    int phaseY,
+    int samplesPerCell,
     int width,
     int height,
     double minimumCoverage,
@@ -1658,24 +1799,49 @@ class RegionPatternQuantizer {
         var bestShare = 0.0;
         for (final entry in counts[cell].entries) {
           final share = entry.value / opaqueCounts[cell];
-          if (share < minimumCoverage) continue;
+          // The pass is for a narrow supported stroke, not for repainting a
+          // whole dark patch (hair, shadow, or a large feature) as an outline.
+          if (share < minimumCoverage || share > .40) continue;
           final bead = regionColors[entry.key];
           final lab = _labRgb(bead.red, bead.green, bead.blue);
-          if (dominantLab[cell] != null &&
-              _distanceSquared(lab, dominantLab[cell]!) < 22 * 22) {
+          final dominant = dominantLab[cell];
+          if (dominant == null) {
             continue;
           }
-          if (bead.red + bead.green + bead.blue > 315) continue;
+          final contrast = math.sqrt(_distanceSquared(lab, dominant));
+          // A contour is a supported local mode that is perceptually distinct
+          // and darker than the cell fill. Relative Lab lightness handles
+          // antialiased charcoal/brown outlines without hard-coding an RGB
+          // threshold or forcing the outline to pure black.
+          if (contrast < 14 || dominant.l - lab.l < 9) continue;
+          if (!_isNarrowSupportedMode(
+            cell: cell,
+            root: entry.key,
+            pixelRegions: pixelRegions,
+            parent: parent,
+            width: width,
+            sourceWidth: sourceWidth,
+            sourceHeight: sourceHeight,
+            phaseX: phaseX,
+            phaseY: phaseY,
+            samplesPerCell: samplesPerCell,
+          )) {
+            continue;
+          }
           var supported = false;
           for (final next in <int>[
             if (row > 0) cell - width,
             if (row + 1 < height) cell + width,
             if (column > 0) cell - 1,
             if (column + 1 < width) cell + 1,
+            if (row > 0 && column > 0) cell - width - 1,
+            if (row > 0 && column + 1 < width) cell - width + 1,
+            if (row + 1 < height && column > 0) cell + width - 1,
+            if (row + 1 < height && column + 1 < width) cell + width + 1,
           ]) {
             if (counts[next].containsKey(entry.key) &&
                 counts[next][entry.key]! / math.max(1, opaqueCounts[next]) >=
-                    minimumCoverage) {
+                    minimumCoverage * .65) {
               supported = true;
               break;
             }
@@ -1688,9 +1854,54 @@ class RegionPatternQuantizer {
         if (bestCode >= 0) {
           selectedRoots[cell] = bestCode;
           output[cell] = regionColors[bestCode];
+          // Lock source-supported contour cells through spatial voting and
+          // the final isolated-color cleanup. No locks are inferred from an
+          // image name, fixed color, or screen coordinate.
+          protectedCells[cell] = true;
         }
       }
     }
+  }
+
+  /// Rejects broad shadow/color patches: a protected contour mode must be a
+  /// narrow connected source trace inside its cell, in addition to being
+  /// darker and supported across a neighboring cell.
+  static bool _isNarrowSupportedMode({
+    required int cell,
+    required int root,
+    required List<int> pixelRegions,
+    required List<int> parent,
+    required int width,
+    required int sourceWidth,
+    required int sourceHeight,
+    required int phaseX,
+    required int phaseY,
+    required int samplesPerCell,
+  }) {
+    final row = cell ~/ width;
+    final column = cell % width;
+    final x0 = (column * samplesPerCell - phaseX).clamp(0, sourceWidth);
+    final x1 = ((column + 1) * samplesPerCell - phaseX).clamp(0, sourceWidth);
+    final y0 = (row * samplesPerCell - phaseY).clamp(0, sourceHeight);
+    final y1 = ((row + 1) * samplesPerCell - phaseY).clamp(0, sourceHeight);
+    var minX = sourceWidth;
+    var maxX = -1;
+    var minY = sourceHeight;
+    var maxY = -1;
+    for (var y = y0; y < y1; y++) {
+      for (var x = x0; x < x1; x++) {
+        final region = pixelRegions[y * sourceWidth + x];
+        if (region < 0 || _find(parent, region) != root) continue;
+        minX = math.min(minX, x);
+        maxX = math.max(maxX, x);
+        minY = math.min(minY, y);
+        maxY = math.max(maxY, y);
+      }
+    }
+    if (maxX < minX || maxY < minY) return false;
+    final spanX = maxX - minX + 1;
+    final spanY = maxY - minY + 1;
+    return math.max(spanX, spanY) >= 2 * math.min(spanX, spanY);
   }
 
   static BeadColor nearestMard(int r, int g, int b, List<BeadColor> palette) =>

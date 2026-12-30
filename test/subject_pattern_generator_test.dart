@@ -267,8 +267,8 @@ void main() {
     );
 
     expect(result.backgroundRemoved, isFalse);
-    expect(result.sheet.width, 54);
-    expect(result.sheet.height, 41);
+    expect(result.sheet.width, 52);
+    expect(result.sheet.height, 39);
     expect(result.sheet.inventory.keys, contains('BLUE'));
     expect(result.sheet.inventory.keys, contains('BLACK'));
     expect(result.sheet.inventory.keys, contains('RED'));
@@ -309,9 +309,9 @@ void main() {
     );
 
     expect(result.backgroundRemoved, isFalse);
-    expect(result.sheet.size, 54);
-    expect(result.sheet.width, 54);
-    expect(result.sheet.height, 54);
+    expect(result.sheet.size, 52);
+    expect(result.sheet.width, 52);
+    expect(result.sheet.height, 52);
     expect(result.diagnostics['legacyCandidateRetainedMask'], isNotNull);
   });
 
@@ -374,8 +374,9 @@ void main() {
     expect(result.backgroundChoiceAvailable, isFalse);
     expect(result.preserveBackground, isTrue);
     expect(result.backgroundRemoved, isFalse);
-    expect(result.sheet.width, 78);
-    expect(result.sheet.height, 59);
+    expect(result.sheet.width, greaterThanOrEqualTo(60));
+    expect(result.sheet.width, lessThanOrEqualTo(78));
+    expect(result.sheet.height, lessThan(result.sheet.width));
     expect(result.diagnostics['borderDistribution'], isNotNull);
   });
 
@@ -433,8 +434,8 @@ void main() {
         colors: _colors,
       );
 
-      expect(result.sheet.width, 54);
-      expect(result.sheet.height, 41);
+      expect(result.sheet.width, 52);
+      expect(result.sheet.height, 39);
       expect(result.sheet.cells.any((color) => color == null), isTrue);
       expect(result.sheet.inventory.keys, contains('RED'));
       expect(result.backgroundChoiceAvailable, isFalse);
@@ -470,16 +471,60 @@ void main() {
     );
 
     expect(simple.complexity, SubjectComplexity.simple);
-    expect(simple.sheet.size, 54);
+    expect(simple.sheet.size, 52);
     expect(simple.sheet.inventory.length, lessThanOrEqualTo(12));
     expect(simpler.sheet.size, 52);
-    expect(finer.sheet.size, 60);
+    expect(finer.sheet.size, 58);
     final originalRatio = simple.sheet.width / simple.sheet.height;
     expect(
       simpler.sheet.width / simpler.sheet.height,
       closeTo(originalRatio, .06),
     );
     expect(finer.sheet.width / finer.sheet.height, closeTo(originalRatio, .06));
+  });
+
+  test('separated same-color subjects raise content resolution', () {
+    final single = img.Image(width: 140, height: 100, numChannels: 4);
+    final multiple = img.Image(width: 140, height: 100, numChannels: 4);
+    img.fill(single, color: img.ColorRgb8(255, 255, 255));
+    img.fill(multiple, color: img.ColorRgb8(255, 255, 255));
+    img.fillRect(
+      single,
+      x1: 26,
+      y1: 36,
+      x2: 114,
+      y2: 64,
+      color: img.ColorRgb8(230, 40, 40),
+    );
+    for (final x in [40, 70, 100]) {
+      img.fillCircle(
+        multiple,
+        x: x,
+        y: 50,
+        radius: 15,
+        color: img.ColorRgb8(230, 40, 40),
+      );
+    }
+
+    final one = SubjectPatternGenerator.generate(
+      imageBytes: _encode(single),
+      colors: _colors,
+    );
+    final many = SubjectPatternGenerator.generate(
+      imageBytes: _encode(multiple),
+      colors: _colors,
+    );
+
+    expect(
+      (many.diagnostics['sizeDecision']
+          as Map)['separatedProminentColorRegions'],
+      greaterThan(
+        (one.diagnostics['sizeDecision']
+                as Map)['separatedProminentColorRegions']
+            as int,
+      ),
+    );
+    expect(many.sheet.size, greaterThan(one.sheet.size));
   });
 
   test(
@@ -544,6 +589,67 @@ void main() {
     );
   });
 
+  test('small pink accent survives a crowded global color budget', () {
+    final source = img.Image(width: 120, height: 120, numChannels: 4);
+    final blocks = <img.Color>[
+      img.ColorRgb8(230, 40, 40),
+      img.ColorRgb8(64, 168, 80),
+      img.ColorRgb8(40, 104, 216),
+      img.ColorRgb8(240, 200, 48),
+      img.ColorRgb8(255, 255, 255),
+      img.ColorRgb8(0, 0, 0),
+    ];
+    for (var row = 0; row < 2; row++) {
+      for (var column = 0; column < 3; column++) {
+        img.fillRect(
+          source,
+          x1: column * 40,
+          y1: row * 60,
+          x2: column * 40 + 39,
+          y2: row * 60 + 59,
+          color: blocks[row * 3 + column],
+        );
+      }
+    }
+    // A connected 2x2 high-contrast accent sits within one 4x4 output cell.
+    img.fillRect(
+      source,
+      x1: 10,
+      y1: 10,
+      x2: 11,
+      y2: 11,
+      color: img.ColorRgb8(232, 120, 168),
+    );
+
+    final result = RegionPatternQuantizer.generate(
+      source: source,
+      width: 30,
+      height: 30,
+      palette: _colors,
+      maxColors: 6,
+      alignContours: true,
+      analysis: const SubjectImageAnalysis(
+        type: SubjectImageType.flatIllustration,
+        uniqueColorBins: 7,
+        effectiveColorBins: 7,
+        grayscaleFraction: .2,
+        edgeDensity: .1,
+        pixelGridScore: 0,
+        pixelBlockSize: null,
+      ),
+    );
+
+    expect(result.cells.any((color) => color?.code == 'PINK'), isTrue);
+    expect(
+      result.cells
+          .whereType<BeadColor>()
+          .map((color) => color.code)
+          .toSet()
+          .length,
+      lessThanOrEqualTo(6),
+    );
+  });
+
   test('compact high-contrast minority mode is locked through cleanup', () {
     final source = img.Image(width: 80, height: 80, numChannels: 4);
     img.fill(source, color: img.ColorRgb8(40, 104, 216));
@@ -576,6 +682,81 @@ void main() {
 
     expect(result.preservedFeatureCells, 1);
     expect(result.cells[9 * 20 + 9]?.code, 'PINK');
+  });
+
+  test('supported dark contour stays connected on a light subject', () {
+    final source = img.Image(width: 120, height: 120, numChannels: 4);
+    img.fill(source, color: img.ColorRgb8(239, 226, 195));
+    img.fillRect(
+      source,
+      x1: 32,
+      y1: 32,
+      x2: 87,
+      y2: 87,
+      color: img.ColorRgb8(255, 255, 255),
+    );
+    // One-pixel supported strokes deliberately occupy a minority of each
+    // four-sample footprint, like a thin antialiased outline after reduction.
+    for (var x = 31; x <= 88; x++) {
+      source.setPixelRgb(x, 31, 64, 49, 55);
+      source.setPixelRgb(x, 88, 64, 49, 55);
+    }
+    for (var y = 31; y <= 88; y++) {
+      source.setPixelRgb(31, y, 64, 49, 55);
+      source.setPixelRgb(88, y, 64, 49, 55);
+    }
+    img.fillRect(
+      source,
+      x1: 44,
+      y1: 48,
+      x2: 47,
+      y2: 51,
+      color: img.ColorRgb8(40, 104, 216),
+    );
+    img.fillRect(
+      source,
+      x1: 72,
+      y1: 48,
+      x2: 75,
+      y2: 51,
+      color: img.ColorRgb8(40, 104, 216),
+    );
+    img.fillRect(
+      source,
+      x1: 58,
+      y1: 60,
+      x2: 61,
+      y2: 63,
+      color: img.ColorRgb8(232, 120, 168),
+    );
+
+    final result = RegionPatternQuantizer.generate(
+      source: source,
+      width: 30,
+      height: 30,
+      palette: _colors,
+      maxColors: 7,
+      alignContours: true,
+      analysis: const SubjectImageAnalysis(
+        type: SubjectImageType.flatIllustration,
+        uniqueColorBins: 4,
+        effectiveColorBins: 4,
+        grayscaleFraction: .1,
+        edgeDensity: .08,
+        pixelGridScore: 0,
+        pixelBlockSize: null,
+      ),
+    );
+
+    expect(result.preservedFeatureCells, greaterThan(8));
+    expect(
+      result.cells.where((cell) => cell?.code == 'BLACK').length,
+      greaterThan(24),
+    );
+    expect(
+      result.cells.where((cell) => cell?.code == 'BLUE').length,
+      greaterThan(1),
+    );
   });
 
   test('repeated sparse high-contrast modes survive in a low-color image', () {
@@ -658,7 +839,22 @@ void main() {
         result.diagnostics['effectiveColorBins95Percent'],
         greaterThanOrEqualTo(24),
       );
-      expect(result.sheet.size, 78);
+      expect(result.sheet.size, inInclusiveRange(70, 84));
+      final flat = img.Image(width: 120, height: 120, numChannels: 4);
+      img.fill(flat, color: img.ColorRgb8(255, 255, 255));
+      img.fillRect(
+        flat,
+        x1: 25,
+        y1: 25,
+        x2: 94,
+        y2: 94,
+        color: img.ColorRgb8(230, 40, 40),
+      );
+      final simple = SubjectPatternGenerator.generate(
+        imageBytes: _encode(flat),
+        colors: _colors,
+      );
+      expect(result.sheet.size - simple.sheet.size, greaterThanOrEqualTo(15));
     },
   );
 
