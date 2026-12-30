@@ -145,8 +145,8 @@ void main() {
     final sheet = result.sheet;
 
     expect(result.complexity, SubjectComplexity.simple);
-    expect(sheet.width, 31);
-    expect(sheet.height, 42);
+    expect(sheet.width, 40);
+    expect(sheet.height, 54);
     expect(sheet.height - sheet.width, greaterThan(1));
     expect(sheet.inventory.keys, contains('WHITE'));
     expect(sheet.inventory.keys, contains('BLUE'));
@@ -181,8 +181,8 @@ void main() {
       colors: _colors,
     );
 
-    expect(result.sheet.width, 42);
-    expect(result.sheet.height, 28);
+    expect(result.sheet.width, 54);
+    expect(result.sheet.height, 36);
     expect(result.sheet.inventory.keys, contains('WHITE'));
     expect(result.sheet.inventory.keys, contains('BLACK'));
     expect(result.backgroundRemoved, isFalse);
@@ -267,8 +267,8 @@ void main() {
     );
 
     expect(result.backgroundRemoved, isFalse);
-    expect(result.sheet.width, 42);
-    expect(result.sheet.height, 32);
+    expect(result.sheet.width, 54);
+    expect(result.sheet.height, 41);
     expect(result.sheet.inventory.keys, contains('BLUE'));
     expect(result.sheet.inventory.keys, contains('BLACK'));
     expect(result.sheet.inventory.keys, contains('RED'));
@@ -309,9 +309,9 @@ void main() {
     );
 
     expect(result.backgroundRemoved, isFalse);
-    expect(result.sheet.size, 42);
-    expect(result.sheet.width, 42);
-    expect(result.sheet.height, 42);
+    expect(result.sheet.size, 54);
+    expect(result.sheet.width, 54);
+    expect(result.sheet.height, 54);
     expect(result.diagnostics['legacyCandidateRetainedMask'], isNotNull);
   });
 
@@ -374,8 +374,8 @@ void main() {
     expect(result.backgroundChoiceAvailable, isFalse);
     expect(result.preserveBackground, isTrue);
     expect(result.backgroundRemoved, isFalse);
-    expect(result.sheet.width, 68);
-    expect(result.sheet.height, 51);
+    expect(result.sheet.width, 78);
+    expect(result.sheet.height, 59);
     expect(result.diagnostics['borderDistribution'], isNotNull);
   });
 
@@ -433,15 +433,15 @@ void main() {
         colors: _colors,
       );
 
-      expect(result.sheet.width, 42);
-      expect(result.sheet.height, 32);
+      expect(result.sheet.width, 54);
+      expect(result.sheet.height, 41);
       expect(result.sheet.cells.any((color) => color == null), isTrue);
       expect(result.sheet.inventory.keys, contains('RED'));
       expect(result.backgroundChoiceAvailable, isFalse);
     },
   );
 
-  test('simple image uses about 42 cells; simpler/finer preserves ratio', () {
+  test('simple image starts near 52 cells; simpler/finer preserves ratio', () {
     final source = img.Image(width: 160, height: 100, numChannels: 4);
     img.fill(source, color: img.ColorRgb8(255, 255, 255));
     img.fillRect(
@@ -470,10 +470,10 @@ void main() {
     );
 
     expect(simple.complexity, SubjectComplexity.simple);
-    expect(simple.sheet.size, 42);
+    expect(simple.sheet.size, 54);
     expect(simple.sheet.inventory.length, lessThanOrEqualTo(12));
-    expect(simpler.sheet.size, 36);
-    expect(finer.sheet.size, 48);
+    expect(simpler.sheet.size, 52);
+    expect(finer.sheet.size, 60);
     final originalRatio = simple.sheet.width / simple.sheet.height;
     expect(
       simpler.sheet.width / simpler.sheet.height,
@@ -482,43 +482,185 @@ void main() {
     expect(finer.sheet.width / finer.sheet.height, closeTo(originalRatio, .06));
   });
 
-  test('complexity estimate is content-based and caps the long edge at 84', () {
-    final source = img.Image(width: 80, height: 120, numChannels: 4);
-    img.fill(source, color: img.ColorRgb8(20, 30, 40));
-    for (var y = 0; y < source.height; y++) {
-      for (var x = 0; x < source.width; x++) {
-        source.setPixelRgb(
-          x,
-          y,
-          (x * 37 + y * 19) % 256,
-          (x * 11 + y * 43) % 256,
-          (x * 53 + y * 7) % 256,
-        );
+  test(
+    'complexity estimate is content-based and caps the long edge at 104',
+    () {
+      final source = img.Image(width: 80, height: 120, numChannels: 4);
+      img.fill(source, color: img.ColorRgb8(20, 30, 40));
+      for (var y = 0; y < source.height; y++) {
+        for (var x = 0; x < source.width; x++) {
+          source.setPixelRgb(
+            x,
+            y,
+            (x * 37 + y * 19) % 256,
+            (x * 11 + y * 43) % 256,
+            (x * 53 + y * 7) % 256,
+          );
+        }
       }
-    }
-    final palette = [
-      ..._colors,
-      for (var index = 0; index < 30; index++)
-        BeadColor(
-          code: 'C$index',
-          series: 'test',
-          hex: '#000000',
-          red: (index * 71) % 256,
-          green: (index * 113) % 256,
-          blue: (index * 37) % 256,
-        ),
-    ];
+      final palette = [
+        ..._colors,
+        for (var index = 0; index < 30; index++)
+          BeadColor(
+            code: 'C$index',
+            series: 'test',
+            hex: '#000000',
+            red: (index * 71) % 256,
+            green: (index * 113) % 256,
+            blue: (index * 37) % 256,
+          ),
+      ];
+      final result = SubjectPatternGenerator.generate(
+        imageBytes: _encode(source),
+        colors: palette,
+        detailAdjustment: 100,
+      );
+
+      expect(result.complexity, SubjectComplexity.complex);
+      expect(result.sheet.size, 104);
+      expect(result.sheet.inventory.length, lessThanOrEqualTo(24));
+      expect(result.sheet.width, lessThan(result.sheet.height));
+    },
+  );
+
+  test('compact high-contrast minority feature remains a counted bead', () {
+    final source = img.Image(width: 104, height: 104, numChannels: 4);
+    img.fill(source, color: img.ColorRgb8(40, 104, 216));
+    // One source pixel expands to a compact 2x2 sample mode inside one output
+    // cell; it has a high Lab contrast but is too small to win a majority.
+    source.setPixelRgb(52, 52, 232, 120, 168);
+
     final result = SubjectPatternGenerator.generate(
       imageBytes: _encode(source),
-      colors: palette,
-      detailAdjustment: 100,
+      colors: _colors,
+      includeStageDiagnostics: true,
     );
 
-    expect(result.complexity, SubjectComplexity.complex);
-    expect(result.sheet.size, 84);
-    expect(result.sheet.inventory.length, lessThanOrEqualTo(24));
-    expect(result.sheet.width, lessThan(result.sheet.height));
+    expect(result.sheet.size, greaterThanOrEqualTo(52));
+    expect(result.sheet.inventory.keys, contains('PINK'));
+    expect(
+      result.sheet.inventory.values.fold<int>(0, (sum, count) => sum + count),
+      result.sheet.beadCount,
+    );
   });
+
+  test('compact high-contrast minority mode is locked through cleanup', () {
+    final source = img.Image(width: 80, height: 80, numChannels: 4);
+    img.fill(source, color: img.ColorRgb8(40, 104, 216));
+    // A connected 2×2 mode covers 25% of one 4×4 source-cell footprint.
+    img.fillRect(
+      source,
+      x1: 38,
+      y1: 38,
+      x2: 39,
+      y2: 39,
+      color: img.ColorRgb8(232, 120, 168),
+    );
+
+    final result = RegionPatternQuantizer.generate(
+      source: source,
+      width: 20,
+      height: 20,
+      palette: _colors,
+      maxColors: 7,
+      analysis: const SubjectImageAnalysis(
+        type: SubjectImageType.flatIllustration,
+        uniqueColorBins: 2,
+        effectiveColorBins: 2,
+        grayscaleFraction: 0,
+        edgeDensity: .02,
+        pixelGridScore: 0,
+        pixelBlockSize: null,
+      ),
+    );
+
+    expect(result.preservedFeatureCells, 1);
+    expect(result.cells[9 * 20 + 9]?.code, 'PINK');
+  });
+
+  test('repeated sparse high-contrast modes survive in a low-color image', () {
+    const darkGreen = BeadColor(
+      code: 'DARK_GREEN',
+      series: 'test',
+      hex: '#007030',
+      red: 0,
+      green: 112,
+      blue: 48,
+    );
+    final source = img.Image(width: 80, height: 80, numChannels: 4);
+    img.fill(source, color: img.ColorRgb8(40, 168, 80));
+    for (final point in const <(int, int)>[
+      (1, 1),
+      (6, 2),
+      (12, 3),
+      (17, 4),
+      (3, 8),
+      (9, 12),
+    ]) {
+      img.fillRect(
+        source,
+        x1: point.$1 * 4 + 1,
+        y1: point.$2 * 4 + 1,
+        x2: point.$1 * 4 + 2,
+        y2: point.$2 * 4 + 2,
+        color: img.ColorRgb8(0, 112, 48),
+      );
+    }
+
+    final result = RegionPatternQuantizer.generate(
+      source: source,
+      width: 20,
+      height: 20,
+      palette: <BeadColor>[..._colors, darkGreen],
+      maxColors: 7,
+      analysis: const SubjectImageAnalysis(
+        type: SubjectImageType.flatIllustration,
+        uniqueColorBins: 2,
+        effectiveColorBins: 2,
+        grayscaleFraction: 0,
+        edgeDensity: .1,
+        pixelGridScore: 0,
+        pixelBlockSize: null,
+      ),
+    );
+
+    expect(result.preservedFeatureCells, greaterThanOrEqualTo(4));
+    expect(result.cells.where((color) => color?.code != 'GREEN'), isNotEmpty);
+  });
+
+  test(
+    'high effective color detail raises the default long edge toward 78',
+    () {
+      final source = img.Image(width: 120, height: 120, numChannels: 4);
+      for (var row = 0; row < 6; row++) {
+        for (var column = 0; column < 6; column++) {
+          img.fillRect(
+            source,
+            x1: column * 20,
+            y1: row * 20,
+            x2: column * 20 + 19,
+            y2: row * 20 + 19,
+            color: img.ColorRgb8(
+              (column * 41 + row * 17) % 256,
+              (column * 13 + row * 47) % 256,
+              (column * 59 + row * 23) % 256,
+            ),
+          );
+        }
+      }
+
+      final result = SubjectPatternGenerator.generate(
+        imageBytes: _encode(source),
+        colors: _colors,
+      );
+
+      expect(
+        result.diagnostics['effectiveColorBins95Percent'],
+        greaterThanOrEqualTo(24),
+      );
+      expect(result.sheet.size, 78);
+    },
+  );
 
   test(
     'uncertain photographic border defaults to preserve-background choice',

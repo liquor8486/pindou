@@ -44,10 +44,11 @@ class _PatternPageState extends State<PatternPage>
     with SingleTickerProviderStateMixin {
   late Uint8List _imageBytes = widget.imageBytes;
   int _detailAdjustment = 0;
+  int _baseLongEdge = 52;
   bool _generating = false;
   bool _backgroundChoiceAvailable = false;
   bool _preserveBackground = false;
-  int _referenceLongEdge = 42;
+  int _referenceLongEdge = 52;
   SubjectComplexity _complexity = SubjectComplexity.simple;
   String? _error;
   PatternSheet? _sheet;
@@ -55,17 +56,9 @@ class _PatternPageState extends State<PatternPage>
   String? _savedRecordId;
   late final TabController _tabs = TabController(length: 2, vsync: this);
 
-  int get _minimumLongEdge => switch (_complexity) {
-    SubjectComplexity.simple => 36,
-    SubjectComplexity.medium => 48,
-    SubjectComplexity.complex => 60,
-  };
+  int get _minimumLongEdge => 52;
 
-  int get _maximumLongEdge => switch (_complexity) {
-    SubjectComplexity.simple => 48,
-    SubjectComplexity.medium => 60,
-    SubjectComplexity.complex => 84,
-  };
+  int get _maximumLongEdge => 104;
 
   @override
   void initState() {
@@ -129,6 +122,11 @@ class _PatternPageState extends State<PatternPage>
           orElse: () => SubjectComplexity.medium,
         );
         _referenceLongEdge = result['referenceLongEdge']! as int;
+        final diagnostics = result['diagnostics'] as Map<String, Object?>?;
+        final sizeDecision =
+            diagnostics?['sizeDecision'] as Map<String, Object?>?;
+        _baseLongEdge =
+            sizeDecision?['referenceLongEdge'] as int? ?? _referenceLongEdge;
         _backgroundChoiceAvailable =
             result['backgroundChoiceAvailable']! as bool;
         if (result['backgroundPreferenceRecommended']! as bool) {
@@ -171,7 +169,8 @@ class _PatternPageState extends State<PatternPage>
   Future<void> _adjustDetail(int delta) async {
     if (_generating) return;
     setState(() {
-      _detailAdjustment = (_detailAdjustment + delta).clamp(-12, 16).toInt();
+      final target = (_referenceLongEdge + delta).clamp(52, 104).toInt();
+      _detailAdjustment = target - _baseLongEdge;
     });
     await _generate();
   }
@@ -329,8 +328,7 @@ class _PatternPageState extends State<PatternPage>
                                 child: OutlinedButton.icon(
                                   onPressed:
                                       _generating ||
-                                          sheet.size >= _maximumLongEdge ||
-                                          _detailAdjustment >= 16
+                                          sheet.size >= _maximumLongEdge
                                       ? null
                                       : () => _adjustDetail(6),
                                   icon: const Icon(Icons.add_rounded),

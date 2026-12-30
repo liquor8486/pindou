@@ -45,10 +45,12 @@ class RegionQuantizationResult {
   const RegionQuantizationResult({
     required this.cells,
     required this.segmentationRegions,
+    this.preservedFeatureCells = 0,
   });
 
   final List<BeadColor?> cells;
   final int segmentationRegions;
+  final int preservedFeatureCells;
 }
 
 /// Deterministic global color-region segmentation followed by area-coverage
@@ -331,6 +333,16 @@ class RegionPatternQuantizer {
     final parent = List<int>.generate(centers.length, (index) => index);
     final mergedWeights = List<int>.from(regionWeights);
     final mergedLabs = List<_Lab>.from(regionLabs);
+    final repeatedMinorityRegions = analysis.effectiveColorBins <= 8
+        ? _repeatedCompactRegionRoots(
+            pixelRegions: pixelRegions,
+            regionWeights: regionWeights,
+            regionLabs: regionLabs,
+            cellArea: samplesPerCell * samplesPerCell,
+            width: work.width,
+            height: work.height,
+          )
+        : const <int>{};
     final links = adjacency.keys.toList()
       ..sort((a, b) {
         final byDistance =
@@ -355,6 +367,12 @@ class RegionPatternQuantizer {
       var first = _find(parent, link >> 16);
       var second = _find(parent, link & 0xffff);
       if (first == second) continue;
+      // Do not absorb a recurring compact minority mode into a broad fill.
+      // This prevents later grid voting from losing sparse but repeated marks.
+      if (repeatedMinorityRegions.contains(first) ||
+          repeatedMinorityRegions.contains(second)) {
+        continue;
+      }
       final distance = math.sqrt(
         _distanceSquared(mergedLabs[first], mergedLabs[second]),
       );
@@ -423,7 +441,7 @@ class RegionPatternQuantizer {
       output[cell] = regionColors[selected];
     }
 
-    final sourceRoots = List<int>.of(selectedRoots);
+    final protectedFeatureCells = List<bool>.filled(width * height, false);
     // A continuous high-contrast source region that crosses a cell boundary
     // may occupy less than half a cell. Preserve that line/detail only when a
     // neighboring cell independently supports the same segmented region.
@@ -444,6 +462,7 @@ class RegionPatternQuantizer {
       _preserveCompactHighContrastDetails(
         output: output,
         selectedRoots: selectedRoots,
+        protectedCells: protectedFeatureCells,
         counts: cellCounts,
         opaqueCounts: opaqueCounts,
         pixelRegions: pixelRegions,
@@ -459,6 +478,40 @@ class RegionPatternQuantizer {
         samplesPerCell: samplesPerCell,
       );
     }
+    if (analysis.type != SubjectImageType.pixelArt) {
+      _preserveHighContrastMinorityModes(
+        output: output,
+        selectedRoots: selectedRoots,
+        protectedCells: protectedFeatureCells,
+        counts: cellCounts,
+        opaqueCounts: opaqueCounts,
+        pixelRegions: pixelRegions,
+        regionColors: regionColors,
+        mergedLabs: mergedLabs,
+        parent: parent,
+        width: width,
+        height: height,
+        sourceWidth: work.width,
+        sourceHeight: work.height,
+        phaseX: phase.$1,
+        phaseY: phase.$2,
+        samplesPerCell: samplesPerCell,
+      );
+      _preserveRepeatedHighContrastModes(
+        output: output,
+        selectedRoots: selectedRoots,
+        protectedCells: protectedFeatureCells,
+        counts: cellCounts,
+        opaqueCounts: opaqueCounts,
+        regionColors: regionColors,
+        mergedLabs: mergedLabs,
+        parent: parent,
+        width: width,
+        height: height,
+        effectiveColorBins: analysis.effectiveColorBins,
+      );
+    }
+    final sourceRoots = List<int>.of(selectedRoots);
     _regularizeGridRegions(
       output: output,
       selectedRoots: selectedRoots,
@@ -467,6 +520,7 @@ class RegionPatternQuantizer {
       opaqueCounts: opaqueCounts,
       regionColors: regionColors,
       regionLabs: mergedLabs,
+      protectedCells: protectedFeatureCells,
       width: width,
       height: height,
     );
@@ -480,6 +534,7 @@ class RegionPatternQuantizer {
     _mergeUnsupportedNearColorIslands(
       output: output,
       sourceLabs: sourceLabs,
+      protectedCells: protectedFeatureCells,
       width: width,
       height: height,
     );
@@ -489,6 +544,9 @@ class RegionPatternQuantizer {
     return RegionQuantizationResult(
       cells: List<BeadColor?>.unmodifiable(output),
       segmentationRegions: roots.length,
+      preservedFeatureCells: protectedFeatureCells
+          .where((value) => value)
+          .length,
     );
   }
 
@@ -869,6 +927,7 @@ class RegionPatternQuantizer {
   static void _mergeUnsupportedNearColorIslands({
     required List<BeadColor?> output,
     required List<_Lab?> sourceLabs,
+    List<bool>? protectedCells,
     required int width,
     required int height,
   }) {
@@ -879,7 +938,11 @@ class RegionPatternQuantizer {
         final index = row * width + column;
         final current = output[index];
         final currentLab = sourceLabs[index];
-        if (current == null || currentLab == null) continue;
+        if (current == null ||
+            currentLab == null ||
+            (protectedCells?[index] ?? false)) {
+          continue;
+        }
         final neighbors = <int>[
           index - width,
           index + width,
@@ -909,6 +972,261 @@ class RegionPatternQuantizer {
     }
   }
 
+  /// Restores a compact, high-contrast minority mode which would otherwise
+  /// lose a cell-level majority vote. This is color-agnostic: it uses Lab
+  /// separation, source support, and a small global lock budget rather than
+  /// a named bead color or image-specific feature location.
+  static void _preserveHighContrastMinorityModes({
+    required List<BeadColor?> output,
+    required List<int> selectedRoots,
+    required List<bool> protectedCells,
+    required List<Map<int, int>> counts,
+    required List<int> opaqueCounts,
+    required List<int> pixelRegions,
+    required List<BeadColor> regionColors,
+    required List<_Lab> mergedLabs,
+    required List<int> parent,
+    required int width,
+    required int height,
+    required int sourceWidth,
+    required int sourceHeight,
+    required int phaseX,
+    required int phaseY,
+    required int samplesPerCell,
+  }) {
+    final candidates = <(int, int, double)>[];
+    for (var cell = 0; cell < output.length; cell++) {
+      final currentRoot = selectedRoots[cell];
+      final opaque = opaqueCounts[cell];
+      if (currentRoot < 0 || opaque == 0 || output[cell] == null) continue;
+      final dominantRoot = _find(parent, currentRoot);
+      for (final evidence in counts[cell].entries) {
+        final root = _find(parent, evidence.key);
+        if (root == dominantRoot || evidence.value < 3) continue;
+        final share = evidence.value / opaque;
+        if (share < .10 || share > .45) continue;
+        final contrast = math.sqrt(
+          _distanceSquared(mergedLabs[dominantRoot], mergedLabs[root]),
+        );
+        if (contrast < 20 ||
+            regionColors[root].code == output[cell]!.code ||
+            !_hasStrongNeighborContrast(
+              cell: cell,
+              candidateRoot: root,
+              dominantRoot: dominantRoot,
+              counts: counts,
+              mergedLabs: mergedLabs,
+              parent: parent,
+              width: width,
+              height: height,
+            ) ||
+            !_hasCompactCellMode(
+              cell: cell,
+              root: root,
+              pixelRegions: pixelRegions,
+              parent: parent,
+              width: width,
+              height: height,
+              sourceWidth: sourceWidth,
+              sourceHeight: sourceHeight,
+              phaseX: phaseX,
+              phaseY: phaseY,
+              samplesPerCell: samplesPerCell,
+            )) {
+          continue;
+        }
+        candidates.add((cell, root, contrast * share));
+      }
+    }
+    candidates.sort((first, second) {
+      final byScore = second.$3.compareTo(first.$3);
+      if (byScore != 0) return byScore;
+      final byCell = first.$1.compareTo(second.$1);
+      return byCell != 0 ? byCell : first.$2.compareTo(second.$2);
+    });
+    final budget = math.max(1, (output.length * .005).floor());
+    final selectedCells = <int>{};
+    for (final candidate in candidates) {
+      final cell = candidate.$1;
+      if (!selectedCells.add(cell)) continue;
+      final root = candidate.$2;
+      selectedRoots[cell] = root;
+      output[cell] = regionColors[root];
+      protectedCells[cell] = true;
+      if (selectedCells.length >= budget) break;
+    }
+  }
+
+  static bool _hasStrongNeighborContrast({
+    required int cell,
+    required int candidateRoot,
+    required int dominantRoot,
+    required List<Map<int, int>> counts,
+    required List<_Lab> mergedLabs,
+    required List<int> parent,
+    required int width,
+    required int height,
+  }) {
+    final row = cell ~/ width;
+    final column = cell % width;
+    final candidate = _find(parent, candidateRoot);
+    final dominant = _find(parent, dominantRoot);
+    var supportedEdges = 0;
+    for (final neighbor in <int>[
+      if (row > 0) cell - width,
+      if (row + 1 < height) cell + width,
+      if (column > 0) cell - 1,
+      if (column + 1 < width) cell + 1,
+    ]) {
+      final neighborEvidence = counts[neighbor];
+      final neighborTotal = neighborEvidence.values.fold<int>(
+        0,
+        (a, b) => a + b,
+      );
+      final neighborDominant = neighborEvidence.entries
+          .fold<MapEntry<int, int>?>(
+            null,
+            (best, entry) =>
+                best == null || entry.value > best.value ? entry : best,
+          );
+      if (neighborDominant == null ||
+          neighborTotal == 0 ||
+          _find(parent, neighborDominant.key) != dominant ||
+          neighborDominant.value / neighborTotal < .45) {
+        continue;
+      }
+      if (math.sqrt(
+            _distanceSquared(mergedLabs[candidate], mergedLabs[dominant]),
+          ) >=
+          20) {
+        supportedEdges++;
+      }
+    }
+    return supportedEdges >= 2;
+  }
+
+  /// Keeps a repeated high-contrast minority mode in low-palette artwork.
+  /// Unlike the tiny one-off feature lock, this preserves a recurring source
+  /// mark across cells (for example a sparse pixel motif) and is bounded to a
+  /// modest fraction of the grid. No image coordinates or color names are
+  /// involved.
+  static void _preserveRepeatedHighContrastModes({
+    required List<BeadColor?> output,
+    required List<int> selectedRoots,
+    required List<bool> protectedCells,
+    required List<Map<int, int>> counts,
+    required List<int> opaqueCounts,
+    required List<BeadColor> regionColors,
+    required List<_Lab> mergedLabs,
+    required List<int> parent,
+    required int width,
+    required int height,
+    required int effectiveColorBins,
+  }) {
+    if (effectiveColorBins > 8) return;
+    final support = <int, int>{};
+    final candidates = <(int, int, double)>[];
+    for (var cell = 0; cell < output.length; cell++) {
+      final dominantRoot = selectedRoots[cell];
+      final opaque = opaqueCounts[cell];
+      if (dominantRoot < 0 || opaque == 0 || output[cell] == null) continue;
+      final dominant = _find(parent, dominantRoot);
+      for (final evidence in counts[cell].entries) {
+        final root = _find(parent, evidence.key);
+        if (root == dominant) continue;
+        final share = evidence.value / opaque;
+        if (share < .05 || share > .45) continue;
+        final contrast = math.sqrt(
+          _distanceSquared(mergedLabs[dominant], mergedLabs[root]),
+        );
+        if (contrast < 20 || regionColors[root].code == output[cell]!.code) {
+          continue;
+        }
+        support.update(root, (count) => count + 1, ifAbsent: () => 1);
+        candidates.add((cell, root, contrast * share));
+      }
+    }
+    final repeatedRoots = support.entries
+        .where((entry) => entry.value >= 4)
+        .map((entry) => entry.key)
+        .toSet();
+    if (repeatedRoots.isEmpty) return;
+    candidates.removeWhere(
+      (candidate) => !repeatedRoots.contains(candidate.$2),
+    );
+    candidates.sort((first, second) {
+      final byScore = second.$3.compareTo(first.$3);
+      return byScore != 0 ? byScore : first.$1.compareTo(second.$1);
+    });
+    final budget = math.max(1, (output.length * .10).ceil());
+    var preserved = 0;
+    for (final candidate in candidates) {
+      final cell = candidate.$1;
+      if (protectedCells[cell]) continue;
+      final root = candidate.$2;
+      selectedRoots[cell] = root;
+      output[cell] = regionColors[root];
+      protectedCells[cell] = true;
+      preserved++;
+      if (preserved >= budget) break;
+    }
+  }
+
+  static bool _hasCompactCellMode({
+    required int cell,
+    required int root,
+    required List<int> pixelRegions,
+    required List<int> parent,
+    required int width,
+    required int height,
+    required int sourceWidth,
+    required int sourceHeight,
+    required int phaseX,
+    required int phaseY,
+    required int samplesPerCell,
+  }) {
+    final row = cell ~/ width;
+    final column = cell % width;
+    final startX = (column * samplesPerCell - phaseX).clamp(0, sourceWidth);
+    final endX = ((column + 1) * samplesPerCell - phaseX).clamp(0, sourceWidth);
+    final startY = (row * samplesPerCell - phaseY).clamp(0, sourceHeight);
+    final endY = ((row + 1) * samplesPerCell - phaseY).clamp(0, sourceHeight);
+    final pixels = <int>{};
+    for (var y = startY; y < endY; y++) {
+      for (var x = startX; x < endX; x++) {
+        final sourceRoot = pixelRegions[y * sourceWidth + x];
+        if (sourceRoot >= 0 && _find(parent, sourceRoot) == root) {
+          pixels.add(y * sourceWidth + x);
+        }
+      }
+    }
+    if (pixels.length < 3) return false;
+    var largest = 0;
+    final remaining = Set<int>.of(pixels);
+    while (remaining.isNotEmpty) {
+      final start = remaining.first;
+      remaining.remove(start);
+      final queue = <int>[start];
+      var size = 0;
+      for (var cursor = 0; cursor < queue.length; cursor++) {
+        final index = queue[cursor];
+        size++;
+        final x = index % sourceWidth;
+        final y = index ~/ sourceWidth;
+        for (final next in <int>[
+          if (x > 0) index - 1,
+          if (x + 1 < sourceWidth) index + 1,
+          if (y > 0) index - sourceWidth,
+          if (y + 1 < sourceHeight) index + sourceWidth,
+        ]) {
+          if (remaining.remove(next)) queue.add(next);
+        }
+      }
+      largest = math.max(largest, size);
+    }
+    return largest / pixels.length >= .65;
+  }
+
   /// A deterministic cell-graph pass for illustrations, line art and photos.
   /// Per-cell majority sampling alone can alternate between two near-equivalent
   /// regions. This bounded ICM pass considers the source-area cost and a small
@@ -925,6 +1243,7 @@ class RegionPatternQuantizer {
     required List<int> opaqueCounts,
     required List<BeadColor> regionColors,
     required List<_Lab> regionLabs,
+    required List<bool> protectedCells,
     required int width,
     required int height,
   }) {
@@ -987,7 +1306,8 @@ class RegionPatternQuantizer {
         for (var column = 0; column < width; column++) {
           final cell = row * width + column;
           final opaque = opaqueCounts[cell];
-          if (currentRoots[cell] < 0 ||
+          if (protectedCells[cell] ||
+              currentRoots[cell] < 0 ||
               selectedRoots[cell] != sourceRoots[cell]) {
             continue;
           }
@@ -1074,6 +1394,70 @@ class RegionPatternQuantizer {
     return centers;
   }
 
+  static Set<int> _repeatedCompactRegionRoots({
+    required List<int> pixelRegions,
+    required List<int> regionWeights,
+    required List<_Lab> regionLabs,
+    required int cellArea,
+    required int width,
+    required int height,
+  }) {
+    if (pixelRegions.isEmpty || regionWeights.length < 2) return const <int>{};
+    final total = pixelRegions.where((region) => region >= 0).length;
+    if (total == 0) return const <int>{};
+    if (width * height != pixelRegions.length) return const <int>{};
+    final visited = Uint8List(pixelRegions.length);
+    final queue = Int32List(pixelRegions.length);
+    final compactComponents = List<int>.filled(regionWeights.length, 0);
+    final compactMaximum = math.max(2, (cellArea * .45).floor());
+    for (var start = 0; start < pixelRegions.length; start++) {
+      final region = pixelRegions[start];
+      if (region < 0 || visited[start] != 0) continue;
+      var read = 0;
+      var write = 0;
+      queue[write++] = start;
+      visited[start] = 1;
+      while (read < write) {
+        final index = queue[read++];
+        final x = index % width;
+        final y = index ~/ width;
+        for (final next in <int>[
+          if (x > 0) index - 1,
+          if (x + 1 < width) index + 1,
+          if (y > 0) index - width,
+          if (y + 1 < height) index + width,
+        ]) {
+          if (visited[next] != 0 || pixelRegions[next] != region) continue;
+          visited[next] = 1;
+          queue[write++] = next;
+        }
+      }
+      if (write >= 2 && write <= compactMaximum) {
+        compactComponents[region]++;
+      }
+    }
+    final dominant = List<int>.generate(regionWeights.length, (index) => index)
+      ..sort(
+        (first, second) =>
+            regionWeights[second].compareTo(regionWeights[first]),
+      );
+    final dominantRegion = dominant.first;
+    return <int>{
+      for (var region = 0; region < regionWeights.length; region++)
+        if (region != dominantRegion &&
+            compactComponents[region] >= 4 &&
+            regionWeights[region] <= total * .35 &&
+            math.sqrt(
+                  _distanceSquared(
+                    regionLabs[region],
+                    regionLabs[dominantRegion],
+                  ),
+                ) >=
+                20)
+          region,
+    };
+  }
+
   // Score nine phases on the same segmented samples. A thin dark stroke or
   // compact feature with lighter neighbors on opposing sides contributes most
   // when centred across its narrow axis. Silhouette boundaries also favor
@@ -1131,6 +1515,7 @@ class RegionPatternQuantizer {
   static void _preserveCompactHighContrastDetails({
     required List<BeadColor?> output,
     required List<int> selectedRoots,
+    required List<bool> protectedCells,
     required List<Map<int, int>> counts,
     required List<int> opaqueCounts,
     required List<int> pixelRegions,
@@ -1211,6 +1596,7 @@ class RegionPatternQuantizer {
         if (selectedRoot >= 0 && output[cell] != null) {
           selectedRoots[cell] = selectedRoot;
           output[cell] = regionColors[selectedRoot];
+          protectedCells[cell] = true;
         }
       }
     }

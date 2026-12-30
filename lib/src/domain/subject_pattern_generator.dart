@@ -156,7 +156,7 @@ class SubjectPatternGenerator {
       return SubjectPatternResult(
         sheet: empty,
         complexity: SubjectComplexity.simple,
-        referenceLongEdge: 42,
+        referenceLongEdge: 52,
         backgroundChoiceAvailable: backgroundChoiceAvailable,
         preserveBackground: keepBackground,
         backgroundRemoved: actualBackgroundRemoved,
@@ -212,14 +212,35 @@ class SubjectPatternGenerator {
       }
     }
     final complexity = _estimateComplexity(complexitySource);
+    final visibleOccupancy = _visibleOccupancy(complexitySource);
+    var sizingComplexity = complexity;
+    var sizingReason = 'base-complexity';
+    if (visibleOccupancy < .45 &&
+        sizingComplexity == SubjectComplexity.simple) {
+      sizingComplexity = SubjectComplexity.medium;
+      sizingReason = 'sparse-visible-subject';
+    }
+    // High effective color variety and local edge density are independent
+    // evidence of small facial/feature regions. The main palette complexity
+    // estimate intentionally suppresses anti-alias bins, but the grid sizing
+    // should still reserve enough cells to express their important boundaries.
+    if (analysis.effectiveColorBins >= 24 &&
+        sizingComplexity != SubjectComplexity.complex) {
+      sizingComplexity = SubjectComplexity.complex;
+      sizingReason = 'high-effective-color-detail';
+    } else if (analysis.edgeDensity >= .18 &&
+        sizingComplexity == SubjectComplexity.simple) {
+      sizingComplexity = SubjectComplexity.medium;
+      sizingReason = 'high-edge-detail';
+    }
     final referenceLongEdge = _referenceLongEdge(
       analysis.type,
-      complexity,
+      sizingComplexity,
       isolatedSubject: actualBackgroundRemoved,
     );
     final limits = _longEdgeLimits(
       analysis.type,
-      complexity,
+      sizingComplexity,
       isolatedSubject: actualBackgroundRemoved,
     );
     final longEdge = (referenceLongEdge + detailAdjustment)
@@ -287,6 +308,22 @@ class SubjectPatternGenerator {
       'referenceLongEdge': reportedLongEdge,
       'maxColors': colorBudget,
       'segmentationRegions': quantized.segmentationRegions,
+      'preservedFeatureCells': quantized.preservedFeatureCells,
+      'sizeDecision': <String, Object?>{
+        'subjectBoundsCoverage':
+            (bounds.$3 - bounds.$1 + 1) *
+            (bounds.$4 - bounds.$2 + 1) /
+            (source.width * source.height),
+        'visibleOccupancyWithinBounds': visibleOccupancy,
+        'effectiveColorBins95Percent': analysis.effectiveColorBins,
+        'edgeDensity': analysis.edgeDensity,
+        'complexity': complexity.name,
+        'sizingComplexity': sizingComplexity.name,
+        'sizingReason': sizingReason,
+        'referenceLongEdge': referenceLongEdge,
+        'selectedLongEdge': longEdge,
+        'detailAdjustment': detailAdjustment,
+      },
       'backgroundRemoved': actualBackgroundRemoved,
     };
     if (includeStageDiagnostics) {
@@ -340,7 +377,12 @@ class SubjectPatternGenerator {
     // Native-grid recovery is only used when it yields a plausible compact
     // pixel-art sheet. One transparent cell is added around it by the caller,
     // matching the subject margin rule without stretching the source.
-    if (width < 8 || height < 8 || width > 84 || height > 84) return null;
+    // The caller adds one transparent margin cell on every side, so validate
+    // the resulting sheet dimensions rather than the unpadded native grid.
+    final outputLongEdge = math.max(width, height) + 2;
+    if (outputLongEdge < 52 || outputLongEdge > 104) {
+      return null;
+    }
     final ratioError = (width / height - cropped.width / cropped.height).abs();
     if (ratioError > 1 / math.max(width, height)) return null;
     return (width, height);
@@ -368,24 +410,32 @@ class SubjectPatternGenerator {
   }) {
     if (type == SubjectImageType.photograph && isolatedSubject) {
       return switch (complexity) {
-        SubjectComplexity.simple => 42,
-        SubjectComplexity.medium => 54,
-        SubjectComplexity.complex => 68,
+        SubjectComplexity.simple => 60,
+        SubjectComplexity.medium => 72,
+        SubjectComplexity.complex => 78,
       };
     }
     return switch (type) {
       SubjectImageType.flatIllustration => switch (complexity) {
-        SubjectComplexity.simple => 42,
-        SubjectComplexity.medium => 48,
-        SubjectComplexity.complex => 54,
+        SubjectComplexity.simple => 54,
+        SubjectComplexity.medium => 72,
+        SubjectComplexity.complex => 78,
       },
-      SubjectImageType.lineArt => 68,
+      SubjectImageType.lineArt => switch (complexity) {
+        SubjectComplexity.simple => 58,
+        SubjectComplexity.medium => 68,
+        SubjectComplexity.complex => 78,
+      },
       SubjectImageType.pixelArt => switch (complexity) {
-        SubjectComplexity.simple => 42,
-        SubjectComplexity.medium => 54,
-        SubjectComplexity.complex => 68,
+        SubjectComplexity.simple => 54,
+        SubjectComplexity.medium => 72,
+        SubjectComplexity.complex => 78,
       },
-      SubjectImageType.photograph => 68,
+      SubjectImageType.photograph => switch (complexity) {
+        SubjectComplexity.simple => 60,
+        SubjectComplexity.medium => 72,
+        SubjectComplexity.complex => 78,
+      },
     };
   }
 
@@ -394,23 +444,18 @@ class SubjectPatternGenerator {
     SubjectComplexity complexity, {
     bool isolatedSubject = false,
   }) {
-    if (type == SubjectImageType.photograph && isolatedSubject) {
-      return switch (complexity) {
-        SubjectComplexity.simple => (36, 48),
-        SubjectComplexity.medium => (48, 60),
-        SubjectComplexity.complex => (60, 84),
-      };
+    return (52, 104);
+  }
+
+  static double _visibleOccupancy(img.Image source) {
+    var visible = 0;
+    final reusable = source.getPixel(0, 0);
+    for (var y = 0; y < source.height; y++) {
+      for (var x = 0; x < source.width; x++) {
+        if (source.getPixel(x, y, reusable).a.toInt() > 8) visible++;
+      }
     }
-    return switch (type) {
-      SubjectImageType.flatIllustration => (36, 54),
-      SubjectImageType.lineArt => (60, 68),
-      SubjectImageType.pixelArt => switch (complexity) {
-        SubjectComplexity.simple => (36, 48),
-        SubjectComplexity.medium => (48, 60),
-        SubjectComplexity.complex => (60, 84),
-      },
-      SubjectImageType.photograph => (60, 84),
-    };
+    return visible / (source.width * source.height);
   }
 
   static int _maxColors(SubjectImageType type, SubjectComplexity complexity) {
