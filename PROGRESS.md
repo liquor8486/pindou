@@ -11,6 +11,7 @@
 - 本地对照复核 21 张真实图，同输入、同 MARD 色卡及同脚本对照 v0.4.12/当前候选；输出逐图尺寸、色数、豆数、耗时和 21 张总览图留在本机 `D:\T3code\pindou-tools\bench413`，未纳入仓库。熊抱兔子 78×78/12 色变为 72×72/10 色，兔脸/粉色细节及深色脸部特征在候选图可见；pixel_grass 仍为 2 色完整满幅图案，pixel_jenny 横幅由 78×20 调至 91×23。其余人像、猫、风景、食物及像素图逐图尺寸与颜色见本地报告。
 - 当前真实基准没有用户指定白猫和企鹅原图。白猫/企鹅合成图只作为通用轮廓、粉色局部和深色小特征压力测试，不能代替指定真机验收。照片仍为网格色块表达，不承诺照片级自然细节；黑白版画排线图仍是已知局限。
 - 新增回归：单个/分离同色主体的尺寸差异、格内高对比描边与粉色少数模式在颜色预算下保留、既有像素图与细节行为。`flutter analyze --no-pub` 无问题；`flutter test --no-pub --concurrency=1` 全部 120 项通过；本地同图对照报告和总览图见 `D:\T3code\pindou-tools\bench413`，仍待真机验证。
+- GitHub Actions Flutter CI run `52726014600` 的 Analyze/Test 已通过。v0.4.13 发布包已完成本地校验：`PinDou-android.apk` SHA-256 `b53dbc34243b847f4d8621cc33c4d06d6d2bd58f9342af69a5c7e5187e58a88c`；`PinDou-windows-x64.zip` SHA-256 `497a49b6c3eaafcc6a29b0db2c72fe909e4262992cba9c3eea66d89901ac3dbd`；APK 证书 SHA-256 `6aa19a71e070c27ea065013e5e8d40aea3477e965018d1b787b53ea30661e3a5` 与上一版一致。待 GitHub Release 上线及真机验证。
 
 ## v0.4.12 · 内容复杂度尺寸与细节保留（本次）
 
