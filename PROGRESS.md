@@ -16,7 +16,7 @@
 - 当前真实基准没有用户指定白猫和企鹅原图。白猫/企鹅合成图只作为通用轮廓、粉色局部和深色小特征压力测试，不能代替指定真机验收。照片仍为网格色块表达，不承诺照片级自然细节；黑白版画排线图仍是已知局限。
 - 新增回归：单个/分离同色主体的尺寸差异、格内高对比描边与粉色少数模式在颜色预算下保留、既有像素图与细节行为。`flutter analyze --no-pub` 无问题；`flutter test --no-pub --concurrency=1` 全部 120 项通过；本地同图对照报告和总览图见 `D:\T3code\pindou-tools\bench413`，仍待真机验证。
 - 本轮回归：`flutter analyze --no-pub` 无问题；`flutter test --no-pub --concurrency=1` 全部 123 项通过。12 张本地真实基准复核中，当前候选与上一版 v0.4.13 的尺寸、色数和视觉对照无回退；生成耗时仍在本地测试进程测量范围内，照片/版画限制不变。逐图复核及旧版/候选总览仅存本机 `D:\T3code\pindou-tools\bench413`。
-- v0.4.13+29 Android/Windows 构建已完成，包内 Supabase URL/公开 key 检查通过、无服务端密钥；APK `versionName=0.4.13`、`versionCode=29`。APK 签名 SHA-256 `6aa19a71e070c27ea065013e5e8d40aea3477e965018d1b787b53ea30661e3a5` 与既有发布一致。资产 SHA-256：APK `f30640e0488382dfaaa39e5a5c51fa3ac0feffbb03e3ef01ead0053b42190bbc`；Windows ZIP `d17e942adad07d88fd3f9f3dac947b126b8cc4ca1890a02397ff6070b7710882`；SHA256SUMS.txt `f1a1db71994986f63f4127a129ae0f10965377b40f0d6ceb20f5caa34878ca9b`。提交、CI 与 Release 更新状态待完成。
+- v0.4.13+29 Android/Windows 构建已完成，包内 Supabase URL/公开 key 检查通过、无服务端密钥；APK `versionName=0.4.13`、`versionCode=29`。APK 签名 SHA-256 `6aa19a71e070c27ea065013e5e8d40aea3477e965018d1b787b53ea30661e3a5` 与既有发布一致。资产 SHA-256：APK `f30640e0488382dfaaa39e5a5c51fa3ac0feffbb03e3ef01ead0053b42190bbc`；Windows ZIP `d17e942adad07d88fd3f9f3dac947b126b8cc4ca1890a02397ff6070b7710882`；SHA256SUMS.txt `f1a1db71994986f63f4127a129ae0f10965377b40f0d6ceb20f5caa34878ca9b`。提交 `d8d7c5e` 已推送，GitHub Actions run `52741079234` Analyze/Test 通过；v0.4.13 Release 已更新为 Latest、非预发布、三资产齐全，并标注待真机验证。
 
 ## v0.4.12 · 内容复杂度尺寸与细节保留（本次）
 

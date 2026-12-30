@@ -11,7 +11,7 @@
 - 配色预算前预留少量格内连通、高对比的少数颜色模式，改善粉鼻、腮红、内耳等小区域被大色块合并的风险；规则不依赖具体色号或单图特征。
 - 不新增设置项；“更简单/更精细”、色号显示/高亮、背景、导出和同步路径不变。
 - 使用 21 张本地真实图完成 v0.4.12 同图对照；白猫/企鹅用户指定素材和真机结果未验证。照片/版画密集排线仍存在量化局限。
-- `flutter analyze --no-pub` 无问题；`flutter test --no-pub --concurrency=1` 全部 123 项通过；GitHub Actions Analyze/Test 待本次提交验证。v0.4.13+29 Android/Windows 包已完成构建、公开 Supabase 配置检查、SHA-256 与同签名校验，Release 待更新，仍标注待真机验证。
+- `flutter analyze --no-pub` 无问题；`flutter test --no-pub --concurrency=1` 全部 123 项通过；GitHub Actions run `52741079234` Analyze/Test 通过。v0.4.13+29 Android/Windows 包已完成构建、公开 Supabase 配置检查、SHA-256 与同签名校验；v0.4.13 Release 已更新为 Latest、非预发布，仍标注待真机验证。
 
 ## [0.4.12] — 按内容复杂度自适应图纸尺寸与细节保护
 - 默认长边范围扩至 52–104 格；结合图像类型、内容复杂度、有效颜色丰富度及边缘密度选择尺寸，含较多有效颜色细节的图片向 78 格靠拢；“更简单/更精细”继续按当前长边约 6 格调整。
