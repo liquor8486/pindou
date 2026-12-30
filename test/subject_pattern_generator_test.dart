@@ -759,6 +759,52 @@ void main() {
     );
   });
 
+  test(
+    'supported diagonal outline modes are preserved as a connected stroke',
+    () {
+      final source = img.Image(width: 120, height: 120, numChannels: 4);
+      img.fill(source, color: img.ColorRgb8(239, 226, 195));
+      img.fillRect(
+        source,
+        x1: 32,
+        y1: 32,
+        x2: 87,
+        y2: 87,
+        color: img.ColorRgb8(255, 255, 255),
+      );
+      for (var step = 0; step < 58; step++) {
+        source.setPixelRgb(31 + step, 31 + step, 64, 49, 55);
+        source.setPixelRgb(31 + step, 32 + step, 64, 49, 55);
+      }
+      final result = RegionPatternQuantizer.generate(
+        source: source,
+        width: 30,
+        height: 30,
+        palette: _colors,
+        maxColors: 7,
+        alignContours: true,
+        analysis: const SubjectImageAnalysis(
+          type: SubjectImageType.flatIllustration,
+          uniqueColorBins: 3,
+          effectiveColorBins: 3,
+          grayscaleFraction: .1,
+          edgeDensity: .08,
+          pixelGridScore: 0,
+          pixelBlockSize: null,
+        ),
+      );
+
+      final diagonal = [
+        for (var index = 7; index < 22; index++)
+          result.cells[index * 30 + index],
+      ];
+      expect(
+        diagonal.where((color) => color?.code == 'BLACK').length,
+        greaterThanOrEqualTo(14),
+      );
+    },
+  );
+
   test('repeated sparse high-contrast modes survive in a low-color image', () {
     const darkGreen = BeadColor(
       code: 'DARK_GREEN',

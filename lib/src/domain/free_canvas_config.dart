@@ -1,4 +1,17 @@
+import 'dart:math' as math;
+
 enum CanvasShape { square, hexagon, circle }
+
+/// Returns an integer grid section interval that scales with the board.
+/// Smaller boards get fewer section lines; larger boards get more, while the
+/// interval stays on a readable whole-grid multiple instead of a fixed 10.
+int freeCanvasGridStep(int width, int height) {
+  final longest = math.max(1, math.max(width, height));
+  final targetSections = math.sqrt(longest).round().clamp(3, 16);
+  final rawStep = (longest / targetSections).ceil();
+  if (rawStep < 5) return rawStep;
+  return math.max(5, ((rawStep + 2) ~/ 5) * 5);
+}
 
 class FreeCanvasConfig {
   const FreeCanvasConfig({

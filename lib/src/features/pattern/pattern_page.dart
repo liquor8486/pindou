@@ -611,16 +611,14 @@ class _PatternResultTabsState extends State<PatternResultTabs> {
           margin: EdgeInsets.zero,
           child: Padding(
             padding: const EdgeInsets.all(10),
-            child: SizedBox(
-              height: 430,
+            child: AspectRatio(
+              aspectRatio: sheet.width / sheet.height,
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(16),
-                child: Center(
-                  child: PatternViewer(
-                    sheet: sheet,
-                    showColorCodes: _showColorCodes,
-                    highlightedColorCode: _highlightedColorCode,
-                  ),
+                child: PatternViewer(
+                  sheet: sheet,
+                  showColorCodes: _showColorCodes,
+                  highlightedColorCode: _highlightedColorCode,
                 ),
               ),
             ),

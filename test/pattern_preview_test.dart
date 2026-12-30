@@ -161,6 +161,36 @@ void main() {
     expect(size.width / size.height, closeTo(1.5, .001));
   });
 
+  testWidgets('result preview container follows the sheet ratio', (
+    tester,
+  ) async {
+    final controller = TabController(length: 2, vsync: const TestVSync());
+    addTearDown(controller.dispose);
+    final sheet = PatternSheet(
+      width: 5,
+      height: 2,
+      cells: List<BeadColor?>.filled(10, _color('A1', 235, 90, 70)),
+      palette: [_color('A1', 235, 90, 70)],
+    );
+    await tester.runAsync(() => renderPatternPreview(sheet));
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: ListView(
+            children: [PatternResultTabs(controller: controller, sheet: sheet)],
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+
+    final preview = tester.getSize(
+      find.byKey(const Key('pattern-preview-canvas')),
+    );
+    expect(preview.width / preview.height, closeTo(2.5, .001));
+  });
+
   testWidgets(
     'pattern preview remains an image through max zoom and resets on double tap',
     (tester) async {

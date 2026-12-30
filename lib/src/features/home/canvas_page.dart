@@ -1345,10 +1345,11 @@ class _Board extends CustomPainter {
     final cellW = size.width / config.width;
     final cellH = size.height / config.height;
     final d = math.min(cellW, cellH);
+    final sectionStep = freeCanvasGridStep(config.width, config.height);
     final gridPaint = Paint()..style = PaintingStyle.stroke;
     final majorGridPaint = Paint()..style = PaintingStyle.stroke;
     for (var x = 0; x <= config.width; x++) {
-      final major = x > 0 && x < config.width && x % 10 == 0;
+      final major = x > 0 && x < config.width && x % sectionStep == 0;
       gridPaint
         ..strokeWidth = math.max(.45, math.min(1.1, d * .045))
         ..color = dark
@@ -1364,7 +1365,7 @@ class _Board extends CustomPainter {
       );
     }
     for (var y = 0; y <= config.height; y++) {
-      final major = y > 0 && y < config.height && y % 10 == 0;
+      final major = y > 0 && y < config.height && y % sectionStep == 0;
       gridPaint
         ..strokeWidth = math.max(.45, math.min(1.1, d * .045))
         ..color = dark
@@ -1381,7 +1382,7 @@ class _Board extends CustomPainter {
     }
     // Small coordinate marks make a large blank board usable instead of
     // looking like an empty rectangle. Keep them sparse on dense boards.
-    final labelStep = config.width > 120 || config.height > 120 ? 20 : 5;
+    final labelStep = sectionStep;
     if (d >= 5) {
       final labelColor = dark
           ? Colors.white.withValues(alpha: .52)

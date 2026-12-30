@@ -1019,6 +1019,7 @@ class RegionPatternQuantizer {
   }) {
     final candidates = <(int, int, double)>[];
     for (var cell = 0; cell < output.length; cell++) {
+      if (protectedCells[cell]) continue;
       final currentRoot = selectedRoots[cell];
       final opaque = opaqueCounts[cell];
       if (currentRoot < 0 || opaque == 0 || output[cell] == null) continue;
@@ -1795,6 +1796,7 @@ class RegionPatternQuantizer {
       for (var column = 0; column < width; column++) {
         final cell = row * width + column;
         if (output[cell] == null) continue;
+        final dominant = dominantLab[cell]!;
         var bestCode = -1;
         var bestShare = 0.0;
         for (final entry in counts[cell].entries) {
@@ -1804,10 +1806,6 @@ class RegionPatternQuantizer {
           if (share < minimumCoverage || share > .40) continue;
           final bead = regionColors[entry.key];
           final lab = _labRgb(bead.red, bead.green, bead.blue);
-          final dominant = dominantLab[cell];
-          if (dominant == null) {
-            continue;
-          }
           final contrast = math.sqrt(_distanceSquared(lab, dominant));
           // A contour is a supported local mode that is perceptually distinct
           // and darker than the cell fill. Relative Lab lightness handles
@@ -1888,6 +1886,11 @@ class RegionPatternQuantizer {
     var maxX = -1;
     var minY = sourceHeight;
     var maxY = -1;
+    // Test both diagonal projections too. A one-sample diagonal has a
+    // square axis-aligned box but a thin span perpendicular to the stroke.
+    var minSum = sourceWidth + sourceHeight, maxSum = -1;
+    var minDiff = sourceWidth, maxDiff = -sourceHeight;
+    var hits = 0;
     for (var y = y0; y < y1; y++) {
       for (var x = x0; x < x1; x++) {
         final region = pixelRegions[y * sourceWidth + x];
@@ -1896,12 +1899,20 @@ class RegionPatternQuantizer {
         maxX = math.max(maxX, x);
         minY = math.min(minY, y);
         maxY = math.max(maxY, y);
+        minSum = math.min(minSum, x + y);
+        maxSum = math.max(maxSum, x + y);
+        minDiff = math.min(minDiff, x - y);
+        maxDiff = math.max(maxDiff, x - y);
+        hits++;
       }
     }
     if (maxX < minX || maxY < minY) return false;
     final spanX = maxX - minX + 1;
     final spanY = maxY - minY + 1;
-    return math.max(spanX, spanY) >= 2 * math.min(spanX, spanY);
+    if (math.max(spanX, spanY) >= 2 * math.min(spanX, spanY)) return true;
+    final along = maxSum - minSum + 1, across = maxDiff - minDiff + 1;
+    return hits >= math.max(spanX, spanY) &&
+        math.max(along, across) >= 2 * math.min(along, across);
   }
 
   static BeadColor nearestMard(int r, int g, int b, List<BeadColor> palette) =>

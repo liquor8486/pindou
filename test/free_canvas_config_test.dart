@@ -50,4 +50,17 @@ void main() {
     expect(config.sameAs(config.copyWith(enabledSeries: {'M', 'A'})), isTrue);
     expect(config.sameAs(config.copyWith(shape: CanvasShape.circle)), isFalse);
   });
+
+  test('grid sections scale with board size using whole-grid intervals', () {
+    final small = freeCanvasGridStep(36, 36);
+    final medium = freeCanvasGridStep(104, 78);
+    final large = freeCanvasGridStep(256, 200);
+    expect(small, greaterThanOrEqualTo(1));
+    expect(medium, greaterThanOrEqualTo(small));
+    expect(256 / large, greaterThan(104 / medium));
+    for (final step in [small, medium, large]) {
+      expect(step, greaterThanOrEqualTo(1));
+      expect(step, lessThanOrEqualTo(256));
+    }
+  });
 }
