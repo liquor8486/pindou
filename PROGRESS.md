@@ -12,7 +12,9 @@
 - 本机 20 张真实图同输入对照 v0.4.11 与候选（基准素材/诊断输出只留本机 `D:\T3code\pindou-tools\bench412`，不进仓库）。候选尺寸/色数摘要：熊抱兔子 78×78/12 色（基准 42×42/12 色）；pixel_grass 54×54/2 色（基准 42×42/2 色，重复纹理保留到 286 格，基准 164 格）；pixel_jenny 78×20/11 色（基准 68×17/11 色）；coffee 插画 72×48/12 色（基准 48×32/11 色）；pizza 插画 78×59/16 色（基准 68×51/16 色）。完整逐图尺寸/色数/豆数/耗时与对照图只存本机基准目录。
 - 针对性回归覆盖高对比少数模式跨清理保护、重复稀疏模式不被区域合并吞掉、有效颜色细节提高尺寸及最终长边限制。`flutter analyze --no-pub` 无问题；`flutter test --no-pub --concurrency=1` 全部 117 项通过；`git diff --check` 通过。
 - 真实图基准目录当前没有用户指定的白猫与企鹅素材；熊抱兔子、白猫、企鹅三图逐项前后验收尚未完整完成。不得把本机猫照片结果当作白猫验收，也不得声称真机效果已验证。该项待素材/真机验收。
-- GitHub CI、Release 构建、签名、三资产哈希和 Release 发布状态待提交推送后核验；Android 真机待验证。
+- GitHub Actions [run 52694914508](https://github.com/liquor8486/pindou/actions/runs/52694914508) Analyze/Test 均通过。Android/Windows Release 构建成功，包内公开 Supabase URL/key 检查通过；APK versionName `0.4.12` / versionCode `27`。APK 证书 SHA-256 `6aa19a71e070c27ea065013e5e8d40aea3477e965018d1b787b53ea30661e3a5`，与 v0.4.11 一致。
+- Release 资产：`build/release-v0.4.12/PinDou-android.apk`（63,153,710 字节，SHA-256 `fb7210b294aa612cede65a1080411f0879760b50ca8e574893b79ba486a0f68a`）；`PinDou-windows-x64.zip`（14,306,208 字节，SHA-256 `506bfa66dd829ccac5dc46e478250c043f51c09ccc0568c9a9a7e1ee4c349a27`）；`SHA256SUMS.txt`（176 字节，SHA-256 `d999f258fac4bb2039e72e11ab26db3181c3a62795ecb32f5501af88027b8c91`）。清单内 APK/ZIP 摘要与文件重算及 GitHub Release API digest 一致。
+- [v0.4.12 Release](https://github.com/liquor8486/pindou/releases/tag/v0.4.12) 已发布为 Latest、非预发布，三资产齐全，发布说明列出的摘要与资产一致，并标注白猫/企鹅验收素材缺失及 Android 真机待验证。代码提交 `b882a92735ed7724c316431b0c16932a109c521e`；之后仅补发版状态文档。Android 真机视觉验收待验证。
 
 ## v0.4.11 · 自由画布操作区整理
 
